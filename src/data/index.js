@@ -1,0 +1,64 @@
+/*
+  All game content in one place. Edit the files this imports, not this one.
+
+  Use:  import { data, byId } from './data/index.js';
+        byId(data.bosses, 'jobHunt')
+
+  No browser code anywhere in src/data/: the Stage 4 simulator imports it from Node.
+*/
+
+import { STATS, MAX_ENERGY, COUNTERS, STARTING_STATS } from './stats.js';
+import { INTERESTS, FINANCE_TIERS, PERSONALITY_AXES } from './creator.js';
+import { COLLEGE, DICE, ACTIVITIES, INTERNSHIP } from './college.js';
+import { ABILITIES, PENALTIES } from './abilities.js';
+import { PREP, PREP_ACTIONS, SHOP, ITEMS, FIGHT } from './career.js';
+import { SHARED_LADDER, BOSSES } from './bosses.js';
+import { COLLEGE_EVENTS, CAREER_EVENTS } from './events.js';
+import { DEFEAT_ENDINGS, FINAL_ENDINGS, ENDING_FACTS, SALARY_JOKE } from './endings.js';
+import { SOURCES, FACTS } from './facts.js';
+
+export const data = {
+  stats: STATS,
+  maxEnergy: MAX_ENERGY,
+  counters: COUNTERS,
+  startingStats: STARTING_STATS,
+
+  interests: INTERESTS,
+  financeTiers: FINANCE_TIERS,
+  personalityAxes: PERSONALITY_AXES,
+
+  college: COLLEGE,
+  dice: DICE,
+  activities: ACTIVITIES,
+  internship: INTERNSHIP,
+
+  abilities: ABILITIES,
+  penalties: PENALTIES,
+
+  prep: PREP,
+  prepActions: PREP_ACTIONS,
+  shop: SHOP,
+  items: ITEMS,
+  fight: FIGHT,
+
+  sharedLadder: SHARED_LADDER,
+  bosses: BOSSES,
+
+  collegeEvents: COLLEGE_EVENTS,
+  careerEvents: CAREER_EVENTS,
+
+  defeatEndings: DEFEAT_ENDINGS,
+  finalEndings: FINAL_ENDINGS,
+  endingFacts: ENDING_FACTS,
+  salaryJoke: SALARY_JOKE,
+
+  sources: SOURCES,
+  facts: FACTS,
+};
+
+// Find one entry in a list by its id. Throws if it isn't there, so typos show up fast.
+export function byId(list, id) {
+  const found = list.find((item) => item.id === id);
+  if (!found) throw new Error(`No entry with id "${id}".`);
+  return found;
+}

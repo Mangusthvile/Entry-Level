@@ -4,14 +4,11 @@
 */
 
 import { icon } from './icons.js';
+import { STATS } from '../data/stats.js';
 
-const STAT_ORDER = [
-  { key: 'skill', label: 'Skill', tip: 'Technical ability. Powers Write Code.' },
-  { key: 'portfolio', label: 'Portfolio', tip: 'Projects you can show. Powers Show Portfolio.' },
-  { key: 'network', label: 'Network', tip: 'People who know you. Powers your Teammate and Referral.' },
-  { key: 'grades', label: 'Grades', tip: 'Coursework. Unlocks Fundamentals.' },
-  { key: 'money', label: 'Money', tip: 'Pays for internships and shop items.' },
-];
+// Labels and tooltips come from src/data/stats.js. Energy is drawn separately as a bar.
+const STAT_ORDER = STATS.filter((s) => s.key !== 'energy');
+const ENERGY = STATS.find((s) => s.key === 'energy');
 
 const bar = () => document.getElementById('topbar');
 let last = {};
@@ -38,9 +35,9 @@ export function renderTopbar(stats) {
         </div>`,
       ).join('')}
       <div class="stat stat--energy ${changed('energy') || changed('maxEnergy') ? 'is-changed' : ''}"
-           data-tip="Your health bar. You lose a fight when it hits 0." data-tip-pos="below" tabindex="0">
+           data-tip="${ENERGY.tip}" data-tip-pos="below" tabindex="0">
         <span class="stat__icon" style="color: var(--energy)">${icon('energy')}</span>
-        <span class="stat__label">Energy</span>
+        <span class="stat__label">${ENERGY.label}</span>
         <div class="bar bar--energy" style="--value: ${energyPct}"><span class="bar__fill"></span></div>
         <span class="stat__value">${stats.energy}/${stats.maxEnergy}</span>
       </div>

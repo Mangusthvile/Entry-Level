@@ -16,9 +16,11 @@ import { registerScreen, showScreen } from './ui/router.js';
 import { titleScreen } from './screens/title.js';
 import { newRunScreen } from './screens/newRun.js';
 import { uiKitScreen } from './screens/uiKit.js';
+import { dataViewerScreen } from './screens/dataViewer.js';
 
 registerScreen('title', titleScreen);
 registerScreen('newRun', newRunScreen);
 registerScreen('uiKit', uiKitScreen);
+registerScreen('dataViewer', dataViewerScreen);
 
 showScreen('title');

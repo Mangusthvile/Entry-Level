@@ -16,10 +16,13 @@ export const titleScreen = {
           <div class="title-card__buttons">
             <button class="btn btn--primary btn--lg" data-action="new" data-autofocus>New Run</button>
             <button class="btn" data-action="credits" disabled data-tip="Coming in Stage 8">Credits</button>
-            <button class="btn btn--ghost btn--sm" data-action="kit">UI Kit (dev)</button>
+            <div class="row">
+              <button class="btn btn--ghost btn--sm" data-action="kit">UI Kit (dev)</button>
+              <button class="btn btn--ghost btn--sm" data-action="data">Data Viewer (dev)</button>
+            </div>
           </div>
 
-          <p class="title-card__foot faint">Stage 0 build</p>
+          <p class="title-card__foot faint">Stage 1 build</p>
         </section>
       </div>
     `;
@@ -29,5 +32,6 @@ export const titleScreen = {
       showScreen('newRun');
     });
     root.querySelector('[data-action="kit"]').addEventListener('click', () => showScreen('uiKit'));
+    root.querySelector('[data-action="data"]').addEventListener('click', () => showScreen('dataViewer'));
   },
 };

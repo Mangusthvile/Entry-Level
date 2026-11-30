@@ -1,27 +1,103 @@
 /*
-  Game state. Stage 0 placeholder: only the visible stats, so the top bar has
-  something to show. Stage 1 replaces this with the full state object
-  (character, hidden counters, year, boss, items...). Nothing is saved
+  Game state: ONE object that holds everything about the current run.
+
+  It lives only in memory. Refreshing the page wipes it. Nothing is saved
   between sessions.
+
+  No browser code here either, so the Stage 4 simulator can build states in Node.
+
+  Use:
+    import { state, newRun, resetState } from './state.js';
+    newRun({ name: 'Sam', interest: 'games', finance: 'gettingBy',
+             personality: { EI: 'I', SN: 'N', TF: 'T', JP: 'J' } });
+    state.stats.skill += 1;
 */
 
-export function startingStats() {
-  // PLAN.md section 6. Money uses the "Getting by" tier until Stage 2 adds the picker.
+import { data, byId } from './data/index.js';
+
+// Used for any choice the player hasn't made yet (Stage 2 adds the real creator).
+export const DEFAULT_CHOICES = {
+  name: 'Player',
+  interest: 'games',
+  finance: 'gettingBy',
+  personality: { EI: 'I', SN: 'N', TF: 'T', JP: 'J' },
+};
+
+// Build a fresh run from creator choices. Returns a new object; doesn't touch `state`.
+export function createState(choices = {}) {
+  const c = {
+    ...DEFAULT_CHOICES,
+    ...choices,
+    personality: { ...DEFAULT_CHOICES.personality, ...choices.personality },
+  };
+  const interest = byId(data.interests, c.interest);
+  const finance = byId(data.financeTiers, c.finance);
+
+  const stats = {
+    ...data.startingStats,
+    money: finance.startMoney,
+  };
+  // Interest bonus: Games gives Portfolio +1, Software gives Skill +1.
+  for (const [key, amount] of Object.entries(interest.startBonus)) {
+    stats[key] += amount;
+  }
+  stats.energy = stats.maxEnergy;
+
   return {
-    skill: 1,
-    portfolio: 0,
-    network: 0,
-    grades: 1,
-    energy: 60,
-    maxEnergy: 60,
-    money: 3,
+    // Where the player is: 'creator', 'college', 'graduation', 'career', 'ending'.
+    phase: 'creator',
+
+    character: {
+      name: c.name,
+      interest: interest.id,
+      finance: finance.id,
+      personality: c.personality,
+    },
+
+    stats,
+
+    // Hidden counters (data/stats.js COUNTERS).
+    counters: Object.fromEntries(data.counters.map((k) => [k.key, 0])),
+
+    college: {
+      year: 1,
+      timeLeft: finance.freeTime,
+      usedThisYear: [], // activity ids taken this year (each once per year)
+      rolls: [], // dice results, for showing on screen: { year, activity, die }
+    },
+
+    career: {
+      ladder: [...data.sharedLadder, interest.finalBoss], // boss ids, in order
+      bossIndex: 0, // 0 = boss 1
+      prepActionsLeft: data.prep.actionsPerBoss,
+      stars: [], // stars per boss won, e.g. [3, 2]
+      items: [], // consumable ids carried (max data.shop.maxCarried)
+    },
+
+    eventsSeen: [], // event ids already drawn, so they don't repeat
   };
 }
 
-export const state = {
-  stats: startingStats(),
-};
+// The live state. Other code imports this object and reads or changes it.
+export const state = createState();
 
+// Start a new run: replace everything in `state` with a fresh run.
+// (We change the same object instead of making a new one, so every file
+// that imported `state` keeps seeing the current run.)
+export function newRun(choices = {}) {
+  const fresh = createState(choices);
+  for (const key of Object.keys(state)) delete state[key];
+  Object.assign(state, fresh);
+  return state;
+}
+
+// Back to a default run, as if the page had just loaded.
 export function resetState() {
-  state.stats = startingStats();
+  return newRun();
+}
+
+// "INTJ" from { EI: 'I', SN: 'N', TF: 'T', JP: 'J' }.
+export function personalityCode(s = state) {
+  const p = s.character.personality;
+  return `${p.EI}${p.SN}${p.TF}${p.JP}`;
 }

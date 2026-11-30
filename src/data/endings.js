@@ -1,0 +1,81 @@
+/*
+  Endings (PLAN.md section 10).
+
+  Lines marked DRAFT are placeholder writing. Rewrite them in your own voice.
+  Only the boss 1 defeat advice comes from the plan.
+*/
+
+// One defeat ending per boss. Each also shows that fight's "why" card.
+export const DEFEAT_ENDINGS = [
+  {
+    boss: 'jobHunt',
+    title: 'Still Applying', // DRAFT (the advice line below is from the plan)
+    advice: "The degree got you to the door. It didn't open it.",
+  },
+  {
+    boss: 'techInterview',
+    title: 'We Went With Another Candidate', // DRAFT
+    advice: "If you can't explain your code, it isn't really yours yet.", // DRAFT
+  },
+  {
+    boss: 'legacyCodebase',
+    title: 'Lost in the Old Code', // DRAFT
+    advice: 'Most of the job is fixing code someone else wrote. Nobody does it alone.', // DRAFT
+  },
+  {
+    boss: 'deadline',
+    title: 'Burned Out Before Launch', // DRAFT
+    advice: 'Rest and a team are what get you through crunch. You came in with neither.', // DRAFT
+  },
+  {
+    boss: 'pitchMeeting',
+    title: 'Back to the Drawing Board', // DRAFT
+    advice: 'A game nobody has played is hard to sell. Real users make the pitch for you.', // DRAFT
+  },
+  {
+    boss: 'productionOutage',
+    title: 'The Postmortem', // DRAFT
+    advice: 'At 3 AM, the AI does not know why it broke. You have to.', // DRAFT
+  },
+];
+
+// Final endings after beating all five, by total stars out of 15.
+// "text" has one version per interest (creator.js ids).
+export const FINAL_ENDINGS = [
+  {
+    id: 'best',
+    name: 'Best',
+    minStars: 12,
+    maxStars: 15,
+    text: {
+      // DRAFT. Target: a nod to the full-dive VR dream from the narrative.
+      games:
+        'You ship your dream game. Players love it. Healthy, respected, growing. Somewhere on a whiteboard, someone has written "full-dive VR?" and nobody has erased it.',
+      software: 'You lead the team now. Healthy, respected, growing.', // DRAFT
+    },
+  },
+  {
+    id: 'neutral',
+    name: 'Neutral',
+    minStars: 8,
+    maxStars: 11,
+    text: {
+      games: 'A solid developer with a steady job at a studio. Not the dream game yet, but on the way.', // DRAFT
+      software: 'A solid developer with a steady job. Not the dream yet, but on the way.', // DRAFT
+    },
+  },
+  {
+    id: 'bad',
+    name: 'Bad',
+    minStars: 5,
+    maxStars: 7,
+    text: {
+      games: 'You made it into the industry, but you are burned out and updating your resume.', // DRAFT
+      software: 'You made it, but you are burned out and updating your resume.', // DRAFT
+    },
+  },
+];
+
+// The ending screen shows the real salary range and growth (facts.js).
+export const ENDING_FACTS = ['blsWages', 'blsGrowth'];
+export const SALARY_JOKE = 'Nobody starts at the median.'; // DRAFT
