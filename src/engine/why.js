@@ -5,7 +5,8 @@
 
     whyFor(state, fight, { rng })  ->  {
       result, stars, seconds, energy, maxEnergy, bossHealthLeft,
-      headline,                       'You beat The Job Hunt' ...
+      headline,                       the scene's win line, or 'Out of Energy at 64% Impression'
+      meter, progress                 the meter's name and how full it got (0-100)
       carried: { name, icon, amount, share, line, because } | null
       dealt:   [{ id, name, icon, amount, share }]   most first (the bar chart)
       hurt:    { name, amount, times, line, helps: [text] } | null
@@ -150,12 +151,15 @@ export function whyFor(s, fight, { rng = Math.random } = {}) {
     share: Math.round((100 * d.amount) / totalTaken),
   }));
 
+  const scene = data.scenes[boss.id];
+  const meter = scene.meter;
+
   let carried = null;
   if (dealt.length) {
     const top = dealt[0];
     carried = {
       ...top,
-      line: `${top.name}: ${top.amount} damage, ${top.share}% of yours.`,
+      line: `${top.name}: +${top.amount} ${meter}, ${top.share}% of your progress.`,
       because: carriedBecause(s, top),
     };
   }
@@ -168,7 +172,7 @@ export function whyFor(s, fight, { rng = Math.random } = {}) {
     hurt = {
       ...top,
       times,
-      line: `${top.name}: ${top.amount} Energy in ${times} hit${times === 1 ? '' : 's'}.`,
+      line: `${top.name}: cost you ${top.amount} Energy over ${times} time${times === 1 ? '' : 's'}.`,
       helps: helpsAgainst(s, fight, attack),
     };
   }
@@ -177,9 +181,11 @@ export function whyFor(s, fight, { rng = Math.random } = {}) {
   const fact = byId(data.facts, factId);
   const source = byId(data.sources, fact.source).name;
 
+  // The meter fills instead of a health bar draining (data/scenes.js).
+  const progress = Math.round((100 * (fight.foe.maxHealth - fight.foe.health)) / fight.foe.maxHealth);
   const headline = {
-    won: `You beat ${boss.name}`,
-    lost: `${boss.name} beat you`,
+    won: scene.win,
+    lost: `Out of Energy at ${progress}% ${meter}`,
     stalled: 'Nobody could finish this one',
   }[sum.result];
 
@@ -187,6 +193,8 @@ export function whyFor(s, fight, { rng = Math.random } = {}) {
     ...sum,
     bossName: boss.name,
     bossNumber: boss.number,
+    meter,
+    progress,
     headline,
     carried,
     dealt,

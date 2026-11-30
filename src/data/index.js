@@ -13,6 +13,7 @@ import { COLLEGE, DICE, ACTIVITIES, INTERNSHIP } from './college.js';
 import { ABILITIES, PENALTIES } from './abilities.js';
 import { PREP, PREP_ACTIONS, SHOP, ITEMS, FIGHT } from './career.js';
 import { SHARED_LADDER, BOSSES } from './bosses.js';
+import { SCENES } from './scenes.js';
 import { COLLEGE_EVENTS, CAREER_EVENTS } from './events.js';
 import { DEFEAT_ENDINGS, FINAL_ENDINGS, ENDING_FACTS, SALARY_JOKE } from './endings.js';
 import { SOURCES, FACTS } from './facts.js';
@@ -45,6 +46,7 @@ export const data = {
 
   sharedLadder: SHARED_LADDER,
   bosses: BOSSES,
+  scenes: SCENES, // how each fight looks and talks (keyed by boss id)
 
   collegeEvents: COLLEGE_EVENTS,
   careerEvents: CAREER_EVENTS,

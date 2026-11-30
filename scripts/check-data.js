@@ -220,9 +220,16 @@ check('Every id is unique within its list', [
       if (a.disables && !abilityIds.has(a.disables)) p.push(`${b.id}/${a.id}: disables unknown ability`);
     }
     if (!b.facts?.length) p.push(`${b.id}: has no facts for its "why" card`);
+    const sc = data.scenes[b.id];
+    if (!sc) p.push(`${b.id}: has no scene in scenes.js`);
+    else {
+      for (const k of ['picture', 'opponent', 'meter', 'win']) if (!sc[k]) p.push(`${b.id}: scene has no ${k}`);
+      if (sc.stages?.length !== 2) p.push(`${b.id}: scene needs 2 stages`);
+      if (!existsSync(new URL(`../public/assets/scenes/${sc.picture}.webp`, import.meta.url))) p.push(`${b.id}: picture public/assets/scenes/${sc.picture}.webp is missing`);
+    }
     useFacts(b.facts, `boss ${b.number}: ${b.name}`, p);
   }
-  check('Bosses: 4 shared + 2 finals, attacks and weaknesses point at real abilities', p);
+  check('Bosses: 4 shared + 2 finals, attacks and weaknesses point at real abilities, each has a scene', p);
 
   console.log('      Starting numbers (balance in Stage 7):');
   for (const b of data.bosses) {

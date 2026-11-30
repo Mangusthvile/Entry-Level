@@ -17,7 +17,6 @@ import './styles/creator.css';
 import './styles/watch.css';
 import './styles/college.css';
 import './styles/fight.css';
-import './styles/fightLayouts.css';
 
 import { registerScreen, showScreen } from './ui/router.js';
 import { titleScreen } from './screens/title.js';

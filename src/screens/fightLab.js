@@ -4,7 +4,7 @@
 
   Builds a character by playing four years of college with one of the
   simulator's named plans (scripts/sim-builds.js) and real dice, picks a boss,
-  hands you up to 3 items, and opens the fight in one of the four layouts.
+  hands you up to 3 items, and opens the fight.
 
   Nothing here is saved, and finishFight() is never called: no stars, Energy
   or pay carry over. (Stars you win show on the lab's ladder until you leave.)
@@ -19,7 +19,6 @@ import { BUILDS } from '../../scripts/sim-builds.js';
 import { showScreen } from '../ui/router.js';
 import { icon } from '../ui/icons.js';
 import { escapeHtml } from '../ui/format.js';
-import { LAYOUTS } from './fightLayouts.js';
 
 const h = escapeHtml;
 
@@ -31,7 +30,6 @@ const lab = {
   type: 'INTJ',
   bossIndex: 0,
   items: ['coffee', 'rubberDuck'],
-  layout: 1,
   character: null, // the state built from the settings above
   stars: [], // stars won in the lab, per boss index
 };
@@ -77,7 +75,16 @@ function startFight() {
     state: s,
     bossId: ids[lab.bossIndex],
     ladder: { ids, index: lab.bossIndex, stars: lab.stars },
-    layout: lab.layout,
+    // The strip at the top of the fight screen: jump to another boss.
+    switcher: {
+      bosses: ids.map((id) => byId(data.bosses, id).name),
+      boss: lab.bossIndex,
+      go(bossIndex) {
+        lab.bossIndex = bossIndex;
+        startFight();
+      },
+      back: () => showScreen('fightLab'),
+    },
     buttons: [
       { label: 'Fight again', act: 'again', primary: true },
       { label: 'Back to Fight Lab', act: 'lab' },
@@ -121,7 +128,7 @@ export const fightLabScreen = {
       <div class="lab">
         <header class="lab__head">
           <h1>Fight Lab <span class="faint">(dev)</span></h1>
-          <p class="muted">Build a character, pick a boss and some items, and try the fight screen in each layout. Nothing here is saved.</p>
+          <p class="muted">Build a character, pick a boss and some items, and try the fight screen. Nothing here is saved.</p>
           <button class="btn btn--ghost btn--sm" data-act="title">Back to title</button>
         </header>
 
@@ -164,17 +171,13 @@ export const fightLabScreen = {
           </section>
 
           <section class="panel panel--tight">
-            <h2 class="panel__title">layout</h2>
-            <div class="lab-layouts">${LAYOUTS.map((l) => `
-              <button class="lab-layout ${l.n === lab.layout ? 'is-on' : ''}" data-layout="${l.n}">
-                <span class="lab-layout__n">${l.label}</span>
-                <b>${l.name}</b>
-              </button>`).join('')}</div>
+            <h2 class="panel__title">scene</h2>
             ${(() => {
-              const l = LAYOUTS.find((x) => x.n === lab.layout) ?? LAYOUTS[0];
-              // WIP: layouts 5 to 10 and B have their HTML but no CSS yet (docs/NEXT_CHAT.md).
-              const wip = l.n >= 5 ? ' <span class="text-boss">Not styled yet: it will look broken.</span>' : '';
-              return `<p class="lab-about muted"><b>${l.label} ${l.name}.</b> ${h(l.about)}${wip}</p>`;
+              const sc = data.scenes[ids[lab.bossIndex]];
+              return `
+                <div class="lab-scene" style="background-image: url('/assets/scenes/${sc.picture}.webp')"></div>
+                <p class="lab-about"><b>${h(sc.opponent)}</b> · meter: ${h(sc.meter)} (${sc.stages.map(h).join(' → ')})</p>
+                <p class="lab-about faint">Wording is in src/data/scenes.js. On the fight screen, the strip at the top right switches boss without coming back here.</p>`;
             })()}
             <button class="btn btn--primary btn--lg lab-go" data-act="fight" data-autofocus>${icon('play')} Fight ${h(byId(data.bosses, ids[lab.bossIndex]).name)}</button>
           </section>
@@ -201,7 +204,6 @@ export const fightLabScreen = {
       if (t.dataset.boss) lab.bossIndex = Number(t.dataset.boss);
       if (t.dataset.add && lab.items.length < data.shop.maxCarried) lab.items.push(t.dataset.add);
       if (t.dataset.remove) lab.items.splice(Number(t.dataset.remove), 1);
-      if (t.dataset.layout) lab.layout = Number(t.dataset.layout);
       fightLabScreen.render(root);
     };
     root.onchange = onChange;

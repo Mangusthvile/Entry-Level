@@ -58,6 +58,22 @@ import calendar from 'lucide-static/icons/calendar-days.svg?url';
 import dices from 'lucide-static/icons/dices.svg?url';
 import shieldCheck from 'lucide-static/icons/shield-check.svg?url';
 
+// Fight screen (Stage 5): items, speed buttons, the checklist and the "why" card.
+import coffee from 'lucide-static/icons/coffee.svg?url';
+import calendarOff from 'lucide-static/icons/calendar-off.svg?url';
+import bird from 'lucide-static/icons/bird.svg?url';
+import phoneCall from 'lucide-static/icons/phone-call.svg?url';
+import fastForward from 'lucide-static/icons/fast-forward.svg?url';
+import skipForward from 'lucide-static/icons/skip-forward.svg?url';
+import star from 'lucide-static/icons/star.svg?url';
+import skull from 'lucide-static/icons/skull.svg?url';
+import trophy from 'lucide-static/icons/trophy.svg?url';
+import hourglass from 'lucide-static/icons/hourglass.svg?url';
+import heart from 'lucide-static/icons/heart.svg?url';
+import circleCheck from 'lucide-static/icons/circle-check.svg?url';
+import circle from 'lucide-static/icons/circle.svg?url';
+import messageSquare from 'lucide-static/icons/message-square.svg?url';
+
 const ICONS = {
   skill, portfolio, network, grades, energy, money,
   games, software, poor, workingClass, middleClass, upperClass, onePercent, user, boss, time, check,
@@ -67,6 +83,9 @@ const ICONS = {
   'book-open': bookOpen, 'graduation-cap': grades,
   lock, info, alert, 'arrow-right': arrowRight, play, terminal, 'file-code': fileCode,
   'folder-open': folderOpen, calendar, dices, 'shield-check': shieldCheck,
+  coffee, 'calendar-off': calendarOff, bird, 'phone-call': phoneCall, 'fast-forward': fastForward,
+  'skip-forward': skipForward, star, skull, trophy, hourglass, heart,
+  'circle-check': circleCheck, circle, 'message-square': messageSquare,
 };
 
 export function icon(name, size = '') {

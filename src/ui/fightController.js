@@ -17,6 +17,7 @@
 */
 
 import { advance, runToEnd, charges, useItem, previewBossHit, previewPlayerHit, previewTeammateHit } from '../engine/battle.js';
+import { data } from '../data/index.js';
 import { abilityViews, attackTip, bubbleHtml, itemTokens } from './fightParts.js';
 
 const MAX_STEP = 0.1; // never move more than this many seconds in one frame (tab switching)
@@ -28,10 +29,11 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
   const logs = $$('[data-log]').map((el) => ({
     el,
     max: Number(el.dataset.max ?? 5),
-    cls: el.dataset.bubbleClass || 'f-bubble',
+    cls: el.dataset.bubbleClass || 'fs-line',
     sides: el.dataset.sides ? el.dataset.sides.split(',') : null,
   }));
-  const tokenClass = $('[data-items]')?.dataset.tokenClass ?? 'f-token';
+  const tokenClass = $('[data-items]')?.dataset.tokenClass ?? 'fs-token';
+  const scene = data.scenes[f.boss.id]; // the meter's name and stages (data/scenes.js)
 
   let running = false;
   let started = false;
@@ -58,37 +60,28 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
     const foe = f.foe;
     setBar('energy', p.energy / p.maxEnergy);
     setText('energy', `${p.energy} / ${p.maxEnergy}`);
-    setBar('health', foe.health / foe.maxHealth);
-    setText('health', `${foe.health} / ${foe.maxHealth}`);
-
-    // Extras some layouts use: percentages, and one shared "who has more left" bar.
-    const ePct = p.energy / p.maxEnergy;
-    const hPct = foe.health / foe.maxHealth;
-    setText('energyPct', `${Math.round(100 * ePct)}%`);
-    setText('healthPct', `${Math.round(100 * hPct)}%`);
-    setBar('tug', ePct + hPct > 0 ? ePct / (ePct + hPct) : 0.5);
-    // Damage so far, per ability and per attack (the "why" card, live).
-    const meter = (attr, totals) => {
-      const max = Math.max(1, ...Object.values(totals));
-      for (const el of $$(`[${attr}]`)) {
-        const amount = totals[el.getAttribute(attr)] ?? 0;
-        el.style.setProperty('--value', amount / max);
-        const v = el.querySelector('[data-total]');
-        if (v) v.textContent = `${amount}`;
-      }
-    };
-    meter('data-dealt', f.dealt);
-    meter('data-taken', f.taken);
-    if (f.teammate) setText('mateNext', `Teammate · ${previewTeammateHit(f).damage}`);
+    // The meter fills as you make progress: it is the boss's health, counted upward.
+    const progress = 1 - foe.health / foe.maxHealth;
+    setBar('progress', progress);
+    setText('progress', `${Math.round(100 * progress)}%`);
+    const stages = scene.stages;
+    const stageIndex = Math.min(stages.length - 1, Math.floor(progress * stages.length));
+    // Each stage is an equal part of the meter: done once the meter passes its end.
+    for (const el of $$('[data-stage]')) {
+      const i = Number(el.dataset.stage);
+      el.classList.toggle('is-done', progress >= (i + 1) / stages.length - 1e-9);
+      el.classList.toggle('is-current', i === stageIndex && f.result !== 'won');
+    }
+    if (f.teammate) setText('mateNext', `Teammate · +${previewTeammateHit(f).damage}`);
 
     const next = previewPlayerHit(f); // your very next action
-    setText('next', `${next.ability.name} · ${next.damage}`);
+    setText('next', `${next.ability.name} · +${next.damage}`);
     setText('nextName', next.ability.name);
     const atk = foe.next;
     const bossHit = previewBossHit(f, atk);
     setText('charging', atk.name);
     setText('chargingDmg', bossHit.heal ? `heals ${bossHit.heal}` : `${bossHit.damage}`);
-    setText('bossNext', `${atk.name} · ${bossHit.heal ? `heals ${bossHit.heal}` : bossHit.damage}`);
+    setText('bossNext', bossHit.heal ? `${atk.name} · -${bossHit.heal} ${scene.meter}` : `${atk.name} · -${bossHit.damage} Energy`);
     setTip('charging', attackTip(f, atk));
     for (const el of $$('[data-attack]')) {
       el.classList.toggle('is-charging', el.dataset.attack === atk.id);
@@ -97,7 +90,7 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
       const v = el.querySelector('[data-val]');
       if (v) {
         const h = previewBossHit(f, a);
-        v.textContent = h.heal ? `+${h.heal}` : `${h.damage}`;
+        v.textContent = h.heal ? `-${h.heal} ${scene.meter}` : `-${h.damage}`;
       }
     }
     setText('blocked', f.blockNext ? 'Mentor on the line: next hit blocked' : '');
@@ -136,7 +129,7 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
   function pop(target, text, kind) {
     for (const el of $$(`[data-pop="${target}"]`)) {
       const n = document.createElement('span');
-      n.className = `f-float f-float--${kind}`;
+      n.className = `fs-float fs-float--${kind}`;
       n.textContent = text;
       n.style.setProperty('--dx', `${Math.round((Math.random() - 0.5) * 60)}px`);
       el.append(n);
@@ -155,15 +148,15 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
       let mine = log.sides ? lines.filter((l) => log.sides.includes(l.side)) : lines;
       if (quiet) mine = mine.slice(-log.max); // after Skip: only the last few
       for (const line of mine) {
-        log.el.insertAdjacentHTML('beforeend', bubbleHtml(line, log.cls));
+        log.el.insertAdjacentHTML('beforeend', bubbleHtml(line, log.cls, f));
         while (log.el.children.length > log.max) log.el.firstElementChild.remove();
       }
     }
     if (!quiet) {
       for (const line of lines) {
-        if (line.kind === 'hit' && line.side !== 'boss') pop('boss', `-${line.amount}`, 'dmg');
+        if (line.kind === 'hit' && line.side !== 'boss') pop('boss', `+${line.amount} ${scene.meter}`, 'dmg');
         if (line.kind === 'hit' && line.side === 'boss') pop('player', `-${line.amount}`, 'hurt');
-        if (line.kind === 'heal') pop('boss', `+${line.amount}`, 'heal');
+        if (line.kind === 'heal') pop('boss', `-${line.amount} ${scene.meter}`, 'hurt');
         if (line.kind === 'block') pop('player', 'Blocked', 'block');
         if (line.kind === 'item' && line.amount && line.source === 'dayOff') pop('player', `+${line.amount}`, 'heal');
         for (const el of $$(`[data-act-flash="${line.side}"]`)) {
@@ -221,7 +214,7 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
     cancelAnimationFrame(frame);
     root.classList.remove('is-running', 'is-waiting');
     root.classList.add('is-over', `is-${f.result}`);
-    const text = { won: 'You win!', lost: 'Out of Energy', stalled: 'Time!' }[f.result];
+    const text = { won: scene.win, lost: 'Out of Energy', stalled: 'Time!' }[f.result];
     setText('banner', text);
     for (const b of $$('[data-act="continue"]')) {
       b.disabled = false;

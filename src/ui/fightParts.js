@@ -77,8 +77,8 @@ export function abilityView(f, s, ab) {
       ab,
       unlocked,
       kind: 'attack',
-      badge: `${hit.damage}`,
-      tip: `${ab.name}. ${ab.text} Now: ${d.base} + ${d.per} x ${label(d.stat)} ${valueOf(s, d.stat)} = ${num(raw)}${why}: ${hit.damage}.`,
+      badge: `+${hit.damage}`,
+      tip: `${ab.name}. ${ab.text} Now: ${d.base} + ${d.per} x ${label(d.stat)} ${valueOf(s, d.stat)} = ${num(raw)}${why}: +${hit.damage} ${data.scenes[f.boss.id].meter}.`,
     };
   }
   const e = ab.effect;
@@ -87,7 +87,7 @@ export function abilityView(f, s, ab) {
   if (ab.id === 'referral') {
     const applies = e.bosses.includes(f.boss.id);
     badge = applies ? `${e.bossHealthPct}%` : 'off';
-    note = applies ? ` ${f.boss.name} started with ${-e.bossHealthPct}% less health.` : ` It doesn't help against ${f.boss.name}.`;
+    note = applies ? ` Someone vouched for you: the ${data.scenes[f.boss.id].meter} meter is ${-e.bossHealthPct}% shorter.` : ` It doesn't help against ${f.boss.name}.`;
   } else if (ab.id === 'realExperience') {
     badge = `+${e.damageBonusPct}%`;
     if (f.player.actions === 0) note = ' Your first hit is coming: double damage.';
@@ -114,7 +114,7 @@ export function abilityViews(f, s) {
 
 export function attackTip(f, attack) {
   const hit = previewBossHit(f, attack);
-  if (hit.heal) return `${attack.name}: ${f.boss.name} heals ${hit.heal} health.`;
+  if (hit.heal) return `${attack.name}: pushes ${data.scenes[f.boss.id].meter} back by ${hit.heal}.`;
   const bits = [];
   if (attack.technical) bits.push('Technical.');
   if (attack.halvedIf?.ability) bits.push(`Halved if you have ${byId(data.abilities, attack.halvedIf.ability).name}.`);
@@ -123,7 +123,7 @@ export function attackTip(f, attack) {
   if (attack.growsPerUse) bits.push(`Grows by ${attack.growsPerUse} every use.`);
   if (attack.disables) bits.push(`Switches off ${byId(data.abilities, attack.disables).name}.`);
   const why = hit.parts.length ? ` (${attack.damage} base, ${partsText(hit.parts)})` : '';
-  return `${attack.name}: hits you for ${hit.damage}${why}. ${bits.join(' ')}`.trim();
+  return `${attack.name}: costs you ${hit.damage} Energy${why}. ${bits.join(' ')}`.trim();
 }
 
 export function weakText(boss) {
@@ -193,7 +193,7 @@ export function starsHtml(n, of = 3, cls = 'f-stars') {
 
 // ---------------------------------------------------------------- items
 
-export function itemTokens(f, cls = 'f-token') {
+export function itemTokens(f, cls = 'fs-token') {
   const slots = [];
   for (let i = 0; i < data.shop.maxCarried; i++) {
     const id = f.items[i];
@@ -214,31 +214,55 @@ export function itemTokens(f, cls = 'f-token') {
 
 // ---------------------------------------------------------------- the log
 
-// One log line as a speech bubble. The number is highlighted; the reasons
-// behind it are small chips under the sentence.
-export function bubbleHtml(line, cls = 'f-bubble') {
-  const side = line.side === 'system' ? 'system' : line.side === 'boss' ? 'boss' : line.side;
-  let text = escapeHtml(line.plain ?? line.text);
-  if (line.amount && line.kind !== 'item') {
-    // Only the number after "for" / "heals" / "get" (an attack name can contain digits too).
-    text = text.replace(
-      new RegExp(`(for|heals|get|it:) ${line.amount}\\b`),
-      `$1 <b class="${side === 'boss' ? 'hurt' : 'hit'}">${line.amount}</b>`,
-    );
+const strong = (t) => `<strong>${escapeHtml(t)}</strong>`;
+const numHtml = (n, good) => `<b class="${good ? 'hit' : 'hurt'}">${n}</b>`;
+
+/*
+  One log line in the fight's own words. The fight is a metaphor, so the
+  screen says "+19 Impression" and "costs you 5 Energy", not "hits for 19".
+  The engine's own sentence (line.text) still has every detail; this keeps its
+  extra sentences ("Your Real Experience halved it.").
+  Returns HTML.
+*/
+export function sceneSentence(line, f) {
+  const sc = data.scenes[f.boss.id];
+  const m = escapeHtml(sc.meter);
+  const atk = f.boss.attacks.find((a) => a.id === line.source);
+  const rest = (after) => escapeHtml(line.text.slice(line.text.indexOf(after) + after.length).trim());
+
+  if (line.side === 'player' && line.kind === 'hit') {
+    return `${strong(byId(data.abilities, line.source).name)} ${numHtml(`+${line.amount}`, true)} ${m}`;
   }
-  // Bold the attack or ability name at the start of the line.
-  text = text.replace(/^([^:.]+?)(?= hits for|:| would have| turned off)/, '<strong>$1</strong>');
-  const chips = line.side !== 'boss' && line.parts?.length
+  if (line.side === 'teammate') return `${strong('Your Teammate')} ${numHtml(`+${line.amount}`, true)} ${m}`;
+  if (line.side === 'boss' && atk) {
+    if (line.kind === 'hit') {
+      const more = rest(`hits for ${line.amount}.`);
+      return `${strong(atk.name)} costs you ${numHtml(line.amount)} Energy.${more ? ` ${more}` : ''}`;
+    }
+    if (line.kind === 'heal') return `${strong(atk.name)} pushes ${m} back ${numHtml(`-${line.amount}`)}.`;
+    if (line.kind === 'block') {
+      const would = line.text.match(/would have hit for (\d+)/)?.[1] ?? '';
+      return `${strong(atk.name)} would have cost you ${would} Energy. Your mentor talked you through it.`;
+    }
+    if (line.kind === 'disable') return `${strong(atk.name)} switched off your Boilerplate Bot for the rest of this fight.`;
+  }
+  if (line.side === 'item') {
+    const item = byId(data.items, line.source);
+    if (line.source === 'rubberDuck') return `${strong(item.name)}: you explain the problem out loud and spot it. ${numHtml(`+${line.amount}`, true)} ${m}`;
+    return `${strong(item.name)}: ${escapeHtml(line.text.slice(line.text.indexOf(':') + 1).trim())}`;
+  }
+  if (line.kind === 'end') {
+    if (line.source === 'won') return strong(sc.win);
+    if (line.source === 'lost') return `${strong('Out of Energy.')} ${escapeHtml(sc.opponent)} wins this one.`;
+  }
+  return escapeHtml(line.text);
+}
+
+// One log line as HTML. The reasons behind a number are small chips under the sentence.
+export function bubbleHtml(line, cls = 'fs-line', f) {
+  const side = line.side;
+  const chips = (side === 'player' || side === 'teammate') && line.parts?.length
     ? `<span class="${cls}__why">${line.parts.map((p) => `<i>${escapeHtml(p.add ? `${p.label} +${p.add}` : `${p.label} x${p.x}`)}</i>`).join('')}</span>`
     : '';
-  const who = { player: 'You', teammate: 'Teammate', boss: '', item: 'Item', system: '' }[side] ?? '';
-  // The number on its own, for layouts that show it big ("36", "+15", "Blocked").
-  const burst =
-    line.kind === 'hit' ? `${line.amount}`
-    : line.kind === 'heal' || line.source === 'dayOff' ? `+${line.amount}`
-    : line.kind === 'block' ? 'Blocked'
-    : line.kind === 'disable' ? 'Off'
-    : line.kind === 'end' ? (line.source === 'won' ? 'Win!' : 'Over')
-    : '!';
-  return `<div class="${cls} ${cls}--${side} ${cls}--${line.kind}" data-burst="${burst}">${who && side !== 'player' ? `<span class="${cls}__who">${who}</span>` : ''}<p>${text}</p>${chips}</div>`;
+  return `<div class="${cls} ${cls}--${side} ${cls}--${line.kind}"><p>${sceneSentence(line, f)}</p>${chips}</div>`;
 }
