@@ -130,8 +130,8 @@ export function mountCollege(root, { render, bind, onGraduate }) {
   };
 }
 
-// What a reply will do, as shown on its button.
-function replyText(st) {
+// What a reply will do, as shown on its button. (The prep map uses it too.)
+export function replyText(st) {
   const fx = formatEffect(st.effect);
   if (st.roll) return `Roll ${st.roll.atLeast}+ for ${fx}`;
   return fx || 'Nothing changes';

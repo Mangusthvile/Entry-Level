@@ -74,7 +74,16 @@ import circleCheck from 'lucide-static/icons/circle-check.svg?url';
 import circle from 'lucide-static/icons/circle.svg?url';
 import messageSquare from 'lucide-static/icons/message-square.svg?url';
 
+// Career (Stage 6): the prep map's places, pop-ups and the endings.
+import library from 'lucide-static/icons/library.svg?url';
+import laptop from 'lucide-static/icons/laptop.svg?url';
+import store from 'lucide-static/icons/store.svg?url';
+import close from 'lucide-static/icons/x.svg?url';
+import restart from 'lucide-static/icons/rotate-ccw.svg?url';
+import mapPin from 'lucide-static/icons/map-pin.svg?url';
+
 const ICONS = {
+  library, laptop, store, house: middleClass, close, restart, 'map-pin': mapPin,
   skill, portfolio, network, grades, energy, money,
   games, software, poor, workingClass, middleClass, upperClass, onePercent, user, boss, time, check,
   'notebook-pen': notebookPen, hammer, rocket, flag, mail, zap, 'hand-coins': handCoins, bed, bot,

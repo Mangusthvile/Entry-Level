@@ -40,11 +40,12 @@ export const DEFEAT_ENDINGS = [
 ];
 
 // Final endings after beating all five, by total stars out of 15.
-// "text" has one version per interest (creator.js ids).
+// "title" is the big line on the ending screen. "text" has one version per interest (creator.js ids).
 export const FINAL_ENDINGS = [
   {
     id: 'best',
     name: 'Best',
+    title: 'The Dream Job', // DRAFT
     minStars: 12,
     maxStars: 15,
     text: {
@@ -57,6 +58,7 @@ export const FINAL_ENDINGS = [
   {
     id: 'neutral',
     name: 'Neutral',
+    title: 'A Steady Job', // DRAFT
     minStars: 8,
     maxStars: 11,
     text: {
@@ -67,6 +69,7 @@ export const FINAL_ENDINGS = [
   {
     id: 'bad',
     name: 'Bad',
+    title: 'Made It, Barely', // DRAFT
     minStars: 5,
     maxStars: 7,
     text: {
@@ -79,3 +82,16 @@ export const FINAL_ENDINGS = [
 // The ending screen shows the real salary range and growth (facts.js).
 export const ENDING_FACTS = ['blsWages', 'blsGrowth'];
 export const SALARY_JOKE = 'Nobody starts at the median.'; // DRAFT
+
+// The same Bureau of Labor Statistics numbers as the blsWages and blsGrowth
+// facts (PLAN.md section 11), as numbers, so the ending screen can draw the
+// salary range as a bar. Do not add numbers from anywhere else.
+export const SALARY = {
+  low10: 82460, // the lowest 10% earned less than this
+  median: 135980,
+  asOf: 'May 2025',
+  high10: 214670, // the highest 10% earned more than this
+  growthPct: 10, // projected employment growth
+  growthYears: '2025 to 2035',
+  source: 'bls',
+};

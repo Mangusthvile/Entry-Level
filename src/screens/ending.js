@@ -1,0 +1,125 @@
+/*
+  The endings (Stage 6, PLAN.md section 10).
+
+    Lose a fight      that boss's defeat ending: its title and advice line
+                      (src/data/endings.js), and why that fight went wrong.
+    Beat all five     one of three final endings, by total stars out of 15.
+
+  Layout ("Report card", picked on 2026-11-30 from three in a Career Lab):
+  one document, like a performance review. Your name and who you are, a stamp
+  with the result, the ending's text, then a table with a row per boss: the
+  result, how long it took, what carried you and what hurt you. That table is
+  also the boss ladder. The fight you lost gets the full reasons; bosses you
+  never reached are greyed out. Under it: the real salary numbers (Bureau of
+  Labor Statistics) and the restart buttons.
+  Styles: src/styles/career.css.
+*/
+
+import { data, byId } from '../data/index.js';
+import * as career from '../engine/career.js';
+import { personalityCode, personalityType } from '../state.js';
+import { showScreen } from '../ui/router.js';
+import { icon } from '../ui/icons.js';
+import { escapeHtml } from '../ui/format.js';
+import { starText } from '../ui/prepParts.js';
+import { run, restartSameCharacter, restartFresh } from '../ui/careerController.js';
+
+const h = escapeHtml;
+const money = (n) => `$${n.toLocaleString('en-US')}`;
+
+// What this ending says: the stamp, the title and the text.
+function endingView(s, whys) {
+  const total = career.totalStars(s);
+  const max = s.career.ladder.length * 3;
+  const who = `${personalityCode(s)} ${personalityType(s)?.title ?? ''} · ${byId(data.interests, s.character.interest).name} · ${byId(data.financeTiers, s.character.finance).name}`;
+  const base = { s, whys, who };
+
+  if (s.career.lostTo) {
+    const boss = byId(data.bosses, s.career.lostTo);
+    const d = data.defeatEndings.find((e) => e.boss === boss.id);
+    return { ...base, kind: 'defeat', stamp: `Ended at boss ${boss.number}`, title: d.title, text: d.advice };
+  }
+  const e = career.finalEnding(s) ?? data.finalEndings.at(-1);
+  return { ...base, kind: 'final', stamp: `${total} of ${max} stars`, title: e.title, text: e.text[s.character.interest] };
+}
+
+const carriedText = (w) => (w.carried ? `${w.carried.name} · ${w.carried.share}%` : 'Nothing');
+const hurtText = (w) => (w.hurt ? `${w.hurt.name} · -${w.hurt.amount} Energy` : 'Nothing');
+
+// One row per boss on the ladder: fought, lost, or never reached.
+function rows(v) {
+  const fought = new Map(v.whys.map((w) => [w.boss, w]));
+  return v.s.career.ladder.map((id, i) => {
+    const boss = byId(data.bosses, id);
+    const w = fought.get(id);
+    if (!w) return `<tr class="is-never"><td>${i + 1}</td><td>${h(boss.name)}</td><td colspan="4">Never got here</td></tr>`;
+    const lost = w.result !== 'won';
+    return `
+      <tr class="${lost ? 'is-lost' : ''}">
+        <td>${i + 1}</td>
+        <td><b>${h(boss.name)}</b></td>
+        <td>${lost ? `<span class="rc-ko">${icon('skull')} ${h(w.headline)}</span>` : starText(w.stars)}</td>
+        <td>${w.seconds} s<small>Energy left ${w.energy}/${w.maxEnergy}</small></td>
+        <td>${h(carriedText(w))}${lost && w.carried ? `<small>${h(w.carried.because)}</small>` : ''}</td>
+        <td>${h(hurtText(w))}${lost && w.hurt?.helps[0] ? `<small>${h(w.hurt.helps[0])}</small>` : ''}</td>
+      </tr>`;
+  }).join('');
+}
+
+// The three salary numbers and the growth figure, with their source and the joke.
+function salaryLine() {
+  const S = data.salary;
+  return `
+    <p class="sal-line">
+      <b>${money(S.low10)}</b> lowest 10% earn less · <b>${money(S.median)}</b> median · <b>${money(S.high10)}</b> highest 10% earn more
+      · jobs +${S.growthPct}% projected, ${h(S.growthYears)}
+      <small>${h(byId(data.sources, S.source).name)}, ${h(S.asOf)}. ${h(data.salaryJoke)}</small>
+    </p>`;
+}
+
+export const endingScreen = {
+  bg: 'ending',
+  watch: false,
+
+  render(root) {
+    const s = run.s;
+    s.phase = 'ending';
+    const v = endingView(s, run.whys);
+
+    root.innerHTML = `
+      <div class="end is-${v.kind}">
+        <article class="rc">
+          <header class="rc__head">
+            <div>
+              <small>Career review</small>
+              <h1>${h(s.character.name)}</h1>
+              <span>${h(v.who)}</span>
+            </div>
+            <div class="rc__stamp">${h(v.stamp)}</div>
+          </header>
+          <p class="rc__verdict"><b>${h(v.title)}.</b> ${h(v.text)}</p>
+          <table class="rc__table">
+            <thead><tr><th>#</th><th>Boss</th><th>Result</th><th>Time</th><th>What carried you</th><th>What hurt you</th></tr></thead>
+            <tbody>${rows(v)}</tbody>
+          </table>
+          <footer class="rc__foot">
+            ${salaryLine()}
+            <div class="end-btns">
+              <button class="btn btn--primary" data-end="same" data-autofocus data-tip="Same name, interest, finances and personality. College starts over.">${icon('restart')} Restart with same character</button>
+              <button class="btn" data-end="fresh" data-tip="Make a new character">Restart</button>
+              <button class="btn btn--ghost" data-end="title">Title screen</button>
+            </div>
+          </footer>
+        </article>
+      </div>`;
+
+    const onClick = (e) => {
+      const act = e.target.closest('[data-end]')?.dataset.end;
+      if (act === 'same') restartSameCharacter();
+      else if (act === 'fresh') restartFresh();
+      else if (act === 'title') showScreen('title');
+    };
+    root.addEventListener('click', onClick);
+    return () => root.removeEventListener('click', onClick);
+  },
+};

@@ -4,21 +4,18 @@
    1px border, "# headings", JetBrains Mono for numbers, Lucide icons.
 
    Three rows (src/screens/fightBoard.js):
-     .fs-top    which boss, the ladder, the clock (and the lab's boss switcher)
+     .fs-top    which boss, the ladder, the clock
      .fs-board  the scene picture, with the meter and the opponent's next move
                 drawn over its top (no boxes); the "what happened" log beside it
      .fs-tray   everything of yours along the bottom
 
-   Also here: the "why" card and the Fight Lab (dev) screen.
+   Also here: the "why" card.
    Everything fits 1366 x 650 with nothing scrolling (PLAN.md section 2).
    ========================================================================== */
 
-body[data-screen='fight'],
-body[data-screen='fightLab'] { overflow: hidden; }
-body[data-screen='fight'] #app,
-body[data-screen='fightLab'] #app { height: 100vh; }
+body[data-screen='fight'] { overflow: hidden; }
+body[data-screen='fight'] #app { height: 100vh; }
 body[data-screen='fight'] .screen { position: relative; min-height: 0; padding: 0; overflow: hidden; }
-body[data-screen='fightLab'] .screen { min-height: 0; overflow: hidden; padding: var(--sp-3) var(--sp-5); }
 
 .fs {
   position: absolute;
@@ -32,7 +29,7 @@ body[data-screen='fightLab'] .screen { min-height: 0; overflow: hidden; padding:
 .fs .hit { color: var(--accent); font-family: var(--font-mono); font-weight: 700; }
 .fs .hurt { color: var(--boss); font-family: var(--font-mono); font-weight: 700; }
 
-/* ---------- Top: boss, ladder, clock, lab switcher ---------- */
+/* ---------- Top: boss, ladder, clock ---------- */
 
 .fs-top { display: flex; align-items: center; gap: var(--sp-5); min-height: 30px; }
 .fs-top__boss { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-sm); }
@@ -42,20 +39,6 @@ body[data-screen='fightLab'] .screen { min-height: 0; overflow: hidden; padding:
 .fs-top__clock { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .fs-top__clock .icon { width: 15px; height: 15px; }
 
-.fs-switch { margin-left: auto; display: flex; align-items: center; gap: 4px; padding: 3px 6px; border: 1px dashed var(--border-strong); border-radius: var(--radius); font-family: var(--font-mono); font-size: var(--fs-xs); }
-.fs-switch .faint { margin: 0 2px 0 6px; }
-.fs-switch__b {
-  min-width: 24px;
-  height: 22px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel-raised);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  cursor: pointer;
-}
-.fs-switch__b:hover { border-color: var(--accent); }
-.fs-switch__b.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
 /* ---------- The scene ---------- */
 
@@ -397,60 +380,3 @@ body[data-screen='fightLab'] .screen { min-height: 0; overflow: hidden; padding:
 .why__buttons { display: flex; flex-direction: column; gap: 6px; }
 .why__buttons .btn { min-width: 180px; }
 
-/* ==========================================================================
-   Fight Lab (dev)
-   ========================================================================== */
-
-.lab { height: 100%; display: flex; flex-direction: column; gap: var(--sp-3); }
-.lab__head { display: flex; align-items: baseline; gap: var(--sp-4); }
-.lab__head h1 { font-size: var(--fs-lg); }
-.lab__head p { flex: 1; font-size: var(--fs-sm); }
-.lab__cols { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: var(--sp-4); }
-.lab__cols > .panel { display: flex; flex-direction: column; gap: var(--sp-2); min-height: 0; overflow: hidden; }
-.lab__cols .panel__title { margin-bottom: 0; }
-.lab-gap { margin-top: var(--sp-2); }
-.lab-row { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: var(--sp-2); }
-.lab-field { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); color: var(--text-muted); }
-.lab-field select {
-  padding: 4px 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--panel-raised);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-sm);
-}
-.lab-about { font-size: var(--fs-xs); line-height: 1.3; }
-.lab-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.lab-chips .chip b { color: var(--text); }
-.lab-chips .icon { width: 14px; height: 14px; }
-.lab-abilities { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2px var(--sp-3); font-size: var(--fs-sm); color: var(--text-faint); }
-.lab-abilities li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.lab-abilities li.is-on { color: var(--text); }
-.lab-abilities li.is-on .icon { color: var(--accent); }
-.lab-abilities li.is-bad { color: var(--boss); }
-.lab-abilities small { width: 100%; padding-left: 24px; font-size: 11px; }
-.lab-abilities .icon { width: 16px; height: 16px; }
-.lab-bosses, .lab-items { display: flex; flex-direction: column; gap: 4px; }
-.lab-pick {
-  display: flex;
-  align-items: baseline;
-  gap: var(--sp-2);
-  padding: 5px var(--sp-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel-raised);
-  color: var(--text);
-  font-size: var(--fs-sm);
-  text-align: left;
-  cursor: pointer;
-}
-.lab-pick small { margin-left: auto; color: var(--text-faint); font-size: 11px; }
-.lab-pick b { font-family: var(--font-mono); color: var(--boss); }
-.lab-pick:hover:not(:disabled) { border-color: var(--accent); }
-.lab-pick.is-on { border-color: var(--boss); background: color-mix(in srgb, var(--boss) 14%, var(--panel-raised)); }
-.lab-pick:disabled { opacity: 0.4; cursor: not-allowed; }
-.lab-carried { display: flex; flex-wrap: wrap; gap: 4px; }
-.lab-carried .chip { cursor: pointer; }
-.lab-scene { aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: var(--radius); background: center / cover no-repeat; }
-.lab-go { margin-top: auto; }

@@ -8,15 +8,19 @@
       state,               the run (src/state.js); the fight never changes it
       bossId,              who you fight
       ladder,              { ids, index, stars } for the boss ladder
-      buttons,             the buttons on the "why" card: [{ label, act, primary }]
-      onDone(act, fight),  called with the button's act when one is clicked
-      switcher,            (lab only) { bosses, boss, go(bossIndex), back() }
+      buttons,             the buttons on the "why" card: [{ label, act, primary }].
+                           Or a function (fight) => that list, for buttons that
+                           depend on the result. If it returns null there is no
+                           card: Continue calls onDone(null, fight) straight away
+                           (the career loop does this after a loss, because the
+                           defeat ending shows the card itself).
+      onDone(act, fight),  called once, with the button's act, when one is clicked
 
   The layout itself is in src/screens/fightBoard.js.
     });
 
-  Right now only the Fight Lab (dev) opens it. Stage 6's career loop will
-  open it from the prep map and call career.finishFight() in onDone.
+  The career loop (src/ui/careerController.js) opens it from the prep map and
+  calls career.finishFight() in onDone.
 */
 
 import { data } from '../data/index.js';
@@ -27,32 +31,20 @@ import { abilityViews, whoYouAre } from '../ui/fightParts.js';
 import { whyCardHtml } from '../ui/whyCard.js';
 import { fightLayout } from './fightBoard.js';
 import { dockWatch, renderWatch, setWatchVisible } from '../ui/watch.js';
-import { escapeHtml } from '../ui/format.js';
-
-// The lab's strip for jumping to another boss.
-function switcherHtml(sw) {
-  if (!sw) return '';
-  return `
-    <nav class="fs-switch" aria-label="Fight Lab">
-      <span class="faint">boss</span>
-      ${sw.bosses.map((name, i) => `<button class="fs-switch__b ${i === sw.boss ? 'is-on' : ''}" data-sw-boss="${i}" data-tip="${escapeHtml(name)}" data-tip-pos="below">${i + 1}</button>`).join('')}
-      <button class="btn btn--ghost btn--sm" data-sw-back>Lab</button>
-    </nav>`;
-}
 
 export const fightScreen = {
   bg: 'boss1',
   watch: true,
 
   render(root, params) {
-    const { state: s, bossId, ladder, buttons = [], onDone, switcher } = params;
+    const { state: s, bossId, ladder, buttons = [], onDone } = params;
 
     const f = createFight(s, bossId);
     const sc = data.scenes[f.boss.id];
     document.body.dataset.bg = f.boss.bg;
 
     const view = { f, s, sc, you: whoYouAre(s), ladder, abilities: abilityViews(f, s) };
-    root.innerHTML = fightLayout(view, switcherHtml(switcher));
+    root.innerHTML = fightLayout(view);
     const fightEl = root.querySelector('.fight');
 
     // The stat watch lives in the "you" panel in the tray; its ring shows Energy.
@@ -61,14 +53,13 @@ export const fightScreen = {
     renderWatch(watchStats(), { name: s.character.name, line: whoYouAre(s).code });
     requestAnimationFrame(() => dockWatch(root.querySelector('[data-watch-slot]')));
 
-    if (switcher) {
-      root.querySelector('.fs-switch').addEventListener('click', (e) => {
-        const b = e.target.closest('button');
-        if (!b) return;
-        if (b.dataset.swBoss) switcher.go(Number(b.dataset.swBoss));
-        if ('swBack' in b.dataset) switcher.back();
-      });
-    }
+    // onDone runs once, even if a button is clicked twice while the screen fades.
+    let finished = false;
+    const done = (act) => {
+      if (finished) return;
+      finished = true;
+      onDone?.(act, f);
+    };
 
     const stop = runFight(fightEl, f, s, {
       onUpdate() {
@@ -78,13 +69,15 @@ export const fightScreen = {
         }
       },
       onContinue() {
-        if (root.querySelector('.why-backdrop')) return;
+        if (finished || root.querySelector('.why-backdrop')) return;
+        const list = typeof buttons === 'function' ? buttons(f) : buttons;
+        if (!list) return done(null);
         setWatchVisible(false); // the watch floats above everything; the card covers the screen
-        root.insertAdjacentHTML('beforeend', whyCardHtml(whyFor(s, f), { buttons }));
+        root.insertAdjacentHTML('beforeend', whyCardHtml(whyFor(s, f), { buttons: list }));
         const card = root.querySelector('.why-backdrop');
         card.addEventListener('click', (e) => {
           const act = e.target.closest('[data-why-act]')?.dataset.whyAct;
-          if (act) onDone?.(act, f);
+          if (act) done(act);
         });
         card.querySelector('.btn--primary')?.focus();
       },

@@ -19,11 +19,10 @@ export const titleScreen = {
             <div class="row">
               <button class="btn btn--ghost btn--sm" data-action="kit">UI Kit (dev)</button>
               <button class="btn btn--ghost btn--sm" data-action="data">Data Viewer (dev)</button>
-              <button class="btn btn--ghost btn--sm" data-action="fightlab">Fight Lab (dev)</button>
             </div>
           </div>
 
-          <p class="title-card__foot faint">Stage 5 build</p>
+          <p class="title-card__foot faint">Stage 6 build</p>
         </section>
       </div>
     `;
@@ -34,6 +33,5 @@ export const titleScreen = {
     });
     root.querySelector('[data-action="kit"]').addEventListener('click', () => showScreen('uiKit'));
     root.querySelector('[data-action="data"]').addEventListener('click', () => showScreen('dataViewer'));
-    root.querySelector('[data-action="fightlab"]').addEventListener('click', () => showScreen('fightLab'));
   },
 };

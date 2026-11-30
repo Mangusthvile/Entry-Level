@@ -82,6 +82,18 @@ body[data-bg='boss5a']  { --bg-image: url('/assets/bg/boss5a.webp'); }
 body[data-bg='boss5b']  { --bg-image: url('/assets/bg/boss5b.webp'); }
 body[data-bg='ending']  { --bg-image: radial-gradient(circle at 50% 40%, #0d3333, #061a1b 60%, #020a0b); }
 
+/* The prep map's city (Craftpix City_2, all six layers flattened into one
+   picture): scaled to the screen's height, repeated sideways, sharp pixels,
+   a light blur and only a little darkening, so the city sets the mood. */
+body[data-bg='city'] { --bg-image: url('/assets/bg/city2.webp'); }
+body[data-bg='city'] #bg::before {
+  inset: -6px;
+  background: var(--bg-image) center bottom / auto 100% repeat-x;
+  image-rendering: pixelated;
+  filter: blur(2px) brightness(0.78);
+}
+body[data-bg='city'] #bg::after { background: rgba(13, 17, 23, 0.18); }
+
 /* ---------- App frame ---------- */
 
 #app {

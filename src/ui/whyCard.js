@@ -6,7 +6,7 @@
     root.append(whyCard(why, { buttons: [{ label: 'Fight again', act: 'again', primary: true }] }));
   Each button gets data-why-act="<act>"; the caller listens for clicks.
 
-  Stage 6 reuses it for the defeat endings.
+  The defeat endings (src/screens/ending.js) reuse bars() in their own layouts.
 */
 
 import { ficon } from './fightIcons.js';
@@ -15,7 +15,7 @@ import { escapeHtml } from './format.js';
 
 const h = escapeHtml;
 
-function bars(rows, side) {
+export function bars(rows, side) {
   if (!rows.length) return '<p class="why__none">Nothing.</p>';
   const max = Math.max(...rows.map((r) => r.amount)) || 1;
   return `<ul class="why__bars why__bars--${side}">${rows.map((r) => `
@@ -24,6 +24,27 @@ function bars(rows, side) {
       <span class="why__bar"><span style="--value: ${r.amount / max}"></span></span>
       <b>${r.amount}</b><small>${r.share}%</small>
     </li>`).join('')}</ul>`;
+}
+
+// The two columns: what carried you, and what hurt you. (The endings use them too.)
+export function whyColsHtml(w) {
+  return `
+      <div class="why__cols">
+        <div class="why__col why__col--you">
+          <h3>${ficon('trophy')} What carried you</h3>
+          ${w.carried
+            ? `<p class="why__lead">${h(w.carried.line)}</p><p class="why__because">${h(w.carried.because)}</p>`
+            : '<p class="why__lead">You never landed a hit.</p>'}
+          ${bars(w.dealt, 'you')}
+        </div>
+        <div class="why__col why__col--boss">
+          <h3>${ficon('warning')} What hurt you</h3>
+          ${w.hurt
+            ? `<p class="why__lead">${h(w.hurt.line)}</p>${w.hurt.helps.map((t) => `<p class="why__because">${h(t)}</p>`).join('')}`
+            : '<p class="why__lead">Nothing. Not one hit landed on you.</p>'}
+          ${bars(w.taken, 'boss')}
+        </div>
+      </div>`;
 }
 
 export function whyCardHtml(w, { buttons = [] } = {}) {
@@ -46,22 +67,7 @@ export function whyCardHtml(w, { buttons = [] } = {}) {
         </div>
       </header>
 
-      <div class="why__cols">
-        <div class="why__col why__col--you">
-          <h3>${ficon('trophy')} What carried you</h3>
-          ${w.carried
-            ? `<p class="why__lead">${h(w.carried.line)}</p><p class="why__because">${h(w.carried.because)}</p>`
-            : '<p class="why__lead">You never landed a hit.</p>'}
-          ${bars(w.dealt, 'you')}
-        </div>
-        <div class="why__col why__col--boss">
-          <h3>${ficon('warning')} What hurt you</h3>
-          ${w.hurt
-            ? `<p class="why__lead">${h(w.hurt.line)}</p>${w.hurt.helps.map((t) => `<p class="why__because">${h(t)}</p>`).join('')}`
-            : '<p class="why__lead">Nothing. Not one hit landed on you.</p>'}
-          ${bars(w.taken, 'boss')}
-        </div>
-      </div>
+      ${whyColsHtml(w)}
 
       ${w.advice ? `<p class="why__advice">${h(w.advice)}</p>` : ''}
 

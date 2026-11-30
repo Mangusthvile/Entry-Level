@@ -11,12 +11,32 @@ export const PREP = {
 
 // energyRestorePct: restore that % of max Energy.
 // place / placeIcon: where it sits on the prep map (PLAN.md section 8). Place names are DRAFT.
+// about: one line in the place's pop-up (Stage 6). DRAFT.
 export const PREP_ACTIONS = [
-  { id: 'practice', name: 'Practice', icon: 'code-xml', place: 'Library', placeIcon: 'library', effect: { skill: 1 } },
-  { id: 'polishPortfolio', name: 'Polish Portfolio', icon: 'presentation', place: 'Coworking Space', placeIcon: 'laptop', effect: { portfolio: 1 } },
-  { id: 'coffeeChat', name: 'Coffee Chat', icon: 'coffee', place: 'Café', placeIcon: 'coffee', effect: { network: 1 } },
-  { id: 'rest', name: 'Rest', icon: 'bed', place: 'Your Apartment', placeIcon: 'house', effect: { energyRestorePct: 40 } },
+  { id: 'practice', name: 'Practice', icon: 'code-xml', place: 'Library', placeIcon: 'library', effect: { skill: 1 },
+    about: 'A quiet table and a stack of practice problems.' },
+  { id: 'polishPortfolio', name: 'Polish Portfolio', icon: 'presentation', place: 'Coworking Space', placeIcon: 'laptop', effect: { portfolio: 1 },
+    about: 'Good wifi. Time to make your projects look like someone finished them.' },
+  { id: 'coffeeChat', name: 'Coffee Chat', icon: 'coffee', place: 'Café', placeIcon: 'coffee', effect: { network: 1 },
+    about: 'Buy someone a coffee and ask how they got their job.' },
+  { id: 'rest', name: 'Rest', icon: 'bed', place: 'Your Apartment', placeIcon: 'house', effect: { energyRestorePct: 40 },
+    about: 'Your bed, your games, your phone on silent.' },
 ];
+
+// The prep map's title strip (Stage 6): the area, and one line per boss saying
+// what day it is. ALL DRAFT.
+export const PREP_MAP = {
+  area: 'Downtown',
+  hq: 'HQ', // the pin where the next boss waits
+  days: {
+    jobHunt: 'Sunday · applications open tomorrow',
+    techInterview: 'Monday · the interview is tomorrow',
+    legacyCodebase: 'Friday · your first ticket is waiting',
+    deadline: 'Wednesday · launch is on Friday',
+    pitchMeeting: 'Thursday · the pitch is in the morning',
+    productionOutage: 'Saturday · you are on call tonight',
+  },
+};
 
 // Consumables. The shop is open during prep and does not use an action.
 // These are the only things the player can activate during a fight.
@@ -24,6 +44,7 @@ export const SHOP = {
   maxCarried: 3,
   place: 'Corner Store', // DRAFT name on the prep map
   placeIcon: 'store',
+  about: 'Open late. Sells everything a developer runs on.', // DRAFT
 };
 
 export const ITEMS = [

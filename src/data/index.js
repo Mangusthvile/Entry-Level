@@ -11,11 +11,11 @@ import { STATS, MAX_ENERGY, COUNTERS, STARTING_STATS } from './stats.js';
 import { INTERESTS, FINANCE_TIERS, PERSONALITY_AXES, PERSONALITY_GROUPS, PERSONALITY_TYPES } from './creator.js';
 import { COLLEGE, DICE, ACTIVITIES, INTERNSHIP } from './college.js';
 import { ABILITIES, PENALTIES } from './abilities.js';
-import { PREP, PREP_ACTIONS, SHOP, ITEMS, FIGHT } from './career.js';
+import { PREP, PREP_ACTIONS, PREP_MAP, SHOP, ITEMS, FIGHT } from './career.js';
 import { SHARED_LADDER, BOSSES } from './bosses.js';
 import { SCENES } from './scenes.js';
 import { COLLEGE_EVENTS, CAREER_EVENTS } from './events.js';
-import { DEFEAT_ENDINGS, FINAL_ENDINGS, ENDING_FACTS, SALARY_JOKE } from './endings.js';
+import { DEFEAT_ENDINGS, FINAL_ENDINGS, ENDING_FACTS, SALARY_JOKE, SALARY } from './endings.js';
 import { SOURCES, FACTS } from './facts.js';
 
 export const data = {
@@ -40,6 +40,7 @@ export const data = {
 
   prep: PREP,
   prepActions: PREP_ACTIONS,
+  prepMap: PREP_MAP,
   shop: SHOP,
   items: ITEMS,
   fight: FIGHT,
@@ -55,6 +56,7 @@ export const data = {
   finalEndings: FINAL_ENDINGS,
   endingFacts: ENDING_FACTS,
   salaryJoke: SALARY_JOKE,
+  salary: SALARY,
 
   sources: SOURCES,
   facts: FACTS,

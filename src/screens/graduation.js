@@ -10,6 +10,7 @@ import { youPanel } from '../ui/youPanel.js';
 import { icon } from '../ui/icons.js';
 import { escapeHtml, formatEffect } from '../ui/format.js';
 import { bossList } from '../ui/ladder.js';
+import { beginCareer } from '../ui/careerController.js';
 import { buildList, probation, ACT_COLOR } from '../ui/collegeParts.js';
 import { state } from '../state.js';
 import { data } from '../data/index.js';
@@ -82,7 +83,7 @@ export const graduationScreen = {
           <div class="row">
             <button class="btn btn--ghost" data-action="title">Back to title</button>
             <button class="btn" data-action="new">New run</button>
-            <button class="btn btn--primary" disabled data-tip="The career phase is built in Stage 6">Start career ${icon('arrow-right')}</button>
+            <button class="btn btn--primary" data-action="career" data-autofocus>Start career ${icon('arrow-right')}</button>
           </div>
         </footer>
       </div>`;
@@ -92,6 +93,7 @@ export const graduationScreen = {
 
     root.querySelector('[data-action="title"]').addEventListener('click', () => showScreen('title'));
     root.querySelector('[data-action="new"]').addEventListener('click', () => showScreen('creator'));
+    root.querySelector('[data-action="career"]').addEventListener('click', () => beginCareer(s));
   },
 };
 

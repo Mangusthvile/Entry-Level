@@ -4,8 +4,7 @@
   with the meter moved into the scene as plain text over a thin line.
 
   Three rows:
-    top    which boss this is, the ladder, the fight clock (and, in the lab,
-           a strip to switch boss)
+    top    which boss this is, the ladder, the fight clock
     board  the scene picture (where this fight happens), with the meter and
            the opponent's next move drawn over its top as plain text and thin
            lines, no boxes; the "what happened" log down the right
@@ -88,7 +87,7 @@ function board(view) {
 
 // ---------------------------------------------------------------- top and tray
 
-function topBar(view, switcher) {
+function topBar(view) {
   const { f, sc } = view;
   const steps = ladderSteps(view.ladder);
   return `
@@ -98,7 +97,6 @@ function topBar(view, switcher) {
         ${i ? '<span class="ladder__link"></span>' : ''}<span class="ladder__step is-${st.state}" data-tip="${h(st.tip)}" data-tip-pos="below" tabindex="0">${st.n}</span>`).join('')}
       </div>
       <span class="fs-top__clock">${ficon('clock')}<span data-text="clock">0.0 s</span></span>
-      ${switcher}
     </header>`;
 }
 
@@ -152,11 +150,11 @@ function tray(view) {
     </footer>`;
 }
 
-// The whole screen. switcher: extra HTML for the top bar (the lab's boss strip), or ''.
-export function fightLayout(view, switcher = '') {
+// The whole screen.
+export function fightLayout(view) {
   return `
     <div class="fight fs">
-      ${topBar(view, switcher)}
+      ${topBar(view)}
       ${board(view)}
       ${tray(view)}
     </div>`;

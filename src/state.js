@@ -77,6 +77,7 @@ export function createState(choices = {}) {
       items: [], // consumable ids carried (max data.shop.maxCarried)
       results: [], // one fight summary per fight (engine/battle.js summary())
       lostTo: null, // boss id that ended the run, if any
+      eventSeenFor: -1, // bossIndex whose pre-fight event has been shown (the prep screen sets it)
     },
 
     eventsSeen: [], // event ids already drawn, so they don't repeat

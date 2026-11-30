@@ -17,6 +17,7 @@ import './styles/creator.css';
 import './styles/watch.css';
 import './styles/college.css';
 import './styles/fight.css';
+import './styles/career.css';
 
 import { registerScreen, showScreen } from './ui/router.js';
 import { titleScreen } from './screens/title.js';
@@ -26,7 +27,8 @@ import { graduationScreen } from './screens/graduation.js';
 import { uiKitScreen } from './screens/uiKit.js';
 import { dataViewerScreen } from './screens/dataViewer.js';
 import { fightScreen } from './screens/fight.js';
-import { fightLabScreen } from './screens/fightLab.js';
+import { prepScreen } from './screens/prep.js';
+import { endingScreen } from './screens/ending.js';
 
 registerScreen('title', titleScreen);
 registerScreen('creator', creatorScreen);
@@ -35,6 +37,7 @@ registerScreen('graduation', graduationScreen);
 registerScreen('uiKit', uiKitScreen);
 registerScreen('dataViewer', dataViewerScreen);
 registerScreen('fight', fightScreen);
-registerScreen('fightLab', fightLabScreen);
+registerScreen('prep', prepScreen);
+registerScreen('ending', endingScreen);
 
 showScreen('title');

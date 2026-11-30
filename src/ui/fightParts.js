@@ -1,6 +1,6 @@
 /*
   Building blocks for the fight screen (Stage 5). Every layout is made from
-  these, so the four Fight Lab versions show exactly the same numbers.
+  these.
 
   Nothing here changes the fight. Numbers come from the engine's preview
   functions (src/engine/battle.js); this file only turns them into HTML.

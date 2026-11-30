@@ -1,0 +1,249 @@
+/* ==========================================================================
+   The career phase (Stage 6): the prep map, its pop-ups, and the endings.
+
+   Screens: src/screens/prep.js, src/screens/ending.js.
+   Pieces:  src/ui/prepParts.js.
+
+   Everything fits 1366 x 650 with nothing scrolling (PLAN.md section 2).
+   ========================================================================== */
+
+body[data-screen='prep'],
+body[data-screen='ending'] { overflow: hidden; }
+body[data-screen='prep'] #app,
+body[data-screen='ending'] #app { height: 100vh; }
+body[data-screen='prep'] .screen,
+body[data-screen='ending'] .screen { position: relative; min-height: 0; padding: 0; overflow: hidden; }
+
+/* ==========================================================================
+   The prep map: the map on the left, a column on the right
+   ========================================================================== */
+
+.pm { position: absolute; inset: 0; padding: 12px 14px; display: grid; grid-template-columns: minmax(0, 1fr) 318px; gap: 10px; }
+.pm-main { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; min-width: 0; min-height: 0; }
+.pm-rail { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.pm-rail__ladder { flex: 1; }
+.pm-rail .you { width: 100%; }
+.pm-rail .panel__title { margin-bottom: var(--sp-2); }
+
+/* ---------- Title strip: area, day, actions left, paycheck ---------- */
+
+.pm-strip {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(22, 27, 34, 0.94);
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.pm-strip > b { font-family: var(--font-mono); font-size: 19px; color: var(--text); }
+.pm-strip__pick { font-family: var(--font-mono); font-weight: 700; color: var(--accent); }
+.pm-strip__pick.is-ready { color: var(--boss); }
+.pm-strip__paid { display: inline-flex; align-items: center; gap: 5px; align-self: center; padding: 1px 8px; border: 1px solid rgba(63, 185, 80, 0.5); border-radius: var(--radius); color: var(--energy); font-family: var(--font-mono); font-size: var(--fs-xs); }
+.pm-strip__paid .icon { width: 14px; height: 14px; }
+
+/* ---------- The map card ---------- */
+
+.pm-map {
+  position: relative;
+  min-height: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: #0a0f15;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+.pm-streets { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 11px; }
+
+/* ---------- Pins: the place's name, and a round head with a point under it ---------- */
+
+.pm-pin {
+  position: absolute;
+  z-index: 1;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 14px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform var(--fast) ease;
+}
+.pm-pin:hover, .pm-pin.is-open { transform: translate(-50%, -100%) scale(1.1); z-index: 2; }
+.pm-pin:focus-visible { outline: none; }
+.pm-pin__name {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: rgba(13, 17, 23, 0.92);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pm-pin--hq .pm-pin__name { color: var(--boss); border-color: var(--boss-dim); }
+.pm-pin__head {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  display: grid;
+  place-items: center;
+  border: 3px solid #0d1117;
+  border-radius: 50%;
+  background: var(--c);
+  color: #0d1117;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+.pm-pin__head::after { content: ''; position: absolute; bottom: -15px; left: 50%; margin-left: -8px; border: 8px solid transparent; border-top-color: var(--c); }
+.pm-pin.is-open .pm-pin__head,
+.pm-pin:focus-visible .pm-pin__head { box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 40%, transparent); }
+
+/* A tick: you have used this place before this boss. */
+.pm-pin__used {
+  position: absolute;
+  top: -7px;
+  right: -9px;
+  min-width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 3px;
+  border: 2px solid #0d1117;
+  border-radius: 10px;
+  background: var(--energy);
+  color: #04111f;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+.pm-pin__used .icon { width: 12px; height: 12px; }
+
+/* The HQ pulses once your actions are used up. */
+.pm-pin.is-ready .pm-pin__head { animation: pm-ready 1.4s ease-in-out infinite; }
+@keyframes pm-ready { 50% { box-shadow: 0 0 0 8px rgba(255, 143, 107, 0.35); } }
+
+/* ---------- The ladder, with the stars you have won ---------- */
+
+.cl-stars { color: #e3b341; font-size: 12px; letter-spacing: 1px; white-space: nowrap; }
+.cl-stars i { font-style: normal; color: var(--text-faint); opacity: 0.5; }
+
+.cl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cl-item { display: flex; align-items: center; gap: 10px; font-size: var(--fs-sm); color: var(--text-faint); }
+.cl-item__name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-item.is-done { color: var(--text-muted); }
+.cl-item.is-current { color: var(--text); font-weight: 600; }
+.cl-item small { font-family: var(--font-mono); font-size: 11px; color: var(--boss); }
+
+/* ---------- Your bag ---------- */
+
+.pm-bag__items { display: flex; flex-wrap: wrap; gap: 6px; }
+.pm-item { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--panel-raised); font-size: 12.5px; white-space: nowrap; }
+.pm-item .icon { width: 15px; height: 15px; color: var(--accent); }
+.pm-item.is-empty { border-style: dashed; background: none; color: var(--text-faint); }
+
+/* ==========================================================================
+   Pop-ups (.pp): one per place, opening beside its pin
+   ========================================================================== */
+
+.pp {
+  position: absolute;
+  z-index: 35;
+  width: 350px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6);
+  cursor: default;
+}
+
+.pp__head { display: flex; align-items: center; gap: 10px; }
+.pp__ico { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--c); color: #0d1117; }
+.pp__name { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.pp__name b { font-family: var(--font-mono); font-size: 16px; }
+.pp__name small { font-size: var(--fs-xs); color: var(--text-muted); }
+.pp__x { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border: 1px solid transparent; border-radius: var(--radius); background: none; color: var(--text-muted); cursor: pointer; }
+.pp__x:hover { border-color: var(--border-strong); color: var(--text); }
+.pp__about { font-size: 13.5px; line-height: 1.4; color: var(--text-muted); }
+.pp__change { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel-raised); font-size: var(--fs-sm); }
+.pp__change span { display: inline-flex; align-items: center; gap: 7px; }
+.pp__change b { font-family: var(--font-mono); font-size: 16px; }
+.pp__change i { font-style: normal; color: var(--text-faint); }
+.pp__change .is-new { color: var(--energy); }
+.pp__h { font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: 600; text-transform: lowercase; color: var(--text-muted); }
+.pp__h::before { content: '# '; color: var(--boss); }
+.pp__lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; line-height: 1.35; }
+.pp__lines li { padding-left: 10px; border-left: 2px solid var(--border-strong); }
+.pp__lines .is-good { border-left-color: var(--energy); font-weight: 600; }
+.pp__lines .is-hint { color: var(--text-muted); font-size: 12.5px; }
+.pp__foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding-top: 9px; border-top: 1px solid var(--border); }
+.pp__foot small { flex: 1; font-size: 12px; line-height: 1.3; color: var(--text-muted); }
+.pp__foot small.is-bad { color: var(--boss); }
+.pp__foot .btn { flex: none; }
+
+/* The shop, and the "what you have" line */
+.pp__wallet { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--text-muted); }
+.pp__wallet span { display: inline-flex; align-items: center; gap: 6px; }
+.pp__wallet b { font-family: var(--font-mono); color: var(--text); }
+.pp__wallet .icon { width: 15px; height: 15px; }
+.pp__shop { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.pp__shop li { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel-raised); }
+.pp__shopico { color: var(--accent); display: flex; }
+.pp__shoptxt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; font-size: 13.5px; }
+.pp__shoptxt small { font-size: 12px; color: var(--text-muted); }
+.pp__shop li.is-off .pp__shoptxt small { color: var(--boss); }
+.pp__shop .btn { flex: none; gap: 4px; }
+.pp__shop .btn .icon { width: 13px; height: 13px; }
+
+/* The HQ: what the boss does */
+.pp__meter { display: flex; flex-direction: column; gap: 1px; padding: 8px 12px; border: 1px solid var(--border); border-left: 3px solid var(--boss); border-radius: var(--radius); background: var(--panel-raised); font-size: 13.5px; }
+.pp__meter b { font-family: var(--font-mono); font-size: 15px; }
+.pp__meter small { color: var(--text-muted); font-size: 12px; }
+.pp__atk { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
+.pp__atk li { display: flex; justify-content: space-between; gap: 12px; }
+.pp__atk b { font-family: var(--font-mono); color: var(--boss); white-space: nowrap; }
+.pp__weak { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--accent); }
+.pp__weak.is-missing { color: var(--text-muted); font-weight: 400; }
+.pp__weak .icon { width: 15px; height: 15px; }
+
+/* ==========================================================================
+   The endings: a report card
+   ========================================================================== */
+
+.end { position: absolute; inset: 0; padding: 12px 14px; display: grid; place-items: center; }
+.rc { width: min(1120px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 12px; padding: 22px 30px 18px; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--panel); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); }
+.rc__head { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-bottom: 12px; border-bottom: 2px solid var(--text); }
+.rc__head small { font-size: 11px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-muted); }
+.rc__head h1 { font-family: var(--font); font-size: 30px; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
+.rc__head span { font-size: 13px; color: var(--text-muted); }
+.rc__stamp { flex: none; padding: 6px 16px; border: 3px solid #e3b341; border-radius: 6px; color: #e3b341; font-size: 18px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; transform: rotate(-4deg); }
+.end.is-defeat .rc__stamp { border-color: var(--boss); color: var(--boss); }
+.rc__verdict { font-size: 16px; line-height: 1.45; }
+.rc__table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.rc__table th { padding: 4px 10px; border-bottom: 1px solid var(--border-strong); text-align: left; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+.rc__table td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; line-height: 1.3; }
+.rc__table td small { display: block; font-size: 12px; color: var(--text-muted); }
+.rc__table td:first-child { font-weight: 700; color: var(--text-muted); }
+.rc__table td:nth-child(2) { white-space: nowrap; }
+.rc__table .cl-stars { font-size: 15px; }
+.rc__table tr.is-lost td { background: color-mix(in srgb, var(--boss) 9%, transparent); }
+.rc__table tr.is-never td { color: var(--text-faint); font-style: italic; }
+.rc-ko { display: inline-flex; align-items: center; gap: 6px; color: var(--boss); font-weight: 600; }
+.rc-ko .icon { width: 15px; height: 15px; flex: none; }
+.rc__foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+.sal-line { font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+.sal-line b { color: var(--text); }
+.sal-line small { display: block; font-size: 12px; color: var(--text-faint); }
+.end-btns { flex: none; display: flex; gap: 8px; }
+.end-btns .btn { white-space: nowrap; }
+.end-btns .btn .icon { width: 15px; height: 15px; }
