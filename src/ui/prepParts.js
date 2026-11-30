@@ -89,7 +89,7 @@ export function pinHtml(spot, opts = {}) {
   const used = opts.used ? `<span class="pm-pin__used">${icon('check')}${opts.used > 1 ? opts.used : ''}</span>` : '';
   const label = `${spot.place}. ${spot.does}: ${spot.short}`;
   return `
-    <button class="${cls}" data-place="${spot.id}" style="left:${spot.x}%; top:${spot.y}%; --c:${spot.color}" aria-label="${h(label)}">
+    <button class="${cls}" data-place="${spot.id}" data-sound="open" style="left:${spot.x}%; top:${spot.y}%; --c:${spot.color}" aria-label="${h(label)}">
       <span class="pm-pin__name">${h(spot.place)}</span>
       <span class="pm-pin__head">${icon(spot.icon, 'icon--lg')}${used}</span>
     </button>`;
@@ -128,7 +128,7 @@ function head(info, sub) {
     <header class="pp__head" style="--c:${info.color}">
       <span class="pp__ico">${icon(info.icon, 'icon--lg')}</span>
       <div class="pp__name"><b>${h(info.place)}</b><small>${h(sub)}</small></div>
-      <button class="pp__x" data-close aria-label="Close">${icon('close')}</button>
+      <button class="pp__x" data-close data-sound="close" aria-label="Close">${icon('close')}</button>
     </header>`;
 }
 
@@ -167,7 +167,7 @@ function shopBody(info) {
     ${bagChips(info.carried, info.max)}
     <footer class="pp__foot">
       <small>Items are the only thing you can use during a fight.</small>
-      <button class="btn" data-close data-autofocus>Done</button>
+      <button class="btn" data-close data-sound="close" data-autofocus>Done</button>
     </footer>`;
 }
 

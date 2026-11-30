@@ -31,6 +31,7 @@ import { abilityViews, whoYouAre } from '../ui/fightParts.js';
 import { whyCardHtml } from '../ui/whyCard.js';
 import { fightLayout } from './fightBoard.js';
 import { dockWatch, renderWatch, setWatchVisible } from '../ui/watch.js';
+import { play } from '../ui/sound.js';
 
 export const fightScreen = {
   bg: 'boss1',
@@ -74,6 +75,7 @@ export const fightScreen = {
         if (!list) return done(null);
         setWatchVisible(false); // the watch floats above everything; the card covers the screen
         root.insertAdjacentHTML('beforeend', whyCardHtml(whyFor(s, f), { buttons: list }));
+        play('open');
         const card = root.querySelector('.why-backdrop');
         card.addEventListener('click', (e) => {
           const act = e.target.closest('[data-why-act]')?.dataset.whyAct;

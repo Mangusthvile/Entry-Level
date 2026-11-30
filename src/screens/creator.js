@@ -65,7 +65,7 @@ export const creatorScreen = {
       root.innerHTML = `
         <div class="cr">
           <div class="cr__top">
-            <button class="btn btn--ghost btn--sm" data-go="${step - 1}">← ${step === 0 ? 'Title' : 'Back'}</button>
+            <button class="btn btn--ghost btn--sm" data-go="${step - 1}" data-sound="back">← ${step === 0 ? 'Title' : 'Back'}</button>
             <span class="cr__title">New Run</span>
             <span class="cr__count">${step + 1} / ${SCREENS.length}</span>
           </div>
@@ -216,7 +216,7 @@ const PAGES = {
     <div class="cr__types" data-type-grid>
       ${typeRows().map(({ types }) => `
         ${types.map((t) => `
-          <button class="cr__type ${d.type === t.code ? 'is-selected' : ''}" data-peek="${t.code}" data-hover-type="${t.code}">
+          <button class="cr__type ${d.type === t.code ? 'is-selected' : ''}" data-sound="open" data-peek="${t.code}" data-hover-type="${t.code}">
             <b>${t.title}</b><span>${t.code}</span>
           </button>`).join('')}`).join('')}
     </div>
@@ -279,7 +279,7 @@ function typePopup(code) {
           <ul class="cr__pop-bonuses">${t.bonuses.map((b) => `<li>${icon('check')}<span>${b.text}</span></li>`).join('')}</ul>
           <div class="cr__pop-buttons">
             <button class="btn btn--primary btn--lg" data-pick="type" data-value="${t.code}">Choose ${t.title}</button>
-            <button class="btn btn--ghost" data-close-peek>Keep looking</button>
+            <button class="btn btn--ghost" data-close-peek data-sound="back">Keep looking</button>
           </div>
         </div>
       </div>

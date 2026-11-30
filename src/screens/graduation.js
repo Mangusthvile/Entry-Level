@@ -81,7 +81,7 @@ export const graduationScreen = {
         <footer class="grad__foot">
           <div class="grad__ladder">${bossList(s.career.ladder)}</div>
           <div class="row">
-            <button class="btn btn--ghost" data-action="title">Back to title</button>
+            <button class="btn btn--ghost" data-action="title" data-sound="back">Back to title</button>
             <button class="btn" data-action="new">New run</button>
             <button class="btn btn--primary" data-action="career" data-autofocus>Start career ${icon('arrow-right')}</button>
           </div>

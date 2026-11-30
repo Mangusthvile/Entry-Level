@@ -107,7 +107,8 @@ export const endingScreen = {
             <div class="end-btns">
               <button class="btn btn--primary" data-end="same" data-autofocus data-tip="Same name, interest, finances and personality. College starts over.">${icon('restart')} Restart with same character</button>
               <button class="btn" data-end="fresh" data-tip="Make a new character">Restart</button>
-              <button class="btn btn--ghost" data-end="title">Title screen</button>
+              <button class="btn btn--ghost" data-end="credits">Credits</button>
+              <button class="btn btn--ghost" data-end="title" data-sound="back">Title screen</button>
             </div>
           </footer>
         </article>
@@ -118,6 +119,7 @@ export const endingScreen = {
       if (act === 'same') restartSameCharacter();
       else if (act === 'fresh') restartFresh();
       else if (act === 'title') showScreen('title');
+      else if (act === 'credits') showScreen('credits', { back: 'ending' });
     };
     root.addEventListener('click', onClick);
     return () => root.removeEventListener('click', onClick);

@@ -5,7 +5,7 @@
 
 import { showScreen } from '../ui/router.js';
 
-const BACKGROUNDS = ['title', 'college', 'boss1', 'boss2', 'boss3', 'boss4', 'boss5a', 'boss5b', 'ending'];
+const BACKGROUNDS = ['title', 'college', 'city', 'boss1', 'boss2', 'boss3', 'boss4', 'boss5a', 'boss5b', 'ending'];
 
 const SWATCHES = [
   ['--panel-solid', 'Panel'],

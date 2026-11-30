@@ -30,6 +30,7 @@
 
 import { icon } from './icons.js';
 import { escapeHtml } from './format.js';
+import { play } from './sound.js';
 import { STATS } from '../data/stats.js';
 import { data } from '../data/index.js';
 
@@ -181,6 +182,7 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
     </div>`;
 
   // Buzz in the corner, then come to the middle of the screen.
+  play('open');
   el.classList.add('is-buzzing');
   backdrop.hidden = false;
   setTimeout(() => {
@@ -208,7 +210,7 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
         <div class="wev__fx ${out.effectText ? '' : 'wev__fx--none'}" ${rolled ? 'hidden' : ''}>${out.effectText || 'Nothing changes.'}</div>
         ${out.ignoredText ? `<div ${rolled ? 'hidden' : ''}>${skipNote(out.ignoredText, 'shrugged off')}</div>` : ''}
         ${fact ? `<div class="wev__fact" ${rolled ? 'hidden' : ''}><span class="wev__factlabel">${icon('info')} Did you know?</span><p>${fact.text}</p><small>${fact.source}</small></div>` : ''}
-        <button class="wev__reply wev__reply--go" data-close ${rolled ? 'hidden' : ''}>${closeLabel}</button>
+        <button class="wev__reply wev__reply--go" data-close data-sound="close" ${rolled ? 'hidden' : ''}>${closeLabel}</button>
       </div>`;
 
     if (rolled) {

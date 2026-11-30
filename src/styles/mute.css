@@ -1,0 +1,40 @@
+/* The mute button (src/ui/muteButton.js): a small round icon in the
+   top-right corner of every screen. */
+
+.mute {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  z-index: 90;               /* above pop-ups and the watch, so it always works */
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: rgba(22, 27, 34, 0.92);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color var(--fast) ease, border-color var(--fast) ease;
+}
+.mute:hover,
+.mute:focus-visible { color: var(--text); border-color: var(--accent); }
+.mute.is-muted { color: var(--boss); }
+.mute .icon { width: 16px; height: 16px; }
+
+/* Its tooltip opens below and to the left, never off the edge. */
+.mute[data-tip]::after {
+  white-space: nowrap;
+  max-width: none;
+  left: auto;
+  right: 0;
+  bottom: auto;
+  top: calc(100% + 8px);
+  transform: translate(0, -4px);
+}
+.mute[data-tip]:hover::after,
+.mute[data-tip]:focus-visible::after { transform: translate(0, 0); }
+
+/* Screens with something of their own in that corner make room. */
+.cr__count { margin-right: 34px; }   /* the creator's "1 / 5" */

@@ -1,0 +1,26 @@
+/* ==========================================================================
+   The Credits screen (Stage 8): src/screens/credits.js.
+   One document with a table, like the ending's report card (it reuses .rc
+   from career.css). Fits 1366 x 650 with nothing scrolling (PLAN.md section 2).
+   ========================================================================== */
+
+body[data-screen='credits'] { overflow: hidden; }
+body[data-screen='credits'] #app { height: 100vh; }
+body[data-screen='credits'] .screen { position: relative; min-height: 0; padding: 0; overflow: hidden; }
+
+.crd { position: absolute; inset: 0; padding: 12px 24px 18px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
+.crd-top { display: flex; align-items: center; gap: 16px; min-height: 32px; padding-right: 40px; /* the mute button's corner */ }
+.crd-body { min-height: 0; display: grid; place-items: center; }
+.crd-draft { padding: 0 4px; border-radius: 3px; background: color-mix(in srgb, #e3b341 22%, transparent); color: #e3b341; }
+
+.crc { width: min(1180px, 100%); gap: 8px; padding: 16px 28px 12px; }
+.crc .rc__head { align-items: flex-end; padding-bottom: 8px; }
+.crc .rc__head h1 { font-size: 24px; }
+.crc__by { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 13px; color: var(--text-muted); }
+.crc__by b { font-size: 17px; color: var(--text); }
+.crc__table { font-size: 13px; }
+.crc__table td { padding: 4px 10px; line-height: 1.25; }
+.crc__table th { padding: 2px 10px; }
+.crc__table td:first-child { width: 92px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+.crc__table td:nth-child(2) { white-space: normal; }
+.crc__table td small { font-size: 11.5px; }

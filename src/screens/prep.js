@@ -24,6 +24,7 @@ import { replyText } from '../ui/collegeController.js';
 import { run, ladderOf, goFight } from '../ui/careerController.js';
 import { places, placeInfo } from '../ui/prepInfo.js';
 import { streetMap, pinHtml, popupBody, ladderList, bagChips } from '../ui/prepParts.js';
+import { play } from '../ui/sound.js';
 
 const h = escapeHtml;
 
@@ -181,6 +182,7 @@ export const prepScreen = {
       }
       // A click on the bare map closes the pop-up.
       if (ui.open && !t.closest('.pp')) {
+        play('close');
         ui.open = null;
         draw();
       }
@@ -188,6 +190,7 @@ export const prepScreen = {
 
     function onKey(e) {
       if (e.key === 'Escape' && ui.open) {
+        play('close');
         ui.open = null;
         draw();
       }

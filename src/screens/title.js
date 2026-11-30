@@ -15,23 +15,28 @@ export const titleScreen = {
 
           <div class="title-card__buttons">
             <button class="btn btn--primary btn--lg" data-action="new" data-autofocus>New Run</button>
-            <button class="btn" data-action="credits" disabled data-tip="Coming in Stage 8">Credits</button>
+            <button class="btn" data-action="credits">Credits</button>
             <div class="row">
               <button class="btn btn--ghost btn--sm" data-action="kit">UI Kit (dev)</button>
               <button class="btn btn--ghost btn--sm" data-action="data">Data Viewer (dev)</button>
             </div>
           </div>
 
-          <p class="title-card__foot faint">Stage 6 build</p>
+          <p class="title-card__foot faint">Stage 8 build</p>
         </section>
       </div>
     `;
 
-    root.querySelector('[data-action="new"]').addEventListener('click', () => {
-      resetState();
-      showScreen('creator');
-    });
-    root.querySelector('[data-action="kit"]').addEventListener('click', () => showScreen('uiKit'));
-    root.querySelector('[data-action="data"]').addEventListener('click', () => showScreen('dataViewer'));
+    const onClick = (e) => {
+      const act = e.target.closest('[data-action]')?.dataset.action;
+      if (act === 'new') {
+        resetState();
+        showScreen('creator');
+      } else if (act === 'credits') showScreen('credits');
+      else if (act === 'kit') showScreen('uiKit');
+      else if (act === 'data') showScreen('dataViewer');
+    };
+    root.addEventListener('click', onClick);
+    return () => root.removeEventListener('click', onClick);
   },
 };

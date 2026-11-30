@@ -144,7 +144,7 @@ function tray(view) {
             <button class="btn btn--sm" data-act="speed2" data-tip="Twice as fast">${ficon('fast')}2x</button>
             <button class="btn btn--sm btn--danger" data-act="skip" data-tip="Jump to the end of the fight">${ficon('skip')}Skip</button>
           </div>
-          <button class="btn btn--primary fs-continue" data-act="continue" data-tip="See why it went the way it did">Continue</button>
+          <button class="btn btn--primary fs-continue" data-act="continue" data-sound="none" data-tip="See why it went the way it did">Continue</button>
         </div>
       </section>
     </footer>`;

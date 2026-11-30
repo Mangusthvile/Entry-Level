@@ -50,7 +50,7 @@ function render(s, ui) {
           <div class="plan-now__end">
             ${ui.confirmEnd
               ? `<span class="text-boss">${y.left} time unused. End anyway?</span>
-                 <button class="btn btn--sm btn--ghost" data-cancel-end>No</button>
+                 <button class="btn btn--sm btn--ghost" data-cancel-end data-sound="back">No</button>
                  <button class="btn btn--sm btn--danger" data-end-year>End year</button>`
               : `<span class="muted"><b>${y.left}</b> of ${y.free} time left</span>
                  <button class="btn ${y.left === 0 ? 'btn--primary' : ''}" data-end-year>End year ${y.year} ${icon('arrow-right')}</button>`}

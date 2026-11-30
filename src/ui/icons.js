@@ -82,8 +82,13 @@ import close from 'lucide-static/icons/x.svg?url';
 import restart from 'lucide-static/icons/rotate-ccw.svg?url';
 import mapPin from 'lucide-static/icons/map-pin.svg?url';
 
+// Sound (Stage 8): the mute button.
+import volumeOn from 'lucide-static/icons/volume-2.svg?url';
+import volumeOff from 'lucide-static/icons/volume-x.svg?url';
+
 const ICONS = {
   library, laptop, store, house: middleClass, close, restart, 'map-pin': mapPin,
+  'volume-2': volumeOn, 'volume-x': volumeOff,
   skill, portfolio, network, grades, energy, money,
   games, software, poor, workingClass, middleClass, upperClass, onePercent, user, boss, time, check,
   'notebook-pen': notebookPen, hammer, rocket, flag, mail, zap, 'hand-coins': handCoins, bed, bot,

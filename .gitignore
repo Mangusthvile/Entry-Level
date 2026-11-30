@@ -10,3 +10,7 @@ dist/
 Thumbs.db
 desktop.ini
 *.log
+
+# Sound files: JDSherbert forbids sharing the raw files, so `npm run sfx` copies them
+# from assets-src/ on each computer (scripts/copy-sfx.js)
+public/assets/sfx/*.mp3

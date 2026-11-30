@@ -14,6 +14,7 @@
 */
 
 import { setWatchVisible, resetWatchLook } from './watch.js';
+import { play } from './sound.js';
 
 const screens = {};
 let cleanup = null;
@@ -59,6 +60,7 @@ export function showScreen(name, params = {}) {
   if (current === null) {
     swap();
   } else {
+    play('swipe');
     el.classList.add('is-leaving');
     setTimeout(swap, 120);
   }

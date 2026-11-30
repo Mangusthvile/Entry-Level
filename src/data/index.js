@@ -17,6 +17,7 @@ import { SCENES } from './scenes.js';
 import { COLLEGE_EVENTS, CAREER_EVENTS } from './events.js';
 import { DEFEAT_ENDINGS, FINAL_ENDINGS, ENDING_FACTS, SALARY_JOKE, SALARY } from './endings.js';
 import { SOURCES, FACTS } from './facts.js';
+import { CREDITS } from './credits.js';
 
 export const data = {
   stats: STATS,
@@ -60,6 +61,8 @@ export const data = {
 
   sources: SOURCES,
   facts: FACTS,
+
+  credits: CREDITS, // the Credits screen (Stage 8)
 };
 
 // Find one entry in a list by its id. Throws if it isn't there, so typos show up fast.

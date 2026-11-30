@@ -19,6 +19,7 @@
 import { advance, runToEnd, charges, useItem, previewBossHit, previewPlayerHit, previewTeammateHit } from '../engine/battle.js';
 import { data } from '../data/index.js';
 import { abilityViews, attackTip, bubbleHtml, itemTokens } from './fightParts.js';
+import { play, hit } from './sound.js';
 
 const MAX_STEP = 0.1; // never move more than this many seconds in one frame (tab switching)
 
@@ -154,6 +155,8 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
     }
     if (!quiet) {
       for (const line of lines) {
+        if (line.kind === 'hit') hit(line.side === 'boss' ? 'boss' : 'player');
+        if (line.kind === 'heal') hit('boss');
         if (line.kind === 'hit' && line.side !== 'boss') pop('boss', `+${line.amount} ${scene.meter}`, 'dmg');
         if (line.kind === 'hit' && line.side === 'boss') pop('player', `-${line.amount}`, 'hurt');
         if (line.kind === 'heal') pop('boss', `-${line.amount} ${scene.meter}`, 'hurt');
@@ -215,6 +218,7 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
     root.classList.remove('is-running', 'is-waiting');
     root.classList.add('is-over', `is-${f.result}`);
     const text = { won: scene.win, lost: 'Out of Energy', stalled: 'Time!' }[f.result];
+    play(f.result === 'won' ? 'win' : 'lose');
     setText('banner', text);
     for (const b of $$('[data-act="continue"]')) {
       b.disabled = false;
