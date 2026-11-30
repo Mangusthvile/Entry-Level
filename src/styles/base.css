@@ -1,0 +1,112 @@
+/* Reset, page frame, and the full-screen background layer. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  font-family: var(--font);
+  font-size: var(--fs-md);
+  line-height: 1.45;
+  color: var(--text);
+  background: #06090d;
+  min-width: 1100px;           /* laptop/desktop only: scroll instead of squish */
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  margin: 0;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+p {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------- Background ----------
+   #bg holds the screen's background (set via --bg-image by the router)
+   with a blur and the dark overlay on top so text stays readable.
+   Stage 8 swaps the gradients below for the real Wenrexa JPGs. */
+
+#bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-color: #06090d;
+}
+
+#bg::before {
+  content: '';
+  position: absolute;
+  inset: -40px;                /* hides blurred edges */
+  background: var(--bg-image, #06090d) center / cover no-repeat;
+  filter: blur(14px) saturate(1.1);
+  transition: background var(--med) ease;
+}
+
+#bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--overlay);
+}
+
+/* Placeholder colours per screen (match the PLAN section 12 table). */
+body[data-bg='title']   { --bg-image: radial-gradient(circle at 30% 30%, #0f6b6a, #052a2e 60%, #03141a); }
+body[data-bg='college'] { --bg-image: radial-gradient(circle at 70% 40%, #1a8f86, #0b3c40 60%, #061b20); }
+body[data-bg='boss1']   { --bg-image: radial-gradient(circle at 50% 40%, #5a6470, #2a3038 60%, #14181d); }
+body[data-bg='boss2']   { --bg-image: radial-gradient(circle at 50% 40%, #1c2b4a, #0e1628 60%, #070b14); }
+body[data-bg='boss3']   { --bg-image: radial-gradient(circle at 50% 40%, #1d4c4c, #0f2a2c 60%, #071416); }
+body[data-bg='boss4']   { --bg-image: radial-gradient(circle at 50% 40%, #8a1f1f, #4a0f12 60%, #1f0608); }
+body[data-bg='boss5a']  { --bg-image: radial-gradient(circle at 50% 40%, #a77a1c, #5a400e 60%, #241906); }
+body[data-bg='boss5b']  { --bg-image: radial-gradient(circle at 50% 40%, #b05418, #5e2a0b 60%, #241005); }
+body[data-bg='ending']  { --bg-image: radial-gradient(circle at 50% 40%, #0d3333, #061a1b 60%, #020a0b); }
+
+/* ---------- App frame ---------- */
+
+#app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: var(--sp-5) var(--sp-6);
+  opacity: 1;
+  transition: opacity var(--fast) ease;
+}
+
+.screen.is-leaving {
+  opacity: 0;
+}
+
+/* Small utilities */
+.muted { color: var(--text-muted); }
+.faint { color: var(--text-faint); }
+.teal { color: var(--teal); }
+.orange { color: var(--orange); }
+.row { display: flex; gap: var(--sp-3); align-items: center; }
+.col { display: flex; flex-direction: column; gap: var(--sp-3); }
+.grow { flex: 1; }
+.center { display: grid; place-items: center; }

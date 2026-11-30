@@ -1,0 +1,263 @@
+/* Reusable building blocks: panels, buttons, bars, chips, tooltips.
+   Every later screen is made from these. */
+
+/* ---------- Panel ---------- */
+
+.panel {
+  position: relative;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--sp-5);
+  backdrop-filter: blur(6px);
+}
+
+/* Thin accent line across the top edge of important panels. */
+.panel--accent::before,
+.panel--boss::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  right: -1px;
+  height: 3px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--teal);
+}
+
+.panel--boss::before {
+  background: var(--orange);
+}
+
+.panel--tight {
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.panel__title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+  padding-bottom: var(--sp-3);
+  margin-bottom: var(--sp-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.card {
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.divider {
+  height: 1px;
+  background: var(--border);
+  border: 0;
+  margin: var(--sp-4) 0;
+}
+
+/* ---------- Button ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: 40px;
+  padding: 0 var(--sp-5);
+  border: 1px solid var(--teal-dim);
+  border-radius: var(--radius);
+  background: rgba(47, 210, 193, 0.08);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition:
+    background var(--fast) ease,
+    border-color var(--fast) ease,
+    color var(--fast) ease,
+    transform var(--fast) ease;
+}
+
+.btn:hover {
+  background: rgba(47, 210, 193, 0.18);
+  border-color: var(--teal);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+/* Main call to action */
+.btn--primary {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #04201d;
+}
+
+.btn--primary:hover {
+  background: #5ce3d5;
+  border-color: #5ce3d5;
+}
+
+/* Quiet secondary action (Back, Cancel) */
+.btn--ghost {
+  background: transparent;
+  border-color: var(--border-strong);
+  color: var(--text-muted);
+}
+
+.btn--ghost:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--text-muted);
+  color: var(--text);
+}
+
+/* Warning or boss-side action */
+.btn--danger {
+  background: rgba(240, 144, 44, 0.1);
+  border-color: var(--orange-dim);
+}
+
+.btn--danger:hover {
+  background: rgba(240, 144, 44, 0.2);
+  border-color: var(--orange);
+}
+
+.btn--lg {
+  min-height: 52px;
+  padding: 0 var(--sp-6);
+  font-size: var(--fs-lg);
+}
+
+.btn--sm {
+  min-height: 30px;
+  padding: 0 var(--sp-3);
+  font-size: var(--fs-sm);
+}
+
+.btn:disabled,
+.btn[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn:disabled:hover {
+  background: rgba(47, 210, 193, 0.08);
+  border-color: var(--teal-dim);
+}
+
+.btn--primary:disabled:hover {
+  background: var(--teal);
+  border-color: var(--teal);
+}
+
+/* ---------- Bar (Energy, boss health, charge) ----------
+   Set the fill with the --value custom property, 0 to 1:
+   <div class="bar bar--energy" style="--value: 0.5"><span class="bar__fill"></span></div> */
+
+.bar {
+  position: relative;
+  height: 14px;
+  background: var(--bar-track);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.bar__fill {
+  position: absolute;
+  inset: 0;
+  width: calc(var(--value, 1) * 100%);
+  background: var(--bar-color, var(--teal));
+  transition: width var(--med) ease;
+}
+
+.bar__label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+.bar--energy { --bar-color: var(--energy); }
+.bar--boss   { --bar-color: var(--boss-hp); }
+.bar--charge { --bar-color: var(--charge); height: 6px; }
+.bar--thick  { height: 22px; }
+
+/* ---------- Chip (small labelled value) ---------- */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 2px var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.chip--teal { border-color: var(--teal-dim); color: var(--teal); }
+.chip--orange { border-color: var(--orange-dim); color: var(--orange); }
+
+/* ---------- Tooltip ----------
+   Add data-tip="text" to any element. CSS only, appears on hover or keyboard focus. */
+
+[data-tip] {
+  position: relative;
+}
+
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translate(-50%, 4px);
+  width: max-content;
+  max-width: 260px;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--panel-solid);
+  border: 1px solid var(--border-strong);
+  border-top: 2px solid var(--teal);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 50;
+  transition: opacity var(--fast) ease, transform var(--fast) ease;
+}
+
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Tooltip that opens below (for things at the top of the screen). */
+[data-tip-pos='below']::after {
+  bottom: auto;
+  top: calc(100% + 8px);
+  transform: translate(-50%, -4px);
+}

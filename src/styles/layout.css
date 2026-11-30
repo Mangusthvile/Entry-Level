@@ -1,0 +1,178 @@
+/* Layout for the top bar and individual screens. */
+
+/* ---------- Top stat bar ---------- */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+  padding: var(--sp-2) var(--sp-6);
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(6px);
+}
+
+.topbar__brand {
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: var(--fs-sm);
+  color: var(--teal);
+  margin-right: var(--sp-3);
+}
+
+.topbar__stats {
+  display: flex;
+  gap: var(--sp-2);
+  flex: 1;
+}
+
+.stat {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.02);
+  min-width: 96px;
+}
+
+.stat__icon {
+  /* Placeholder dot. Stage 8 replaces it with the white Wenrexa icon. */
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--text-muted);
+  flex: none;
+}
+
+.stat__label {
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.stat__value {
+  margin-left: auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat--energy {
+  min-width: 190px;
+}
+
+.stat--energy .bar {
+  flex: 1;
+  height: 10px;
+}
+
+.stat.is-changed .stat__value {
+  animation: stat-pop 600ms ease;
+}
+
+@keyframes stat-pop {
+  0%   { color: var(--teal); transform: scale(1.35); }
+  100% { color: var(--text); transform: scale(1); }
+}
+
+/* ---------- Title screen ---------- */
+
+.title-screen {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+
+.title-card {
+  width: 560px;
+  text-align: center;
+  padding: var(--sp-7) var(--sp-7) var(--sp-6);
+}
+
+.title-card__eyebrow {
+  font-size: var(--fs-sm);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.title-card__name {
+  font-size: var(--fs-hero);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin: var(--sp-2) 0 var(--sp-3);
+}
+
+.title-card__name span {
+  color: var(--teal);
+}
+
+.title-card__tagline {
+  color: var(--text-muted);
+  margin-bottom: var(--sp-6);
+}
+
+.title-card__buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  align-items: stretch;
+  width: 280px;
+  margin: 0 auto;
+}
+
+.title-card__foot {
+  margin-top: var(--sp-6);
+  font-size: var(--fs-xs);
+}
+
+/* ---------- Generic page (header + body) ---------- */
+
+.page {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+
+.page__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+.page__title {
+  font-size: var(--fs-xl);
+}
+
+/* ---------- UI kit (dev) ---------- */
+
+.kit-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-5);
+}
+
+.kit-swatch {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: var(--fs-sm);
+}
+
+.kit-swatch i {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+}

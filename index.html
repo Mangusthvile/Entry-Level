@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Entry Level</title>
+  </head>
+  <body>
+    <!-- Background image layer + dark overlay. The router sets which one shows. -->
+    <div id="bg" aria-hidden="true"></div>
+
+    <div id="app">
+      <!-- Always-on stat bar. Hidden on the title screen. -->
+      <header id="topbar" class="topbar" hidden></header>
+
+      <!-- The current screen is drawn in here. -->
+      <main id="screen" class="screen"></main>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

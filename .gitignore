@@ -1,0 +1,12 @@
+# Downloaded asset packs (only the files the game uses get copied to public/assets/)
+assets-src/
+
+# Dependencies and build output
+node_modules/
+dist/
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
