@@ -4,7 +4,7 @@
   in Node, and the Stage 5 fight screen only has to draw what this returns.
 
   How a fight works:
-    Three charge bars fill over time: you (every 2.0 s), the boss (2.6 s) and,
+    Three charge bars fill over time: you (every 2.0 s), the boss (4.0 s) and,
     if you have one, your Teammate (3.2 s). When a bar fills, that side acts
     and its bar starts again from empty. The fight ends when your Energy or
     the boss's health hits 0.

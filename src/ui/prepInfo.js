@@ -108,7 +108,7 @@ function versusLines(s, effect) {
   return lines.slice(0, 4);
 }
 
-// "60% or more Energy left: 3 stars. 30% or more: 2 stars."
+// "45% or more Energy left: 3 stars. 20% or more: 2 stars."
 export function starsRule() {
   return data.fight.stars
     .filter((r) => r.minEnergyPct > 0)

@@ -11,7 +11,7 @@
     npm run sim -- --help                    every option
 
   Nobody clicks in a simulation, so it plays by simple fixed rules:
-    prep     Rest if Energy is under 60%. Otherwise raise the stat behind your best
+    prep     Rest if Energy is under 75% (change with --rest-below). Otherwise raise the stat behind your best
              hit on this boss: Polish Portfolio if it's weak to Show Portfolio and
              you have it, Coffee Chat if it's weak to Teammate and you have one,
              else Practice.
@@ -21,6 +21,8 @@
              Mentor Call when the next hit would drop you under 30%.
     events   Career events are off unless --events (then a random reply).
              College events always get a random reply.
+    --real   Plays like a real player: items and career events both on. The
+             Stage 7 balance targets are judged this way.
 */
 
 import { data, byId } from '../src/data/index.js';
@@ -44,20 +46,24 @@ npm run sim -- [options]
                      (anything left out keeps its starting value)
   --interest ID      games or software
   --finance ID       ${data.financeTiers.map((t) => t.id).join(', ')}
-  --type CODE        a personality type, e.g. ENFP
+  --type CODE        a personality type, e.g. ENFP, or "mix": every run uses
+                     the next of the 16 types in turn (the Stage 7 targets use this)
   --boss ID          only this fight, at full Energy: ${data.bosses.map((b) => b.id).join(', ')}
   --runs N           how many runs (default 2000)
+  --rest-below N     prep Rests while Energy is under N% of max (default 75)
   --seed N           the same seed gives the same numbers every time
   --items            buy and use shop items (off by default)
   --events           career events between bosses (off by default)
+  --real             play like a real player: --items and --events together
+                     (the Stage 7 targets are judged this way)
   --log              print run 1 in full, fight by fight
 `;
 
-const VALUE_OPTIONS = ['build', 'stats', 'interest', 'finance', 'type', 'boss', 'runs', 'seed'];
+const VALUE_OPTIONS = ['build', 'stats', 'interest', 'finance', 'type', 'boss', 'runs', 'seed', 'rest-below'];
 
 function parseArgs(argv) {
-  const o = { runs: 2000 };
-  const flags = new Set(['all', 'items', 'events', 'log', 'help']);
+  const o = { runs: 2000, 'rest-below': 75 };
+  const flags = new Set(['all', 'items', 'events', 'real', 'log', 'help']);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith('--')) fail(`Not an option: ${a}`);
@@ -68,14 +74,17 @@ function parseArgs(argv) {
     if (value === undefined) fail(`${a} needs a value`);
     o[key] = value;
   }
+  if (o.real) { o.items = true; o.events = true; }
   o.runs = Number(o.runs);
+  o.restBelow = Number(o['rest-below']) / 100;
+  if (!(o.restBelow >= 0 && o.restBelow <= 1)) fail('--rest-below must be a number from 0 to 100');
   if (!(o.runs > 0)) fail('--runs must be a number above 0');
   o.seed = o.seed === undefined ? Date.now() % 1e9 : Number(o.seed);
   if (o.build && !BUILDS[o.build]) fail(`No build "${o.build}". Builds: ${Object.keys(BUILDS).join(', ')}`);
   if (o.boss) byIdOrFail(data.bosses, o.boss, 'boss');
   if (o.finance) byIdOrFail(data.financeTiers, o.finance, 'finance tier');
   if (o.interest) byIdOrFail(data.interests, o.interest, 'interest');
-  if (o.type && !data.personalityTypes.some((t) => t.code === o.type.toUpperCase())) fail(`No personality type "${o.type}"`);
+  if (o.type && o.type.toUpperCase() !== 'MIX' && !data.personalityTypes.some((t) => t.code === o.type.toUpperCase())) fail(`No personality type "${o.type}"`);
   if (o.stats) o.statsList = parseStats(o.stats);
   return o;
 }
@@ -103,11 +112,13 @@ function fail(msg) {
 
 // ---------------------------------------------------------------- making a character
 
-function characterFor(o, build) {
+// n = run number: with --type mix, run n uses type n of the 16 (in turn).
+function characterFor(o, build, n = 0) {
   const c = { ...DEFAULT_CHARACTER, ...(build?.character ?? {}) };
   if (o.interest) c.interest = o.interest;
   if (o.finance) c.finance = o.finance;
   if (o.type) c.type = o.type.toUpperCase();
+  if (c.type === 'MIX') c.type = data.personalityTypes[n % data.personalityTypes.length].code;
   return c;
 }
 
@@ -158,12 +169,12 @@ function statsCharacter(c, stats) {
 
 // ---------------------------------------------------------------- autopilot
 
-function prep(s) {
+function prep(s, o) {
   const boss = byId(data.bosses, career.currentBoss(s));
   const has = new Set(college.buildStatus(s).filter((b) => b.unlocked).map((b) => b.ability.id));
   while (s.career.prepActionsLeft > 0) {
     let pick = 'practice';
-    if (s.stats.energy < 0.6 * s.stats.maxEnergy) pick = 'rest';
+    if (s.stats.energy < o.restBelow * s.stats.maxEnergy) pick = 'rest';
     else if (boss.weakTo?.ability === 'showPortfolio' && has.has('showPortfolio')) pick = 'polishPortfolio';
     else if (boss.weakTo?.ability === 'teammate' && has.has('teammate')) pick = 'coffeeChat';
     career.doPrepAction(s, pick);
@@ -207,8 +218,8 @@ function playFight(s, bossId, o, rng) {
 }
 
 // One full run (or one fight with --boss). Returns { s, fights, skipped }.
-function oneRun(o, build, rng) {
-  const c = characterFor(o, build);
+function oneRun(o, build, rng, n) {
+  const c = characterFor(o, build, n);
   let s;
   let skipped = [];
   if (o.statsList) s = statsCharacter(c, o.statsList);
@@ -232,7 +243,7 @@ function oneRun(o, build, rng) {
         career.chooseCareerEvent(s, ev, ok[Math.floor(rng() * ok.length)], rng);
       }
     }
-    prep(s);
+    prep(s, o);
     fights.push(playFight(s, career.currentBoss(s), o, rng));
   }
   return { s, fights, skipped, graduate };
@@ -255,7 +266,7 @@ function simulate(o, build) {
     first: null,
   };
   for (let n = 0; n < o.runs; n++) {
-    const run = oneRun(o, build, rng);
+    const run = oneRun(o, build, rng, n);
     if (n === 0) t.first = run;
     t.runs++;
 
@@ -404,10 +415,21 @@ function printLog(t) {
   console.log('');
 }
 
+// Average fight length per boss (1x seconds), e.g. "33/38/41/44/40s".
+function fightLength(t) {
+  return t.order.map((id) => avg(t.bosses[id].secs, t.bosses[id].reached, 0)).join('/') + 's';
+}
+
+function stalledOf(t) {
+  let n = 0, of = 0;
+  for (const b of Object.values(t.bosses)) { n += b.stalled; of += b.reached; }
+  return n ? pctOf(n, of) : '-';
+}
+
 function printAll(o) {
   console.log(`\nEvery build · ${o.runs} runs each · seed ${o.seed} · ${o.items ? 'items on' : 'no items'} · ${o.events ? 'career events on' : 'no career events'}\n`);
   const ladderNums = [1, 2, 3, 4, 5];
-  const rows = [['build', 'beat all five', ...ladderNums.map((n) => `ended at ${n}`), 'avg stars', 'best', 'neutral', 'bad']];
+  const rows = [['build', 'beat all five', ...ladderNums.map((n) => `ended at ${n}`), 'avg stars', 'best', 'neutral', 'bad', 'fight length', 'stalled']];
   for (const [name, build] of Object.entries(BUILDS)) {
     const t = simulate(o, build);
     const at = (n) => {
@@ -422,10 +444,13 @@ function printAll(o) {
       pctOf(t.endings.best ?? 0, t.runs),
       pctOf(t.endings.neutral ?? 0, t.runs),
       pctOf(t.endings.bad ?? 0, t.runs),
+      fightLength(t),
+      stalledOf(t),
     ]);
   }
   console.log(table(rows));
   console.log(`\n  "ended at 2" means the run lost to boss 2. "avg stars" is out of 15, for runs that beat all five.`);
+  console.log(`  "fight length" is the average at 1x for bosses 1 to 5 (target ${data.fight.targetLengthSeconds.min} to ${data.fight.targetLengthSeconds.max}s). "stalled" is out of all fights.`);
   console.log(`  Each build uses its own finance tier (see scripts/sim-builds.js). Percentages wobble by about ±${wobble(o.runs)} points.\n`);
 }
 

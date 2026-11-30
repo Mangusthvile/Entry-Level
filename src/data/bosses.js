@@ -1,8 +1,9 @@
 /*
   The five bosses (PLAN.md section 8). Boss 5 depends on your interest.
 
-  HEALTH AND DAMAGE ARE STARTING POINTS. Balancing happens in Stage 7:
-  change numbers only, in this file.
+  Health and damage were balanced in Stage 7 with the simulator
+  (npm run sim -- --all --real). Fights last about 30 to 45 seconds at 1x.
+  Change numbers only, then run the simulator again (DEVLOG.md, Stage 7).
 
   Attack fields:
     damage              base damage
@@ -28,18 +29,18 @@ export const BOSSES = [
     number: 1,
     name: 'The Job Hunt',
     bg: 'boss1',
-    health: 140,
+    health: 800,
     attacks: [
       {
         id: 'ghosted',
         name: 'Ghosted',
-        damage: 4,
+        damage: 5,
         tip: 'Nothing softens being ghosted. A stronger portfolio ends the hunt sooner, so you get ghosted less.', // DRAFT
       },
       {
         id: 'entryLevel',
         name: '"Entry Level, 3 Years Experience Required"',
-        damage: 7,
+        damage: 8,
         halvedIf: { ability: 'realExperience' },
       },
     ],
@@ -51,13 +52,13 @@ export const BOSSES = [
     number: 2,
     name: 'The Technical Interview',
     bg: 'boss2',
-    health: 200,
+    health: 950,
     attacks: [
-      { id: 'whiteboard', name: 'Whiteboard Problem', damage: 6, technical: true },
+      { id: 'whiteboard', name: 'Whiteboard Problem', damage: 9, technical: true },
       {
         id: 'explainYourCode',
         name: 'Explain Your Code',
-        damage: 5,
+        damage: 6,
         perAiShortcut: 4,
         disables: 'boilerplateBot',
       },
@@ -70,9 +71,9 @@ export const BOSSES = [
     number: 3,
     name: 'The Legacy Codebase',
     bg: 'boss3',
-    health: 260,
+    health: 1000,
     attacks: [
-      { id: 'undocumented', name: 'Undocumented Function', damage: 6, technical: true },
+      { id: 'undocumented', name: 'Undocumented Function', damage: 9, technical: true },
       { id: 'mergeConflict', name: 'Merge Conflict', damage: 8, halvedIf: { ability: 'teammate' } },
     ],
     weakTo: { ability: 'writeCode', multiplier: 1.25 },
@@ -83,16 +84,16 @@ export const BOSSES = [
     number: 4,
     name: 'The Deadline',
     bg: 'boss4',
-    health: 320,
+    health: 800,
     attacks: [
       {
         id: 'crunch',
         name: 'Crunch',
-        damage: 4,
+        damage: 7,
         growsPerUse: 1,
         tip: 'Crunch gets worse every time, so a shorter fight hurts less. A Teammate (2 clubs) hits The Deadline for x1.5.', // DRAFT
       },
-      { id: 'scopeCreep', name: 'Scope Creep', damage: 0, heal: 15 },
+      { id: 'scopeCreep', name: 'Scope Creep', damage: 0, heal: 25 },
     ],
     weakTo: { ability: 'teammate', multiplier: 1.5 },
     facts: ['onetTimePressure', 'onet40Hours', 'ghagHours'],
@@ -103,10 +104,10 @@ export const BOSSES = [
     name: 'The Pitch Meeting',
     interest: 'games',
     bg: 'boss5a',
-    health: 380,
+    health: 1200,
     attacks: [
-      { id: 'isItFun', name: '"Is It Fun?"', damage: 9, halvedIf: { min: { users: 1 } } },
-      { id: 'willItSell', name: '"Will It Sell?"', damage: 9, halvedIf: { min: { network: 6 } } },
+      { id: 'isItFun', name: '"Is It Fun?"', damage: 12, halvedIf: { min: { users: 1 } } },
+      { id: 'willItSell', name: '"Will It Sell?"', damage: 12, halvedIf: { min: { network: 6 } } },
     ],
     weakTo: { ability: 'showPortfolio', multiplier: 1.5 },
     facts: ['ghagProducts', 'ghagJob'],
@@ -117,7 +118,7 @@ export const BOSSES = [
     name: 'The Production Outage',
     interest: 'software',
     bg: 'boss5b',
-    health: 380,
+    health: 1200,
     attacks: [
       {
         id: 'threeAmPage',
@@ -128,7 +129,7 @@ export const BOSSES = [
       {
         id: 'rootCause',
         name: '"What\'s the Root Cause?"',
-        damage: 10,
+        damage: 5,
         technical: true,
         disables: 'boilerplateBot',
       },

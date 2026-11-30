@@ -46,6 +46,15 @@ export const BUILDS = {
       ['shipIt', 'personalProject', 'hackathon', 'rest'],
     ],
   },
+  wellPlanned: {
+    about: 'Two internships, a shipped project early, two clubs, two classes, and rest every year. Target: often the best ending, but not every time.',
+    years: [
+      ['personalProject', 'classes', 'club', 'rest'],
+      ['personalProject', 'shipIt', 'club', 'rest'],
+      ['internship', 'hackathon', 'rest', 'reachOut'],
+      ['internship', 'classes', 'rest'],
+    ],
+  },
   aiHeavy: {
     about: 'Lets AI do the homework every year. Target: gets through boss 1, usually dies at boss 2.',
     years: [
@@ -65,13 +74,13 @@ export const BUILDS = {
     ],
   },
   poorBalanced: {
-    about: 'A careful plan on the Poor tier (4 free time a year). Target: winnable with planning.',
+    about: 'A careful plan on the Poor tier (4 free time a year): projects early, Ship It, one internship, two clubs, some rest. The best of 200 Poor plans tried in Stage 7. Target: winnable with planning.',
     character: { finance: 'poor' },
     years: [
-      ['classes', 'personalProject'],
-      ['personalProject', 'club', 'reachOut'],
+      ['personalProject', 'reachOut', 'rest'],
+      ['club', 'rest', 'personalProject'],
+      ['personalProject', 'shipIt'],
       ['internship', 'club'],
-      ['shipIt', 'classes'],
     ],
   },
   random: {

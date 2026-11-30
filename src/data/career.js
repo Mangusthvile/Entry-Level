@@ -1,6 +1,6 @@
 /*
   Career phase: prep, shop, and fight rules (PLAN.md section 8).
-  Numbers here are starting points. Balancing happens in Stage 7.
+  Numbers balanced in Stage 7 with the simulator (DEVLOG.md).
 */
 
 export const PREP = {
@@ -62,9 +62,9 @@ export const ITEMS = [
     name: 'Day Off',
     icon: 'calendar-off',
     fightIcon: 'bed',
-    cost: 2,
-    effect: { energy: 25 },
-    text: 'Restore 25 Energy.',
+    cost: 4,
+    effect: { energy: 10 },
+    text: 'Restore 10 Energy.',
   },
   {
     id: 'rubberDuck',
@@ -72,15 +72,15 @@ export const ITEMS = [
     icon: 'bird',
     fightIcon: 'bird',
     cost: 2,
-    effect: { instantDamage: 20 },
-    text: 'Deal 20 damage instantly.',
+    effect: { instantDamage: 40 },
+    text: 'Deal 40 damage instantly.',
   },
   {
     id: 'mentorCall',
     name: 'Mentor Call',
     icon: 'phone-call',
     fightIcon: 'phone-call',
-    cost: 3,
+    cost: 4,
     effect: { blockNextAttack: true },
     text: "Block the boss's next attack.",
   },
@@ -89,7 +89,7 @@ export const ITEMS = [
 export const FIGHT = {
   // Seconds between actions at 1x speed.
   playerInterval: 2.0,
-  bossInterval: 2.6,
+  bossInterval: 4.0, // 2.6 before Stage 7: longer fights need fewer boss hits
   teammateInterval: 3.2,
   speeds: ['1x', '2x', 'skip'],
   targetLengthSeconds: { min: 30, max: 45 },
@@ -103,8 +103,8 @@ export const FIGHT = {
 
   // Stars from Energy left at the end of a won fight. First match wins.
   stars: [
-    { minEnergyPct: 60, stars: 3 },
-    { minEnergyPct: 30, stars: 2 },
+    { minEnergyPct: 45, stars: 3 },
+    { minEnergyPct: 20, stars: 2 },
     { minEnergyPct: 0, stars: 1 },
   ],
 

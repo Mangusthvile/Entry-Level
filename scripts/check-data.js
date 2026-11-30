@@ -344,12 +344,12 @@ check('Every id is unique within its list', [
     return s;
   };
 
-  // Poor: the job takes 2 time and pays 3 at the start of year 1.
+  // Poor: starts with 2 money; the job takes 2 time and pays 4 at the start of year 1.
   const poor = start({ finance: 'poor', personality: lettersFromCode('ISTJ') });
-  if (poor.stats.money !== 3) p.push(`Poor should have 3 money in year 1, has ${poor.stats.money}`);
+  if (poor.stats.money !== 6) p.push(`Poor should have 6 money in year 1, has ${poor.stats.money}`);
   if (poor.college.timeLeft !== 4) p.push(`Poor should have 4 free time, has ${poor.college.timeLeft}`);
   college.startYear(poor);
-  if (poor.stats.money !== 3) p.push('startYear paid the job twice in one year');
+  if (poor.stats.money !== 6) p.push('startYear paid the job twice in one year');
 
   // A flop takes 1 off the main gain. ISTJ rolls twice on Classes and keeps the better.
   const r1 = college.doActivity(poor, 'classes', loaded(1, 1));
@@ -365,7 +365,8 @@ check('Every id is unique within its list', [
   college.doActivity(games, 'personalProject', loaded(4));
   if (!college.activityStatus(games, ship).ok) p.push('Ship It stayed locked at Portfolio 3');
   const shipped = college.doActivity(games, 'shipIt', loaded(1, 1));
-  if (shipped.effect.users !== 0) p.push('a flop on Ship It should give Users +0, not below');
+  if (shipped.effect.portfolio !== 0) p.push('a flop on Ship It should give Portfolio +0, not below');
+  if (shipped.effect.users !== 1) p.push('Ship It always gives Users +1 (the dice change Portfolio)');
 
   // P types ignore the bad side of events.
   const laptop = byId(data.collegeEvents, 'laptopDies');
@@ -452,32 +453,32 @@ check('Every id is unique within its list', [
   expect('User Feedback hits 1, 2, 10, 11', playerLines(f).filter((_, i) => [0, 1, 9, 10].includes(i)).map((l) => l.amount).join(','), '3,4,11,11');
 
   // Boss health: Referral -25%, Probation +30%, both add up to +5%.
-  expect('Job Hunt base health', battle.createFight(hero(), 'jobHunt').foe.health, 140);
-  expect('Job Hunt with Referral', battle.createFight(hero({ network: 6 }), 'jobHunt').foe.health, 105);
-  expect('Job Hunt on Probation', battle.createFight(hero({ grades: 3 }), 'jobHunt').foe.health, 182);
-  expect('Job Hunt with both', battle.createFight(hero({ network: 6, grades: 3 }), 'jobHunt').foe.health, 147);
-  expect('Referral does not touch boss 3', battle.createFight(hero({ network: 6 }), 'legacyCodebase').foe.health, 260);
+  expect('Job Hunt base health', battle.createFight(hero(), 'jobHunt').foe.health, 800);
+  expect('Job Hunt with Referral', battle.createFight(hero({ network: 6 }), 'jobHunt').foe.health, 600);
+  expect('Job Hunt on Probation', battle.createFight(hero({ grades: 3 }), 'jobHunt').foe.health, 1040);
+  expect('Job Hunt with both', battle.createFight(hero({ network: 6, grades: 3 }), 'jobHunt').foe.health, 840);
+  expect('Referral does not touch boss 3', battle.createFight(hero({ network: 6 }), 'legacyCodebase').foe.health, 1000);
 
-  // Explain Your Code: 5 + 4 per AI shortcut, then Boilerplate Bot is off.
+  // Explain Your Code: 6 + 4 per AI shortcut, then Boilerplate Bot is off. The boss acts at 4 s.
   f = battle.createFight(hero({ skill: 5, aiShortcuts: 2 }), 'techInterview', { rng: always(0.99) });
   expect('Write Code with Bot (2 shortcuts), weak spot', battle.previewPlayerHit(f).damage, 16); // (9 + 4) x 1.25 = 16.25
-  battle.advance(f, 2.6);
+  battle.advance(f, 4);
   const explain = f.log.find((l) => l.source === 'explainYourCode' && l.kind === 'hit');
-  expect('Explain Your Code with 2 AI shortcuts', explain?.amount, 13);
+  expect('Explain Your Code with 2 AI shortcuts', explain?.amount, 14);
   if (!explain?.text.includes('Your 2 AI shortcuts made it worse')) p.push('Explain Your Code log line should name the AI shortcuts');
   expect('Bot is off after Explain Your Code', f.botActive, false);
   expect('Write Code after the Bot is off', battle.previewPlayerHit(f).damage, 11); // 9 x 1.25 = 11.25
 
-  // Fundamentals: Whiteboard 6 x 0.75 = 4.5 -> 5. Halving: Entry Level 7 / 2 = 3.5 -> 4.
+  // Fundamentals: Whiteboard 9 x 0.75 = 6.75 -> 7. Halving: Entry Level 8 / 2 = 4.
   f = battle.createFight(hero({ grades: 6 }), 'techInterview');
-  expect('Whiteboard with Fundamentals', battle.previewBossHit(f, f.boss.attacks[0]).damage, 5);
+  expect('Whiteboard with Fundamentals', battle.previewBossHit(f, f.boss.attacks[0]).damage, 7);
   f = battle.createFight(hero({ internships: 1 }), 'jobHunt');
   expect('Entry Level halved by Real Experience', battle.previewBossHit(f, f.boss.attacks[1]).damage, 4);
 
-  // Crunch grows +1 each use: 4, 5, 6. Judging takes 25% less: 3, 4, 5 (4.5 rounds up).
-  for (const [type, want] of [['ISFP', '4,5,6'], ['ISFJ', '3,4,5']]) {
+  // Crunch grows +1 each use: 7, 8, 9. Judging takes 25% less: 5, 6, 7 (5.25 rounds down, 6.75 up).
+  for (const [type, want] of [['ISFP', '7,8,9'], ['ISFJ', '5,6,7']]) {
     f = battle.createFight(hero({ maxEnergy: 999 }, type), 'deadline', { rng: always(0) });
-    battle.advance(f, 8);
+    battle.advance(f, 12);
     expect(`Crunch x3 as ${type}`, f.log.filter((l) => l.source === 'crunch').map((l) => l.amount).join(','), want);
   }
 
@@ -497,21 +498,21 @@ check('Every id is unique within its list', [
   expect('Coffee: action times', playerLines(f).map((l) => l.t).join(','), '1,2,3,5');
   f = battle.createFight(hero({}, 'ISFP', ['mentorCall']), 'jobHunt');
   battle.useItem(f, 'mentorCall');
-  battle.advance(f, 2.6);
+  battle.advance(f, 4);
   expect('Mentor Call blocks the first attack', f.player.energy, f.player.maxEnergy);
   f = battle.createFight(hero({}, 'ISFP', ['rubberDuck']), 'jobHunt');
   battle.useItem(f, 'rubberDuck');
-  expect('Rubber Duck: 20 damage', f.foe.health, 120);
+  expect('Rubber Duck: 40 damage', f.foe.health, 760);
   expect('Used items are gone', f.items.length, 0);
   f = battle.createFight(hero({}, 'ISFP', ['dayOff']), 'jobHunt');
   f.player.energy = 50;
   battle.useItem(f, 'dayOff');
   expect('Day Off never goes over max Energy', f.player.energy, 60);
 
-  // Ties: at 16 s you and your Teammate both act. You go first.
+  // Ties: at 16 s you, your Teammate and the boss all act. You go first, the boss last.
   f = battle.createFight(hero({ skill: 0, clubs: 2, maxEnergy: 999 }), 'deadline', { rng: always(0.99) });
   battle.advance(f, 16);
-  expect('Tie at 16 s', f.log.filter((l) => l.t === 16).map((l) => l.side).join(','), 'player,teammate');
+  expect('Tie at 16 s', f.log.filter((l) => l.t === 16).map((l) => l.side).join(','), 'player,teammate,boss');
 
   // The step size doesn't change the result.
   const big = battle.createFight(hero({ skill: 6, portfolio: 5, clubs: 2, network: 4 }), 'deadline', { rng: makeRng(9) });
@@ -520,8 +521,8 @@ check('Every id is unique within its list', [
   while (!small.over) battle.advance(small, 1 / 60);
   expect('Same fight in one step and in 1/60 s steps', JSON.stringify(small.log), JSON.stringify(big.log));
 
-  // Stars: 60% or more is 3, 30% or more is 2, else 1.
-  expect('Stars', [60, 59, 30, 29, 1].map((e) => battle.starsFor(e, 100)).join(','), '3,2,2,1,1');
+  // Stars: 45% or more is 3, 20% or more is 2, else 1.
+  expect('Stars', [45, 44, 20, 19, 1].map((e) => battle.starsFor(e, 100)).join(','), '3,2,2,1,1');
 
   // After a win: 40% Energy back (of max), +3 money, next boss.
   const s = hero({ skill: 30 });

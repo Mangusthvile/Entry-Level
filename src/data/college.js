@@ -65,7 +65,11 @@ export const ACTIVITIES = [
     time: 2,
     money: 0,
     gain: { users: 1, portfolio: 1, network: 1 },
-    main: 'users',
+    // The dice change Portfolio, not Users: shipping always gets you a user.
+    // (Until Stage 7 a flop gave Users +0, which cost User Feedback for the
+    // whole career on one roll and made Feeling types, who roll twice here,
+    // much stronger than the others.)
+    main: 'portfolio',
     rolled: true,
     needs: { portfolio: 3 },
   },

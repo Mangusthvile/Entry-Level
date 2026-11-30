@@ -47,10 +47,10 @@ export const FINANCE_TIERS = [
     difficulty: 'hardest',
     // DRAFT description: rewrite in your own voice.
     description: 'Every dollar is already spoken for.',
-    startMoney: 0,
+    startMoney: 2, // 0 before Stage 7
     moneyPerYear: 0,
     freeTime: 4,
-    lockedJob: { time: 2, money: 3 },
+    lockedJob: { time: 2, money: 4 }, // paid 3 before Stage 7
   },
   {
     id: 'workingClass',
