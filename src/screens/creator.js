@@ -8,14 +8,15 @@
 
   How it works:
     - `d` (the draft) holds the choices so far; nothing starts picked.
-    - Every click changes `d` or `step`, then draw() redraws the screen and the stat bar.
+    - Every click changes `d` or `step`, then draw() redraws the screen and the stat watch.
     - The numbers come from src/ui/creatorModel.js, which uses the same createState()
       as the real start, so what you see is what you get.
     - "Start college" calls startRun() (newRun underneath) and opens the college screen.
 */
 
 import { showScreen } from '../ui/router.js';
-import { renderTopbar } from '../ui/topbar.js';
+import { renderWatch, dockWatch } from '../ui/watch.js';
+import { youCard } from '../ui/youPanel.js';
 import { icon } from '../ui/icons.js';
 import { formatEffect, signed, escapeHtml } from '../ui/format.js';
 import { data, byId } from '../data/index.js';
@@ -27,9 +28,24 @@ import {
 
 const SCREENS = ['name', 'interest', 'finance', 'type', 'ready'];
 
+// The "you" card in the bottom-left corner: who you are so far, with the watch in it.
+function draftCard(d) {
+  const t = typeOf(d);
+  const named = d.name.trim().length > 0;
+  return youCard({
+    name: named ? cleanName(d.name) : 'Your name',
+    lines: [
+      t ? `<i>${t.code}</i> ${t.title}` : '<span class="faint">Personality ?</span>',
+      `${interestOf(d)?.name ?? '<span class="faint">Interest ?</span>'} · ${financeOf(d)?.name ?? '<span class="faint">Finances ?</span>'}`,
+    ],
+    note: 'Point at your watch for your starting stats.',
+    extraClass: 'cr__you',
+  });
+}
+
 export const creatorScreen = {
   bg: 'title',
-  topbar: true,
+  watch: true,
 
   render(root) {
     const d = newDraft();
@@ -57,9 +73,15 @@ export const creatorScreen = {
             ${SCREENS.map((_, i) => `<button class="cr__dot ${i === step ? 'is-current' : ''}" data-go="${i}"
                 ${canOpen(i) ? '' : 'disabled'} aria-label="Screen ${i + 1}"></button>`).join('')}
           </div>
+          ${SCREENS[step] === 'ready' ? '' : draftCard(d)}
         </div>`;
 
-      renderTopbar(previewStats(d));
+      renderWatch(previewStats(d), { name: cleanName(d.name) }, { quiet: true });
+      // The watch's home: the "you" card in the corner, which fills in as you choose.
+      // On the last page it sits where the portrait is, and stays still there,
+      // because that page lists your starting stats already.
+      const ready = SCREENS[step] === 'ready';
+      dockWatch(root.querySelector('[data-watch-slot]'), { expand: !ready });
 
       const input = root.querySelector('[data-name]');
       if (input && (caret !== null || step === 0)) {
@@ -179,7 +201,7 @@ const PAGES = {
     const t = typeOf(d);
     return `
       <div class="cr__who">
-        <div class="hex hex--lg"><div class="hex__inner">${icon('user', 'icon--xl')}</div></div>
+        <div class="cr__slot" data-watch-slot data-tip="Your watch: point at it for your starting stats"></div>
         <div class="col cr__who-text">
           <span class="cr__big">${escapeHtml(cleanName(d.name))}</span>
           <span class="cr__desc">${t ? `${t.title} (${t.code})` : ''} · ${interestOf(d)?.name ?? ''} · ${financeOf(d)?.name ?? ''}</span>

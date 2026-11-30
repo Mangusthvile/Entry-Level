@@ -20,7 +20,7 @@ const SWATCHES = [
 
 export const uiKitScreen = {
   bg: 'title',
-  topbar: false,
+  watch: false,
 
   render(root) {
     root.innerHTML = `

@@ -1,0 +1,378 @@
+/*
+  The smart watch: the game's stat display (it replaced the top stat bar).
+
+  Every screen that shows it gives it a home: a round slot in a "you" panel
+  (src/ui/youPanel.js), where it sits like a gauge (dockWatch).
+    - At rest it shows your portrait. The ring around its screen is this year's
+      time during college (one segment per time), otherwise Energy.
+    - Point at it (or tab to it) and it grows and shows the six stats. It grows
+      around its slot and always stays fully on screen.
+    - When a stat changes it opens by itself for a moment, with the change marked.
+    - On a screen that already lists your stats (the creator's last page,
+      graduation) it is "still": it never grows, it only glows when something
+      changes (dockWatch(slot, { expand: false })).
+    - Random events happen ON the watch: it slides to the middle of the screen,
+      grows, and shows the message and your two replies (openWatchEvent).
+
+  The watch body and strap are images (HumblePixel "Pocket Inventory Series #11
+  Smart Watch", in public/assets/watch/). Everything on its screen is drawn in
+  CSS, so text stays sharp at any size. Styles: src/styles/watch.css.
+
+  Use:
+    setWatchVisible(true);
+    renderWatch(state.stats, { name: 'Sam' });   // call whenever stats change
+    renderWatch(stats, { name }, { quiet: true }); // glow instead of opening (creator)
+    renderWatch(stats, who, { ring: { total: 6, left: 3, locked: 2 } }); // time on the ring
+    dockWatch(element);          // sit on this element (null = the bottom-left corner)
+    dockWatch(element, { expand: false });   // ...and never grow (stats are on screen)
+    openWatchEvent({ event, replies, choose, onClose });
+*/
+
+import { icon } from './icons.js';
+import { escapeHtml } from './format.js';
+import { STATS } from '../data/stats.js';
+import { data } from '../data/index.js';
+
+// How long the watch stays open by itself after a stat changes (milliseconds).
+const POP_MS = 2600;
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let el = null; // the watch element, made on first use
+let backdrop = null; // blocks clicks on the screen behind an event
+let last = null; // stats shown last time, to spot changes
+let who = { name: '' };
+let popTimer = null;
+let showAfterEvent = false; // stats changed during an event: show them when it closes
+let inEvent = false;
+let slotEl = null; // the element the watch is docked on, if any
+let still = false; // true = never grows (the screen already lists the stats)
+
+function build() {
+  if (el) return el;
+  el = document.createElement('div');
+  el.id = 'watch';
+  el.className = 'watch';
+  el.tabIndex = 0;
+  el.hidden = true;
+  el.setAttribute('aria-label', 'Your watch: point at it to see your stats');
+  el.innerHTML = `
+    <div class="watch__strap"></div>
+    <div class="watch__body"></div>
+    <div class="watch__screen">
+      <div class="watch__ring"></div>
+      <div class="watch__app watch__app--portrait"></div>
+      <div class="watch__app watch__app--stats"></div>
+      <div class="watch__app watch__app--event"></div>
+    </div>`;
+  backdrop = document.createElement('div');
+  backdrop.className = 'watch-backdrop';
+  backdrop.hidden = true;
+  document.body.append(backdrop, el);
+  return el;
+}
+
+const part = (name) => build().querySelector(`.watch__${name}`);
+
+export function setWatchVisible(visible) {
+  build().hidden = !visible;
+  // Forget old values when hidden, so a new run doesn't mark every stat as "changed".
+  if (!visible) {
+    last = null;
+    clearTimeout(popTimer);
+    el.classList.remove('is-open');
+  }
+}
+
+// Draw the stats (and who you are) on the watch. Opens it briefly if something changed.
+// quiet: just glow for a moment instead of opening (for screens where opening would
+// cover something, like the character creator).
+export function renderWatch(stats, person, { quiet = false, ring = null } = {}) {
+  build();
+  if (person) who = { ...who, ...person };
+  const first = last === null;
+  const changes = {};
+  if (!first) {
+    for (const key of Object.keys(stats)) {
+      if (typeof stats[key] === 'number' && typeof last[key] === 'number' && stats[key] !== last[key]) {
+        changes[key] = stats[key] - last[key];
+      }
+    }
+  }
+  const changed = Object.keys(changes).length > 0;
+
+  part('app--portrait').innerHTML = `
+    <span class="wface__avatar">${icon('user')}</span>
+    <span class="wface__name">${escapeHtml(who.name || 'You')}</span>
+    ${who.line ? `<span class="wface__line">${escapeHtml(who.line)}</span>` : ''}`;
+
+  const delta = (key) => (changes[key] ? `<em class="${changes[key] < 0 ? 'is-neg' : ''}">${changes[key] > 0 ? '+' : ''}${changes[key]}</em>` : '');
+  const energyChanged = changes.energy || changes.maxEnergy;
+  part('app--stats').innerHTML = `
+    <div class="wstats">
+      ${STATS.filter((s) => s.key !== 'energy').map((s) => `
+        <div class="wstat ${changes[s.key] ? 'is-changed' : ''}">
+          ${icon(s.key)}<b>${stats[s.key]}</b>${delta(s.key)}
+          <small>${s.label}</small>
+        </div>`).join('')}
+      <div class="wstat wstat--energy ${energyChanged ? 'is-changed' : ''}">
+        ${icon('energy')}<b>${stats.energy}<i>/${stats.maxEnergy}</i></b>${delta('maxEnergy')}
+        <small>Energy</small>
+      </div>
+    </div>`;
+
+  part('ring').style.setProperty('--ring', ringPicture(stats, ring));
+
+  last = { ...stats };
+  if (el.hidden) return;
+  if (inEvent) {
+    if (changed) showAfterEvent = true;
+  } else if (quiet || still) {
+    if (changed) ping();
+  } else if (changed || first) {
+    pop();
+  }
+}
+
+// A short glow, to say "something changed" without opening.
+function ping() {
+  el.classList.remove('is-pinged');
+  void el.offsetWidth; // restart the animation
+  el.classList.add('is-pinged');
+}
+
+// Open the watch by itself for a moment.
+function pop(ms = POP_MS) {
+  el.classList.add('is-open');
+  clearTimeout(popTimer);
+  popTimer = setTimeout(() => el.classList.remove('is-open'), ms);
+}
+
+/*
+  A random event, shown on the watch (PLAN.md section 9).
+    event     from src/data/events.js: { name, sender, lead, ... }
+    replies   [{ label, effectText, ignoredText, ok, why }]
+    choose(i) applies the choice and returns { die, success, effectText, ignoredText, fact }
+    onClose() after the player dismisses it
+  Returns a function that closes it at once (for when the screen goes away).
+*/
+export function openWatchEvent({ event, replies, choose, onClose, closeLabel = 'Back to it' }) {
+  build();
+  const app = part('app--event');
+  let closed = false;
+  inEvent = true;
+  showAfterEvent = false;
+  clearTimeout(popTimer);
+  el.classList.remove('is-open');
+
+  app.innerHTML = `
+    <div class="wev">
+      <div class="wev__from"><span class="wev__avatar">${icon('user')}</span>${escapeHtml(event.sender)}</div>
+      <h3 class="wev__title">${escapeHtml(event.name)}</h3>
+      <p class="wev__lead">${escapeHtml(event.lead)}</p>
+      <div class="wev__replies">
+        ${replies.map((r, i) => `
+          <button class="wev__reply" data-choice="${i}" ${r.ok ? '' : 'disabled'}>
+            <b>${escapeHtml(r.label)}</b>
+            <small>${r.ok ? r.effectText : r.why}</small>
+            ${r.ok && r.ignoredText ? skipNote(r.ignoredText, 'skips') : ''}
+          </button>`).join('')}
+      </div>
+    </div>`;
+
+  // Buzz in the corner, then come to the middle of the screen.
+  el.classList.add('is-buzzing');
+  backdrop.hidden = false;
+  setTimeout(() => {
+    if (closed) return;
+    el.classList.remove('is-buzzing');
+    el.classList.add('is-event');
+    document.body.classList.add('has-event');
+    setTimeout(() => app.querySelector('button:not([disabled])')?.focus(), 380);
+  }, 520);
+
+  async function onClick(e) {
+    const btn = e.target.closest('button');
+    if (!btn || btn.disabled) return;
+    if (btn.dataset.close !== undefined) return close();
+    const i = Number(btn.dataset.choice);
+    if (Number.isNaN(i)) return;
+
+    const out = choose(i);
+    const fact = out.fact ? factOf(out.fact) : null;
+    const rolled = out.die !== null && out.die !== undefined;
+    app.innerHTML = `
+      <div class="wev wev--after">
+        <div class="wev__you">${escapeHtml(replies[i].label)}</div>
+        ${rolled ? `<div class="wev__roll">${dieHtml(out.die)}<span></span></div>` : ''}
+        <div class="wev__fx" ${rolled ? 'hidden' : ''}>${out.effectText || 'Nothing changes.'}</div>
+        ${out.ignoredText ? `<div ${rolled ? 'hidden' : ''}>${skipNote(out.ignoredText, 'shrugged off')}</div>` : ''}
+        ${fact ? `<div class="wev__fact" ${rolled ? 'hidden' : ''}><span class="wev__factlabel">${icon('info')} Did you know?</span><p>${fact.text}</p><small>${fact.source}</small></div>` : ''}
+        <button class="wev__reply wev__reply--go" data-close ${rolled ? 'hidden' : ''}>${closeLabel}</button>
+      </div>`;
+
+    if (rolled) {
+      const roll = app.querySelector('.wev__roll');
+      await spin(roll.querySelector('.die'), out.die);
+      if (closed) return;
+      roll.querySelector('span').textContent = out.success ? `Rolled a ${out.die}. They wrote back!` : `Rolled a ${out.die}. No reply.`;
+      await wait(350);
+      app.querySelectorAll('[hidden]').forEach((n) => (n.hidden = false));
+    }
+    app.querySelector('[data-close]')?.focus();
+  }
+  app.addEventListener('click', onClick);
+
+  function finish() {
+    closed = true;
+    inEvent = false;
+    app.removeEventListener('click', onClick);
+    el.classList.remove('is-event', 'is-buzzing');
+    document.body.classList.remove('has-event');
+    backdrop.hidden = true;
+  }
+
+  function close() {
+    if (closed) return;
+    finish();
+    el.blur();
+    // Wait for the watch to slide back to its corner, then carry on.
+    setTimeout(() => {
+      app.innerHTML = '';
+      onClose?.();
+      if (showAfterEvent && !el.hidden) (still ? ping() : pop());
+      showAfterEvent = false;
+    }, 360);
+  }
+
+  return () => {
+    if (closed) return;
+    finish();
+    app.innerHTML = '';
+  };
+}
+
+// ---------------------------------------------------------------- where it sits, how it looks
+
+/*
+  Dock the watch on an element (a square slot inside a panel): the dial sits
+  exactly on it. Pass null to send it back to the bottom-left corner.
+  Call again after redrawing the screen, because the slot is a new element then.
+*/
+export function dockWatch(slot, { expand = true } = {}) {
+  build();
+  slotEl = slot ?? null;
+  still = Boolean(slotEl) && !expand;
+  el.classList.toggle('watch--still', still);
+  el.setAttribute('aria-label', still ? 'Your watch' : 'Your watch: point at it to see your stats');
+  if (still) {
+    clearTimeout(popTimer);
+    el.classList.remove('is-open');
+  }
+  place();
+}
+
+// The dial is 340 picture-pixels wide (the picture is 384 x 432).
+const DIAL = 340;
+const OPEN_U = 0.66; // px per picture-pixel when open (matches --u-open in watch.css)
+const EDGE = 8; // the open watch stays at least this far from the window's edges
+
+/*
+  Work out where the dial sits at rest and when open, as --sx (its left edge)
+  and --sb (its bottom edge, from the bottom of the window).
+  Open, it grows around the middle of its slot (so it covers the slot), then
+  is nudged back inside the window if it would poke out.
+*/
+function place() {
+  if (!el) return;
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const open = DIAL * OPEN_U;
+  let rest;
+  if (slotEl && slotEl.isConnected) {
+    const r = slotEl.getBoundingClientRect();
+    const size = Math.min(r.width, r.height);
+    rest = { left: r.left + (r.width - size) / 2, top: r.top + (r.height - size) / 2, size };
+    el.classList.add('watch--docked');
+  } else {
+    // No slot: the bottom-left corner.
+    rest = { left: 17, top: H - 4 - DIAL * 0.33, size: DIAL * 0.33 };
+    el.classList.remove('watch--docked');
+  }
+  const cx = rest.left + rest.size / 2;
+  const cy = rest.top + rest.size / 2;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const openLeft = clamp(cx - open / 2, EDGE, W - EDGE - open);
+  const openTop = clamp(cy - open / 2, EDGE, H - EDGE - open);
+
+  el.style.setProperty('--u-rest', `${rest.size / DIAL}px`);
+  el.style.setProperty('--sx-rest', `${rest.left}px`);
+  el.style.setProperty('--sb-rest', `${H - rest.top - rest.size}px`);
+  el.style.setProperty('--sx-open', `${openLeft}px`);
+  el.style.setProperty('--sb-open', `${H - openTop - open}px`);
+}
+if (typeof window !== 'undefined') window.addEventListener('resize', place);
+
+// Back to the default (the corner, free to grow). The router calls this before
+// every screen, so a screen only has to ask for what it wants.
+export function resetWatchLook() {
+  dockWatch(null);
+  who = { name: who.name };
+}
+
+/*
+  The picture for the ring around the screen, as a CSS gradient. It sweeps 300
+  degrees, leaving a gap at the bottom.
+    ring = { total, left, locked }  one segment per time: locked (job), used, left
+    no ring                         one arc: Energy
+*/
+function ringPicture(stats, ring) {
+  const SWEEP = 300;
+  if (!ring) {
+    const pct = stats.maxEnergy > 0 ? Math.max(0, Math.min(1, stats.energy / stats.maxEnergy)) : 0;
+    return `conic-gradient(from 210deg, var(--energy) ${pct * SWEEP}deg, rgba(255, 255, 255, 0.1) 0 ${SWEEP}deg, transparent 0)`;
+  }
+  const seg = SWEEP / ring.total;
+  const gap = 6;
+  const stops = [];
+  for (let i = 0; i < ring.total; i++) {
+    const colour = i < ring.locked ? '#59626e' : i < ring.total - ring.left ? 'rgba(255, 255, 255, 0.13)' : 'var(--accent)';
+    const from = i * seg;
+    stops.push(`${colour} ${from}deg ${from + seg - gap}deg`, `transparent ${from + seg - gap}deg ${from + seg}deg`);
+  }
+  return `conic-gradient(from 210deg, ${stops.join(', ')}, transparent 0)`;
+}
+
+// ---------------------------------------------------------------- small helpers
+
+// The Perceiving bonus: a small note that the bad part of a reply doesn't happen.
+//   skipNote('Money -1', 'skips')  ->  [shield] Perceiving skips Money -1
+function skipNote(effectText, verb) {
+  return `<span class="wev__skip">${icon('shield-check')} Perceiving ${verb} ${effectText}</span>`;
+}
+
+function factOf(id) {
+  const f = data.facts.find((x) => x.id === id);
+  if (!f) return null;
+  return { text: f.text, source: data.sources.find((x) => x.id === f.source)?.name ?? '' };
+}
+
+// A die (same markup as the college dice, styled in college.css).
+function dieHtml(face) {
+  return `<span class="die die--sm" data-face="${face}">${'<i class="pip"></i>'.repeat(9)}</span>`;
+}
+
+// Flick through faces for a moment, then land on the real one.
+function spin(die, face, ms = 600) {
+  return new Promise((done) => {
+    const box = die.parentElement;
+    box.classList.add('is-rolling');
+    const timer = setInterval(() => (die.dataset.face = 1 + Math.floor(Math.random() * 6)), 70);
+    setTimeout(() => {
+      clearInterval(timer);
+      die.dataset.face = face;
+      box.classList.remove('is-rolling');
+      done();
+    }, ms);
+  });
+}

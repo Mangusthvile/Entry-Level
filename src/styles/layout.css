@@ -1,81 +1,4 @@
-/* Layout for the top bar and individual screens. */
-
-/* ---------- Top stat bar ---------- */
-
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-5);
-  padding: var(--sp-2) var(--sp-6);
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
-}
-
-.topbar__brand {
-  font-family: var(--font-mono);
-  font-weight: 800;
-  text-transform: uppercase;
-  font-size: var(--fs-sm);
-  color: var(--accent);
-  margin-right: var(--sp-3);
-}
-
-.topbar__stats {
-  display: flex;
-  gap: var(--sp-2);
-  flex: 1;
-}
-
-.stat {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  padding: var(--sp-1) var(--sp-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.02);
-  min-width: 96px;
-}
-
-.stat__icon {
-  display: flex;
-  color: var(--text-muted);
-}
-
-.stat__label {
-  font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-}
-
-.stat__value {
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.stat--energy {
-  min-width: 190px;
-}
-
-.stat--energy .bar {
-  flex: 1;
-  height: 10px;
-}
-
-.stat.is-changed .stat__value {
-  animation: stat-pop 600ms ease;
-}
-
-@keyframes stat-pop {
-  0%   { color: var(--accent); transform: scale(1.35); }
-  100% { color: var(--text); transform: scale(1); }
-}
+/* Layout for individual screens. (The stat watch has its own file: watch.css.) */
 
 /* ---------- Title screen ---------- */
 
@@ -342,3 +265,7 @@
   align-items: start;
 }
 .college-placeholder > :last-child { grid-column: 1 / -1; }
+
+/* The dev buttons under the title card: one row, wrapping if needed. */
+.title-card__buttons .row { flex-wrap: wrap; justify-content: center; gap: var(--sp-1); }
+.title-card__buttons .row .btn { white-space: nowrap; }

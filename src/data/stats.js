@@ -22,10 +22,10 @@ export const MAX_ENERGY = { key: 'maxEnergy', label: 'Max Energy' };
 // Hidden counters. The player never sees these as numbers in the stat bar,
 // but they unlock abilities and change some boss attacks.
 export const COUNTERS = [
-  { key: 'internships', label: 'Internships done' },
-  { key: 'clubs', label: 'Clubs joined' },
-  { key: 'users', label: 'Users (shipped projects)' },
-  { key: 'aiShortcuts', label: 'AI shortcuts taken' },
+  { key: 'internships', label: 'Internships done', short: 'Internships' },
+  { key: 'clubs', label: 'Clubs joined', short: 'Clubs' },
+  { key: 'users', label: 'Users (shipped projects)', short: 'Users' },
+  { key: 'aiShortcuts', label: 'AI shortcuts taken', short: 'AI shortcuts' },
 ];
 
 // Starting values before the creator adds interest and finance bonuses.

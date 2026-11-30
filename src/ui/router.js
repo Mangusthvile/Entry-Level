@@ -4,7 +4,7 @@
   A screen is an object:
     {
       bg: 'title',          // which background to show (see base.css)
-      topbar: true,         // show the stat bar on this screen?
+      watch: true,          // show the stat watch (bottom-left corner) on this screen?
       render(root, params)  // draw into root; may return a cleanup function
     }
 
@@ -13,7 +13,7 @@
     showScreen('title');
 */
 
-import { setTopbarVisible } from './topbar.js';
+import { setWatchVisible, resetWatchLook } from './watch.js';
 
 const screens = {};
 let cleanup = null;
@@ -43,7 +43,8 @@ export function showScreen(name, params = {}) {
     current = name;
     document.body.dataset.screen = name;
     document.body.dataset.bg = screen.bg ?? 'title';
-    setTopbarVisible(Boolean(screen.topbar));
+    setWatchVisible(Boolean(screen.watch));
+    resetWatchLook(); // corner + picture, unless this screen asks for something else
 
     el.innerHTML = '';
     cleanup = screen.render(el, params) ?? null;

@@ -13,6 +13,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { data } from '../src/data/index.js';
 import { createState, personalityCode, personalityType, lettersFromCode } from '../src/state.js';
+import { byId } from '../src/data/index.js';
+import * as college from '../src/engine/college.js';
 
 let failures = 0;
 let warnings = 0;
@@ -78,10 +80,16 @@ console.log('\nEntry Level: data check\n');
 
 // ---------------------------------------------------------------- browser code
 {
-  const dir = fileURLToPath(new URL('../src/data/', import.meta.url));
+  // Everything the simulator will import: the data, the state and the engine.
+  const files = [];
+  for (const folder of ['../src/data/', '../src/engine/']) {
+    const dir = fileURLToPath(new URL(folder, import.meta.url));
+    for (const f of readdirSync(dir).filter((f) => f.endsWith('.js'))) files.push([folder.slice(7) + f, dir + f]);
+  }
+  files.push(['state.js', fileURLToPath(new URL('../src/state.js', import.meta.url))]);
   const problems = [];
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
-    const code = readFileSync(dir + file, 'utf8')
+  for (const [file, path] of files) {
+    const code = readFileSync(path, 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '') // ignore comments
       .replace(/\/\/.*$/gm, '');
     for (const word of ['document', 'window', 'localStorage', 'navigator', 'HTMLElement']) {
@@ -89,7 +97,7 @@ console.log('\nEntry Level: data check\n');
     }
     if (/import .*\.(css|svg|png|jpg|mp3)/.test(code)) problems.push(`${file} imports an asset file`);
   }
-  check('No browser code in src/data/ (loaded in Node just now)', problems);
+  check('No browser code in src/data/, src/engine/ or src/state.js (loaded in Node just now)', problems);
 }
 
 // ---------------------------------------------------------------- ids
@@ -305,6 +313,84 @@ check('Every id is unique within its list', [
     if (personalityType(run) !== t) p.push(`picking ${t.code} didn't give the ${t.title}`);
   }
   check('State: a new run is right for every interest and finance tier', p);
+}
+
+// ---------------------------------------------------------------- college rules
+// Plays college in Node with "loaded dice" (src/engine/college.js).
+{
+  const p = [];
+  // An rng that makes rollDie give these faces in order, then repeats them.
+  const loaded = (...faces) => {
+    let i = 0;
+    return () => (faces[i++ % faces.length] - 1) / 6 + 0.01;
+  };
+  const start = (choices) => {
+    const s = createState(choices);
+    s.phase = 'college';
+    college.startYear(s);
+    return s;
+  };
+
+  // Poor: the job takes 2 time and pays 3 at the start of year 1.
+  const poor = start({ finance: 'poor', personality: lettersFromCode('ISTJ') });
+  if (poor.stats.money !== 3) p.push(`Poor should have 3 money in year 1, has ${poor.stats.money}`);
+  if (poor.college.timeLeft !== 4) p.push(`Poor should have 4 free time, has ${poor.college.timeLeft}`);
+  college.startYear(poor);
+  if (poor.stats.money !== 3) p.push('startYear paid the job twice in one year');
+
+  // A flop takes 1 off the main gain. ISTJ rolls twice on Classes and keeps the better.
+  const r1 = college.doActivity(poor, 'classes', loaded(1, 1));
+  if (r1.dice.length !== 2) p.push('ISTJ should roll two dice on Classes');
+  if (poor.stats.grades !== 2) p.push(`Classes with a flop should give Grades +1 (Grades is ${poor.stats.grades})`);
+  if (college.activityStatus(poor, byId(data.activities, 'classes')).ok) p.push('Classes could be taken twice in one year');
+  if (college.activityStatus(poor, byId(data.activities, 'internship')).ok) p.push('Internship was open in year 1');
+
+  // Ship It opens in the same year once a Personal Project brings Portfolio to 3.
+  const games = start({ interest: 'games', personality: lettersFromCode('ENFP') });
+  const ship = byId(data.activities, 'shipIt');
+  if (college.activityStatus(games, ship).ok) p.push('Ship It was open with Portfolio 1');
+  college.doActivity(games, 'personalProject', loaded(4));
+  if (!college.activityStatus(games, ship).ok) p.push('Ship It stayed locked at Portfolio 3');
+  const shipped = college.doActivity(games, 'shipIt', loaded(1, 1));
+  if (shipped.effect.users !== 0) p.push('a flop on Ship It should give Users +0, not below');
+
+  // P types ignore the bad side of events.
+  const laptop = byId(data.collegeEvents, 'laptopDies');
+  const pay = college.eventChoiceStatus(games, laptop, 0);
+  if (pay.effect.money !== undefined || pay.ignored.money !== -2) p.push('ENFP should ignore the -2 money of Laptop Dies');
+
+  // Every college event has a reply that costs no money, so a broke player can always answer.
+  for (const e of data.collegeEvents) {
+    if (!e.choices.some((c) => !(c.effect.money < 0))) p.push(`${e.id}: every reply costs money`);
+  }
+
+  // 2000 random runs on every tier: nothing goes below 0, every run graduates.
+  let runs = 0;
+  for (const tier of data.financeTiers) {
+    for (let n = 0; n < 400; n++) {
+      const code = data.personalityTypes[n % 16].code;
+      const s = start({ finance: tier.id, interest: n % 2 ? 'games' : 'software', personality: lettersFromCode(code) });
+      for (let guard = 0; s.phase === 'college' && guard < 10; guard++) {
+        for (;;) {
+          const open = data.activities.filter((a) => college.activityStatus(s, a).ok);
+          if (open.length === 0 || Math.random() < 0.1) break;
+          college.doActivity(s, open[Math.floor(Math.random() * open.length)].id);
+        }
+        if (s.college.timeLeft < 0) p.push(`${tier.id}: time went below 0`);
+        if (s.stats.money < 0) p.push(`${tier.id}: money went below 0`);
+        const ev = college.drawEvent(s);
+        if (!ev) { p.push(`${tier.id}: ran out of events in year ${s.college.year}`); break; }
+        const choices = [0, 1].filter((i) => college.eventChoiceStatus(s, ev, i).ok);
+        college.chooseEvent(s, ev, choices[Math.floor(Math.random() * choices.length)]);
+        college.finishYear(s);
+      }
+      if (s.phase !== 'graduation') p.push(`${tier.id}: a run never graduated`);
+      if (new Set(s.eventsSeen).size !== 4) p.push(`${tier.id}: events repeated`);
+      if (s.stats.energy !== s.stats.maxEnergy) p.push(`${tier.id}: energy wasn't full at graduation`);
+      runs++;
+    }
+  }
+  check(`College rules: scripted dice checks, plus ${runs} random four-year runs`, [...new Set(p)]);
 }
 
 // ---------------------------------------------------------------- where facts go

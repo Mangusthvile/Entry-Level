@@ -64,6 +64,9 @@ export function createState(choices = {}) {
       timeLeft: finance.freeTime,
       usedThisYear: [], // activity ids taken this year (each once per year)
       rolls: [], // dice results, for showing on screen: { year, activity, die }
+      startedYear: 0, // the year whose job pay and yearly money were last paid (engine/college.js)
+      eventDone: false, // has this year's event been answered?
+      log: [], // everything that happened, for the graduation summary (engine/college.js)
     },
 
     career: {

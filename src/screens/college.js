@@ -1,75 +1,145 @@
 /*
-  College phase. Stage 2 placeholder: proves the creator's choices reached the
-  game state. Stage 3 replaces the inside of this file with the real college
-  screen (activities, dice, "Your Build", events).
+  College (PLAN.md section 7, Stage 3). Chosen in the College Lab: the
+  "Four-Year Plan", with the stat watch docked in a "you" panel.
+
+  All four years are on screen at once, one row each:
+    - past years show what you did, the dice, and the event you got
+    - the current year is the tall row you are filling
+    - future years already show the time your job will take
+  Under the plan: the ten activities as cards, then the "you" panel (with the
+  watch in it) and "Your Build".
+
+  This file only draws. Clicks, dice and events are run by
+  src/ui/collegeController.js, and the rules are in src/engine/college.js.
+  Styles: the "plan" section of src/styles/college.css.
 */
 
 import { showScreen } from '../ui/router.js';
-import { renderTopbar } from '../ui/topbar.js';
+import { mountCollege } from '../ui/collegeController.js';
+import { data } from '../data/index.js';
 import { icon } from '../ui/icons.js';
-import { escapeHtml } from '../ui/format.js';
-import { bossList } from '../ui/ladder.js';
-import { state, personalityCode, personalityType } from '../state.js';
-import { data, byId } from '../data/index.js';
+import { youPanel } from '../ui/youPanel.js';
+import {
+  activityList, diceHtml, probation, internshipFactTip, ACT_COLOR, buildList,
+  gainsOf, gainChips, resultInfo, yearInfo,
+} from '../ui/collegeParts.js';
+import { newsText } from '../ui/collegeController.js';
 
 export const collegeScreen = {
   bg: 'college',
-  topbar: true,
-
-  render(root) {
-    state.phase = 'college';
-    renderTopbar(state.stats);
-
-    const c = state.character;
-    const interest = byId(data.interests, c.interest);
-    const finance = byId(data.financeTiers, c.finance);
-
-    root.innerHTML = `
-      <div class="page">
-        <div class="page__header">
-          <h2 class="page__title">College</h2>
-          <button class="btn btn--ghost" data-action="title">Back to title</button>
-        </div>
-
-        <div class="college-placeholder">
-          <section class="panel panel--accent">
-            <h3 class="panel__title">you</h3>
-            <div class="row who">
-              <div class="hex"><div class="hex__inner">${icon('user', 'icon--xl')}</div></div>
-              <div class="col who__text">
-                <span class="who__name">${escapeHtml(c.name)}</span>
-                <span><b class="type-code">${personalityCode()}</b> ${personalityType()?.title ?? ''}</span>
-                <span class="row who__chips">
-                  <span class="chip chip--accent">${interest.name}</span>
-                  <span class="chip chip--accent">${finance.name}</span>
-                </span>
-              </div>
-            </div>
-            <p class="muted" style="margin-top: var(--sp-4)">
-              Year ${state.college.year} of ${data.college.years}.
-              ${state.college.timeLeft} free time this year.
-            </p>
-          </section>
-
-          <section class="panel">
-            <h3 class="panel__title">the five bosses after college</h3>
-            ${bossList(state.career.ladder)}
-          </section>
-
-          <section class="panel">
-            <h3 class="panel__title">coming in stage 3</h3>
-            <p class="muted">The college years go here: pick activities with your time and
-              money, roll dice, and get one event per year. For now this screen only shows
-              that your character was created. Your stats are in the bar at the top.</p>
-            <div class="row" style="margin-top: var(--sp-4)">
-              <button class="btn" data-action="again" data-autofocus>Make another character</button>
-            </div>
-          </section>
-        </div>
-      </div>
-    `;
-
-    root.querySelector('[data-action="title"]').addEventListener('click', () => showScreen('title'));
-    root.querySelector('[data-action="again"]').addEventListener('click', () => showScreen('creator'));
-  },
+  watch: true,
+  render: (root) => mountCollege(root, { render, onGraduate: () => showScreen('graduation') }),
 };
+
+function render(s, ui) {
+  const y = yearInfo(s);
+  return `
+    <div class="plan">
+      <section class="plan-top panel panel--tight">
+        <div class="plan-rows">
+          <div class="plan-row plan-row--head">
+            <span class="plan-row__label">4-year plan</span>
+            <span class="plan-row__bars"><i>fall</i><i>spring</i></span>
+            <span class="plan-row__event">event</span>
+          </div>
+          ${[1, 2, 3, 4].map((yr) => row(s, yr, ui)).join('')}
+        </div>
+
+        <div class="plan-now">
+          <div class="plan-now__dice" data-dice>${now(ui, y)}</div>
+          <div class="plan-now__end">
+            ${ui.confirmEnd
+              ? `<span class="text-boss">${y.left} time unused. End anyway?</span>
+                 <button class="btn btn--sm btn--ghost" data-cancel-end>No</button>
+                 <button class="btn btn--sm btn--danger" data-end-year>End year</button>`
+              : `<span class="muted"><b>${y.left}</b> of ${y.free} time left</span>
+                 <button class="btn ${y.left === 0 ? 'btn--primary' : ''}" data-end-year>End year ${y.year} ${icon('arrow-right')}</button>`}
+          </div>
+        </div>
+      </section>
+
+      <section class="plan-grid">${activityList(s).map(card).join('')}</section>
+
+      <div class="plan-bottom">
+        ${youPanel(s, { note: `Point at the watch for stats. Its ring is this year's time: ${y.left} left.` })}
+        <section class="plan-build panel panel--tight">
+          <span class="plan-build__title"><span>your build</span>
+            ${probation(s).active ? `<em data-tip="Graduate with Grades below ${probation(s).need} and The Job Hunt gets 30% more health.">${icon('alert')} probation risk</em>` : ''}</span>
+          ${buildList(s).map((b) => `
+            <div class="plan-ab ${b.unlocked ? 'is-on' : ''}" data-tip="${b.ability.name}: ${b.ability.text}">
+              <span class="plan-ab__box">${icon(b.unlocked ? b.ability.icon : 'lock')}</span>
+              <span class="plan-ab__text"><b>${b.ability.name}</b>
+                <small>${b.unlocked ? 'unlocked' : b.needText}</small>
+                ${b.unlocked ? '' : `<span class="bar" style="--value:${b.pct}"><span class="bar__fill"></span></span>`}</span>
+            </div>`).join('')}
+        </section>
+      </div>
+    </div>`;
+}
+
+// One year of the plan: its blocks, and the event it had.
+function row(s, yr, ui) {
+  const c = s.college;
+  const { job, total } = yearInfo(s);
+  const state = yr < c.year ? 'past' : yr === c.year ? 'now' : 'future';
+  const acts = c.log.filter((e) => e.year === yr && e.kind === 'activity');
+  const event = c.log.find((e) => e.year === yr && e.kind === 'event');
+  const used = (job?.time ?? 0) + acts.reduce((sum, e) => sum + e.act.time, 0);
+
+  const bars = [];
+  if (job) bars.push(`<span class="plan-bar plan-bar--job" style="flex:${job.time}" data-tip="Locked into your job: +${job.money} money a year">${icon('lock')}<b>job</b></span>`);
+  for (const e of acts) {
+    bars.push(`<span class="plan-bar plan-bar--act ${e === ui.last ? 'is-new' : ''}" style="flex:${e.act.time}; --c:${ACT_COLOR[e.id]}">
+      ${icon(e.act.icon)}<b>${e.act.name}</b>${e.kept ? `<em>${e.kept}</em>` : ''}</span>`);
+  }
+  for (let i = used; i < total; i++) {
+    bars.push(`<span class="plan-bar ${state === 'past' ? 'plan-bar--unused' : 'plan-bar--free'}" style="flex:1">${state === 'past' ? 'unused' : ''}</span>`);
+  }
+
+  // A hint for the future: internships open in year 2 (college.js "years").
+  const internshipYear = data.activities.find((a) => a.id === 'internship').years?.[0];
+  const note = yr === internshipYear && state === 'future' ? 'internships open' : '';
+  return `
+    <div class="plan-row plan-row--${state}">
+      <span class="plan-row__label"><b>Y${yr}</b> ${data.college.yearNames[yr - 1]}</span>
+      <span class="plan-row__bars">${bars.join('')}</span>
+      <span class="plan-row__event">${event ? `${icon('messages-square')} ${event.event.name}` : note ? `<i>${note}</i>` : state === 'past' ? '' : '<i>?</i>'}</span>
+    </div>`;
+}
+
+function card(a) {
+  return `
+    <button class="plan-card ${a.ok ? '' : 'is-off'} ${a.kind === 'done' ? 'is-done' : ''}" data-act="${a.act.id}" style="--c:${a.color}"
+      ${a.ok ? '' : 'aria-disabled="true"'} ${a.act.id === 'internship' ? `data-tip="${internshipFactTip()}"` : ''}>
+      <span class="plan-card__head">
+        <span class="plan-card__icon">${icon(a.act.icon)}</span>
+        <b>${a.act.name}</b>
+        <span class="plan-card__time" data-tip="Takes ${a.act.time} time this year">${a.act.time}t</span>
+      </span>
+      ${a.act.subtitle ? `<span class="plan-card__sub">${a.act.subtitle}</span>` : ''}
+      <span class="plan-card__gains">${gainChips(gainsOf(a))}</span>
+      <span class="plan-card__foot">
+        ${a.ok
+          ? `${a.offer?.offer ? `<em>${a.offer.label.toLowerCase()}</em> · ` : ''}${a.act.rolled ? `${icon('dices')} ${a.twice ? 'roll x2, keep best' : 'roll d6'}` : 'no roll'}`
+          : `<span class="plan-card__why">${icon(a.kind === 'done' ? 'check' : 'lock')} ${a.why}</span>`}
+      </span>
+    </button>`;
+}
+
+// The latest roll (or, at the start of a year, what the year paid).
+function now(ui, y) {
+  const info = resultInfo(ui.last);
+  if (!info) {
+    const n = newsText(ui.news);
+    return `<div class="plan-now__idle">${icon('dices', 'icon--lg')}
+      <span>${n ? `<b>${n}.</b> ` : ''}Year ${y.year} of ${y.years}. Pick activities below to fill this year's row.</span></div>`;
+  }
+  const { r } = info;
+  return `
+    <div class="plan-now__top">
+      <span class="plan-now__roll">${r.dice.length ? diceHtml(r, 'md') : `<span class="text-accent">${icon(r.act.icon, 'icon--lg')}</span>`}</span>
+      <b class="after-roll">${r.act.name}:<br>${info.title}</b>
+    </div>
+    <span class="plan-now__gains after-roll">${gainChips(info.gains)}</span>
+    <small class="after-roll">${info.fact ? `${info.fact.text} (${info.fact.source})` : info.sentence}</small>`;
+}

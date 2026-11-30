@@ -5,7 +5,7 @@
 */
 
 import { showScreen } from '../ui/router.js';
-import { renderTopbar } from '../ui/topbar.js';
+import { renderWatch } from '../ui/watch.js';
 import { data, byId } from '../data/index.js';
 import { state, newRun, resetState, personalityCode } from '../state.js';
 
@@ -236,7 +236,7 @@ const SECTION_NAMES = Object.keys(SECTIONS);
 
 export const dataViewerScreen = {
   bg: 'title',
-  topbar: true,
+  watch: false, // the state is shown in full on this screen
 
   render(root) {
     // The choices in the run builder. Starts from the current run.
@@ -333,7 +333,7 @@ export const dataViewerScreen = {
     function drawState() {
       $('[data-out="state"]').textContent = JSON.stringify(state, null, 2);
       $('[data-out="code"]').textContent = `# ${personalityCode()}`;
-      renderTopbar(state.stats);
+      renderWatch(state.stats, { name: state.character.name });
     }
 
     function drawSection() {

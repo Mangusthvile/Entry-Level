@@ -1,0 +1,218 @@
+/* The smart watch (src/ui/watch.js): the game's stat display. On most screens
+   it is docked in a "you" panel (src/ui/youPanel.js); otherwise it floats in the
+   bottom-left corner.
+
+   Every size in here is a multiple of --u, which is "one pixel of the watch
+   picture" (the picture is 384 x 432). Changing --u resizes the whole watch:
+     at rest      --u-rest   small, shows the portrait
+     open         --u-open   pointing at it, or a stat just changed: shows stats
+     event        --ue       about 1.4px, in the middle of the screen
+   --u is registered below so the browser can animate it smoothly.
+
+   Where it sits: the dial's left edge is --sx from the left of the window and
+   its bottom edge is --sb from the bottom. watch.js works these out (place()):
+   --sx-rest / --sb-rest on its slot, and --sx-open / --sb-open when open, which
+   grows around the slot and stays inside the window. */
+
+@property --u {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0.33px;
+}
+/* Where the dial's left and bottom edges are. Registered so moving animates. */
+@property --sx { syntax: '<length>'; inherits: true; initial-value: 17px; }
+@property --sb { syntax: '<length>'; inherits: true; initial-value: 4px; }
+
+:root {
+  /* Space a screen keeps clear for the watch when it floats in the corner,
+     measured from the bottom-left corner of the screen's content. */
+  --watch-w: 130px;
+  --watch-h: 134px;
+}
+
+.watch {
+  --u-rest: 0.33px;
+  --u-open: 0.66px;
+  --u: var(--u-rest);
+  /* The event size: as big as fits the window's height. */
+  --ue: min(1.42px, calc((100vh - 30px) / 432));
+  --sx: var(--sx-rest, 17px);
+  --sb: var(--sb-rest, 4px);     /* in the corner the lower strap runs off the screen, as if worn */
+  position: fixed;
+  /* In the picture the dial starts 22 px from the left and ends 48 px above the bottom. */
+  left: calc(var(--sx) - 22 * var(--u));
+  bottom: calc(var(--sb) - 48 * var(--u));
+  z-index: 60;
+  width: calc(384 * var(--u));
+  height: calc(432 * var(--u));
+  outline: none;
+  transition: --u 300ms cubic-bezier(0.3, 1.25, 0.4, 1), --sx 300ms cubic-bezier(0.3, 1.1, 0.4, 1), --sb 300ms cubic-bezier(0.3, 1.1, 0.4, 1), transform 380ms cubic-bezier(0.3, 1.1, 0.4, 1);
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
+}
+.watch:is(:hover, :focus-visible, .is-open):not(.watch--still) {
+  --u: var(--u-open);
+  --sx: var(--sx-open, var(--sx-rest, 17px));
+  --sb: var(--sb-open, var(--sb-rest, 4px));
+}
+
+/* An event: slide to the middle of the screen and grow. */
+.watch.is-event {
+  --u: var(--ue);
+  transform: translate(calc(50vw - var(--sx) - 170 * var(--ue)), calc(168 * var(--ue) + var(--sb) - 50vh));
+}
+.watch.is-buzzing { animation: watch-buzz 110ms linear 4; }
+@keyframes watch-buzz {
+  25% { transform: translate(-3px, 1px) rotate(-3deg); }
+  75% { transform: translate(3px, -1px) rotate(3deg); }
+}
+/* A short glow when a stat changes on a screen where the watch stays closed. */
+.watch.is-pinged { animation: watch-ping 700ms ease; }
+@keyframes watch-ping {
+  30% { filter: drop-shadow(0 0 14px var(--accent)) brightness(1.25); transform: scale(1.06); }
+}
+
+.watch__strap,
+.watch__body { position: absolute; background: center / 100% 100% no-repeat; pointer-events: none; }
+.watch__body { inset: 0; background-image: url('/assets/watch/face.png'); }
+/* The strap picture is 259 x 574. Its middle lines up with the middle of the dial. */
+.watch__strap {
+  left: calc(64 * var(--u)); top: calc(-81 * var(--u));
+  width: calc(259 * var(--u)); height: calc(574 * var(--u));
+  background-image: url('/assets/watch/strap.png');
+  transition: opacity 220ms ease;
+}
+
+/* The round screen inside the bezel. */
+.watch__screen {
+  position: absolute; left: calc(44 * var(--u)); top: calc(67 * var(--u));
+  width: calc(297 * var(--u)); height: calc(297 * var(--u));
+  border-radius: 50%; overflow: hidden; background: #080d16;
+  font-family: var(--font);
+  color: var(--text);
+}
+
+/* The ring around the edge of the screen. Its picture (--ring) is set by watch.js:
+   this year's time during college (one segment per time), otherwise Energy. */
+.watch__ring {
+  position: absolute; inset: calc(6 * var(--u)); border-radius: 50%; pointer-events: none;
+  background: var(--ring, none);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8 * var(--u)), #000 calc(100% - 8 * var(--u) + 0.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 8 * var(--u)), #000 calc(100% - 8 * var(--u) + 0.5px));
+  transition: opacity 200ms;
+}
+.watch.is-event .watch__ring { opacity: 0; }
+
+/* Three "apps" share the screen. Only one shows at a time. */
+.watch__app {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none; transition: opacity 180ms ease;
+}
+.watch:not(:hover):not(:focus-visible):not(.is-open):not(.is-event) .watch__app--portrait,
+.watch--still:not(.is-event) .watch__app--portrait,
+.watch:is(:hover, :focus-visible, .is-open):not(.is-event):not(.watch--still) .watch__app--stats,
+.watch.is-event .watch__app--event { opacity: 1; }
+.watch.is-event .watch__app--event { pointer-events: auto; }
+
+/* ---------- portrait (at rest) ---------- */
+.watch__app--portrait { gap: calc(8 * var(--u)); }
+.wface__avatar {
+  width: calc(132 * var(--u)); height: calc(132 * var(--u)); display: grid; place-items: center; border-radius: 50%;
+  color: var(--accent); background: #131c2b; border: calc(5 * var(--u)) solid var(--accent);
+}
+.wface__avatar .icon { width: calc(80 * var(--u)); height: calc(80 * var(--u)); }
+.wface__name {
+  max-width: calc(210 * var(--u)); font-family: var(--font-mono); font-size: calc(34 * var(--u)); font-weight: 700; line-height: 1.1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.wface__line { font-size: calc(24 * var(--u)); line-height: 1; color: var(--text-muted); white-space: nowrap; }
+
+/* ---------- stats (open) ---------- */
+.wstats { display: grid; grid-template-columns: 1fr 1fr; gap: calc(9 * var(--u)) calc(14 * var(--u)); width: calc(216 * var(--u)); }
+.wstat {
+  position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: calc(7 * var(--u));
+  line-height: 1.05;
+}
+.wstat .icon { width: calc(24 * var(--u)); height: calc(24 * var(--u)); color: var(--text-muted); }
+.wstat b { font-family: var(--font-mono); font-size: calc(30 * var(--u)); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wstat b i { font-style: normal; font-size: calc(17 * var(--u)); font-weight: 500; color: var(--text-muted); }
+.wstat small { grid-column: 1 / -1; font-size: calc(14.5 * var(--u)); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+.wstat em {
+  position: absolute; right: 0; top: calc(-2 * var(--u)); font-style: normal; font-family: var(--font-mono);
+  font-size: calc(18 * var(--u)); font-weight: 700; color: var(--good);
+}
+.wstat em.is-neg { color: var(--bad); }
+.wstat.is-changed b { color: var(--accent); }
+.wstat.is-changed .icon { color: var(--accent); }
+.wstat--energy .icon { color: var(--energy); }
+
+/* ---------- an event (in the middle of the screen) ---------- */
+.watch-backdrop { position: fixed; inset: 0; z-index: 55; }
+body.has-event #app { filter: blur(5px) brightness(0.4); transition: filter var(--med); }
+body:not(.has-event) #app { transition: filter var(--med); }
+
+.wev { width: calc(226 * var(--u)); display: flex; flex-direction: column; align-items: center; gap: calc(7 * var(--u)); text-align: center; animation: wev-in 260ms ease 200ms both; }
+@keyframes wev-in { from { opacity: 0; transform: translateY(6px); } }
+.wev__from { display: flex; align-items: center; gap: calc(5 * var(--u)); font-size: calc(8.6 * var(--u)); color: var(--text-muted); }
+.wev__avatar { width: calc(17 * var(--u)); height: calc(17 * var(--u)); display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.wev__avatar .icon { width: calc(11 * var(--u)); height: calc(11 * var(--u)); }
+.wev__title { font-family: var(--font); font-size: calc(13.6 * var(--u)); font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }
+.wev__lead { font-size: calc(9.8 * var(--u)); line-height: 1.4; color: #c9d3de; }
+.wev__replies { width: calc(212 * var(--u)); display: flex; flex-direction: column; gap: calc(5 * var(--u)); margin-top: calc(3 * var(--u)); }
+.wev__reply {
+  width: 100%; padding: calc(5.5 * var(--u)) calc(12 * var(--u)); cursor: pointer; text-align: center; font: inherit; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent); border: 1px solid var(--accent-dim); border-radius: calc(13 * var(--u));
+  transition: background var(--fast), border-color var(--fast);
+}
+.wev__reply:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 17%, transparent); border-color: var(--accent); }
+.wev__reply:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wev__reply:disabled { opacity: 0.45; cursor: not-allowed; }
+.wev__reply b { display: block; font-size: calc(9.8 * var(--u)); font-weight: 600; line-height: 1.25; }
+.wev__reply small { display: block; font-size: calc(8 * var(--u)); line-height: 1.3; color: var(--text-muted); }
+.wev__reply--go { width: calc(140 * var(--u)); margin-top: calc(2 * var(--u)); padding: calc(7 * var(--u)) calc(12 * var(--u)); font-size: calc(9.8 * var(--u)); font-weight: 600; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.wev__reply--go:hover:not(:disabled) { background: var(--accent); filter: brightness(1.12); }
+
+.wev--after { gap: calc(6 * var(--u)); }
+.wev__you { max-width: calc(200 * var(--u)); padding: calc(4 * var(--u)) calc(11 * var(--u)); font-size: calc(9.2 * var(--u)); line-height: 1.25; background: var(--accent); color: var(--on-accent); border-radius: calc(12 * var(--u)) calc(12 * var(--u)) calc(3 * var(--u)) calc(12 * var(--u)); }
+.wev__roll { display: flex; align-items: center; gap: calc(7 * var(--u)); font-size: calc(9 * var(--u)); color: var(--text-muted); min-height: calc(20 * var(--u)); }
+.wev__roll .die { --d: calc(19 * var(--u)); }
+.wev__fx { font-size: calc(10 * var(--u)); font-weight: 700; line-height: 1.2; color: var(--good); }
+.wev__fact { width: 100%; padding: calc(7 * var(--u)) calc(9 * var(--u)); text-align: left; font-size: calc(8.7 * var(--u)); line-height: 1.4; background: rgba(63, 185, 80, 0.1); border: 1px solid rgba(63, 185, 80, 0.45); border-radius: calc(9 * var(--u)); }
+/* The label sits on its own line, so it and the fact share one straight left edge. */
+.wev__factlabel { display: flex; align-items: center; gap: calc(3 * var(--u)); margin-bottom: calc(2 * var(--u)); font-weight: 700; color: var(--energy); }
+.wev__fact .icon { width: calc(10 * var(--u)); height: calc(10 * var(--u)); }
+.wev__fact p { margin: 0; }
+.wev__fact small { display: block; margin-top: calc(3 * var(--u)); font-size: calc(7.6 * var(--u)); color: var(--text-faint); }
+
+/* The Perceiving bonus: a small pill saying the bad part doesn't happen. */
+.wev__skip {
+  display: inline-flex; align-items: center; gap: calc(3 * var(--u)); margin-top: calc(3 * var(--u));
+  padding: calc(1.5 * var(--u)) calc(7 * var(--u)); font-size: calc(7.8 * var(--u)); font-weight: 600; line-height: 1.3;
+  color: #b9a7ff; background: rgba(163, 113, 247, 0.12); border: 1px solid rgba(163, 113, 247, 0.4); border-radius: 999px;
+}
+.wev__skip .icon { width: calc(9 * var(--u)); height: calc(9 * var(--u)); }
+
+/* ================================================================
+   Docked: the dial sits in a slot inside a panel, like a gauge.
+   The strap only appears when the watch comes out for an event.
+   ================================================================ */
+.watch--docked { filter: none; }
+.watch--docked .watch__strap { opacity: 0; }
+.watch--docked.is-event { filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.6)); }
+.watch--docked.is-event .watch__strap { opacity: 1; }
+.watch--docked:is(:hover, :focus-visible, .is-open):not(.is-event) { filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.6)); }
+
+/* A still watch never grows, so it doesn't invite pointing. */
+.watch--still { cursor: default; }
+
+/* ---------- the "you" panel: the watch's home (src/ui/youPanel.js) ---------- */
+.you { flex: none; width: 318px; display: grid; grid-template-columns: 94px 1fr; align-items: center; gap: 14px; padding: 10px 14px 10px 16px; }
+/* The dial sits exactly on this circle (dockWatch in src/ui/watch.js). */
+.you__slot { width: 94px; height: 94px; border-radius: 50%; }
+.you__text { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 12px; color: var(--text-muted); line-height: 1.3; }
+.you__text > b { font-family: var(--font-mono); font-size: 15px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.you__text i { font-style: normal; font-family: var(--font-mono); font-weight: 700; color: var(--accent); letter-spacing: 0.08em; }
+.you__text small { margin-top: 3px; font-size: 11px; color: var(--text-faint); line-height: 1.3; }
+/* Docked, the name is beside the dial, so the dial shows a bigger portrait instead. */
+.watch--docked .wface__name, .watch--docked .wface__line { display: none; }
+.watch--docked .wface__avatar { width: calc(196 * var(--u)); height: calc(196 * var(--u)); }
+.watch--docked .wface__avatar .icon { width: calc(112 * var(--u)); height: calc(112 * var(--u)); }

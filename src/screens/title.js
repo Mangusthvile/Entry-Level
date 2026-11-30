@@ -3,7 +3,7 @@ import { resetState } from '../state.js';
 
 export const titleScreen = {
   bg: 'title',
-  topbar: false,
+  watch: false,
 
   render(root) {
     root.innerHTML = `
@@ -22,7 +22,7 @@ export const titleScreen = {
             </div>
           </div>
 
-          <p class="title-card__foot faint">Stage 2 build</p>
+          <p class="title-card__foot faint">Stage 3 build</p>
         </section>
       </div>
     `;

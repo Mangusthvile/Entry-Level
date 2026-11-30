@@ -10,10 +10,16 @@
     needs     minimum stats or counters to pick it, e.g. { portfolio: 3 }
     years     which years it is available (missing = every year)
     facts     fact ids shown with it (facts.js)
+    icon      Lucide icon (src/ui/icons.js). Picked so no activity shares an icon
+              with a stat. Two share one with an ability on purpose, because the
+              activity leads to it: Let AI Do It / Boilerplate Bot (bot) and
+              Internship / Real Experience (briefcase).
 */
 
 export const COLLEGE = {
   years: 4,
+  // Shown on the four-year plan. DRAFT: change freely.
+  yearNames: ['Freshman', 'Sophomore', 'Junior', 'Senior'],
   oncePerYear: true, // each activity can be taken once per year
   eventsPerYear: 1,
   // Graduating with Grades below this adds Academic Probation (abilities.js).
@@ -34,7 +40,7 @@ export const ACTIVITIES = [
   {
     id: 'classes',
     name: 'Classes',
-    icon: 'book-open',
+    icon: 'notebook-pen',
     time: 2,
     money: 0,
     gain: { grades: 2, skill: 1 },
@@ -44,7 +50,7 @@ export const ACTIVITIES = [
   {
     id: 'personalProject',
     name: 'Personal Project',
-    icon: 'folder-git-2',
+    icon: 'hammer',
     time: 2,
     money: 0,
     gain: { portfolio: 2, skill: 1 },
@@ -66,7 +72,7 @@ export const ACTIVITIES = [
   {
     id: 'club',
     name: 'Club',
-    icon: 'users',
+    icon: 'flag',
     time: 1,
     money: 0,
     gain: { network: 1, clubs: 1 },
@@ -97,7 +103,7 @@ export const ACTIVITIES = [
   {
     id: 'partTimeJob',
     name: 'Part-time Job',
-    icon: 'wallet',
+    icon: 'hand-coins',
     time: 2,
     money: 3,
     gain: {},

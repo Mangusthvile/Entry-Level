@@ -29,9 +29,44 @@ import boss from 'lucide-static/icons/swords.svg?url';
 import time from 'lucide-static/icons/clock.svg?url';
 import check from 'lucide-static/icons/check.svg?url';
 
+// College (Stage 3). These are keyed by their Lucide name, because the data
+// files name them that way (icon: 'notebook-pen' in college.js and abilities.js).
+import notebookPen from 'lucide-static/icons/notebook-pen.svg?url';
+import hammer from 'lucide-static/icons/hammer.svg?url';
+import rocket from 'lucide-static/icons/rocket.svg?url';
+import flag from 'lucide-static/icons/flag.svg?url';
+import mail from 'lucide-static/icons/mail.svg?url';
+import zap from 'lucide-static/icons/zap.svg?url';
+import handCoins from 'lucide-static/icons/hand-coins.svg?url';
+import bed from 'lucide-static/icons/bed.svg?url';
+import bot from 'lucide-static/icons/bot.svg?url';
+import codeXml from 'lucide-static/icons/code-xml.svg?url';
+import presentation from 'lucide-static/icons/presentation.svg?url';
+import users from 'lucide-static/icons/users.svg?url';
+import handshake from 'lucide-static/icons/handshake.svg?url';
+import messagesSquare from 'lucide-static/icons/messages-square.svg?url';
+import bookOpen from 'lucide-static/icons/book-open.svg?url';
+import lock from 'lucide-static/icons/lock.svg?url';
+import info from 'lucide-static/icons/info.svg?url';
+import alert from 'lucide-static/icons/triangle-alert.svg?url';
+import arrowRight from 'lucide-static/icons/arrow-right.svg?url';
+import play from 'lucide-static/icons/play.svg?url';
+import terminal from 'lucide-static/icons/square-terminal.svg?url';
+import fileCode from 'lucide-static/icons/file-code.svg?url';
+import folderOpen from 'lucide-static/icons/folder-open.svg?url';
+import calendar from 'lucide-static/icons/calendar-days.svg?url';
+import dices from 'lucide-static/icons/dices.svg?url';
+import shieldCheck from 'lucide-static/icons/shield-check.svg?url';
+
 const ICONS = {
   skill, portfolio, network, grades, energy, money,
   games, software, poor, workingClass, middleClass, upperClass, onePercent, user, boss, time, check,
+  'notebook-pen': notebookPen, hammer, rocket, flag, mail, zap, 'hand-coins': handCoins, bed, bot,
+  briefcase: workingClass,
+  'code-xml': codeXml, presentation, users, handshake, 'messages-square': messagesSquare,
+  'book-open': bookOpen, 'graduation-cap': grades,
+  lock, info, alert, 'arrow-right': arrowRight, play, terminal, 'file-code': fileCode,
+  'folder-open': folderOpen, calendar, dices, 'shield-check': shieldCheck,
 };
 
 export function icon(name, size = '') {
