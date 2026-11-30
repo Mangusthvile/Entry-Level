@@ -10,8 +10,8 @@ const BACKGROUNDS = ['title', 'college', 'boss1', 'boss2', 'boss3', 'boss4', 'bo
 const SWATCHES = [
   ['--panel-solid', 'Panel'],
   ['--border', 'Border'],
-  ['--teal', 'Teal (player)'],
-  ['--orange', 'Orange (boss)'],
+  ['--accent', 'Accent (player)'],
+  ['--boss', 'Boss'],
   ['--energy', 'Energy bar'],
   ['--boss-hp', 'Boss health'],
   ['--text', 'Text'],
@@ -35,8 +35,8 @@ export const uiKitScreen = {
             <h3 class="panel__title">Panels</h3>
             <div class="col">
               <div class="card">Plain card inside a panel</div>
-              <div class="panel panel--accent panel--tight">Player panel (teal line)</div>
-              <div class="panel panel--boss panel--tight">Boss panel (orange line)</div>
+              <div class="panel panel--accent panel--tight">Player panel (blue bar)</div>
+              <div class="panel panel--boss panel--tight">Boss panel (coral bar)</div>
             </div>
           </section>
 
@@ -74,8 +74,8 @@ export const uiKitScreen = {
             <h3 class="panel__title">Chips and tooltips</h3>
             <div class="row" style="flex-wrap: wrap">
               <span class="chip">Year 1</span>
-              <span class="chip chip--teal" tabindex="0" data-tip="Write Code: damage 3 + 1.2 x Skill.">Hover me</span>
-              <span class="chip chip--orange" tabindex="0" data-tip="Ghosted: deals 4 damage.">Boss attack</span>
+              <span class="chip chip--accent" tabindex="0" data-tip="Write Code: damage 3 + 1.2 x Skill.">Hover me</span>
+              <span class="chip chip--boss" tabindex="0" data-tip="Ghosted: deals 4 damage.">Boss attack</span>
             </div>
           </section>
 
@@ -88,7 +88,7 @@ export const uiKitScreen = {
 
           <section class="panel">
             <h3 class="panel__title">Backgrounds</h3>
-            <p class="muted" style="margin-bottom: var(--sp-3)">Placeholder gradients. Real images arrive in Stage 8.</p>
+            <p class="muted" style="margin-bottom: var(--sp-3)">Placeholder colours, dimmed behind the panels. Real images arrive in Stage 8.</p>
             <div class="row" style="flex-wrap: wrap; gap: var(--sp-2)">
               ${BACKGROUNDS.map((b) => `<button class="btn btn--sm" data-bg="${b}">${b}</button>`).join('')}
             </div>

@@ -24,8 +24,9 @@ body {
 
 h1, h2, h3, h4 {
   margin: 0;
+  font-family: var(--font-mono);
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: -0.01em;
 }
 
 p {
@@ -70,8 +71,8 @@ button {
 }
 
 /* Placeholder colours per screen (match the PLAN section 12 table). */
-body[data-bg='title']   { --bg-image: radial-gradient(circle at 30% 30%, #0f6b6a, #052a2e 60%, #03141a); }
-body[data-bg='college'] { --bg-image: radial-gradient(circle at 70% 40%, #1a8f86, #0b3c40 60%, #061b20); }
+body[data-bg='title']   { --bg-image: radial-gradient(circle at 50% 0%, #1d4a8f, #0f1d38 55%, #080c14); }
+body[data-bg='college'] { --bg-image: radial-gradient(circle at 70% 20%, #1a6f8f, #0d2a40 55%, #080f18); }
 body[data-bg='boss1']   { --bg-image: radial-gradient(circle at 50% 40%, #5a6470, #2a3038 60%, #14181d); }
 body[data-bg='boss2']   { --bg-image: radial-gradient(circle at 50% 40%, #1c2b4a, #0e1628 60%, #070b14); }
 body[data-bg='boss3']   { --bg-image: radial-gradient(circle at 50% 40%, #1d4c4c, #0f2a2c 60%, #071416); }
@@ -104,8 +105,8 @@ body[data-bg='ending']  { --bg-image: radial-gradient(circle at 50% 40%, #0d3333
 /* Small utilities */
 .muted { color: var(--text-muted); }
 .faint { color: var(--text-faint); }
-.teal { color: var(--teal); }
-.orange { color: var(--orange); }
+.text-accent { color: var(--accent); }
+.text-boss { color: var(--boss); }
 .row { display: flex; gap: var(--sp-3); align-items: center; }
 .col { display: flex; flex-direction: column; gap: var(--sp-3); }
 .grow { flex: 1; }

@@ -1,7 +1,11 @@
 /*
-  Entry point. Loads the styles, registers every screen, and opens the title.
+  Entry point. Loads the fonts and styles, registers every screen, and opens the title.
   To add a screen: create it in src/screens/, import it here, registerScreen it.
 */
+
+// Fonts (free, from npm): Inter for reading text, JetBrains Mono for headings and numbers.
+import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
 
 import './styles/tokens.css';
 import './styles/base.css';

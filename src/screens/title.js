@@ -11,7 +11,7 @@ export const titleScreen = {
         <section class="panel panel--accent title-card">
           <p class="title-card__eyebrow">A career sim</p>
           <h1 class="title-card__name">Entry <span>Level</span></h1>
-          <p class="title-card__tagline">Four years of college. Five bosses after it. A degree alone won't carry you.</p>
+          <p class="title-card__tagline">3 Years Experience Required</p>
 
           <div class="title-card__buttons">
             <button class="btn btn--primary btn--lg" data-action="new" data-autofocus>New Run</button>

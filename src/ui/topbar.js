@@ -3,6 +3,8 @@
   Call renderTopbar(stats) whenever stats change.
 */
 
+import { icon } from './icons.js';
+
 const STAT_ORDER = [
   { key: 'skill', label: 'Skill', tip: 'Technical ability. Powers Write Code.' },
   { key: 'portfolio', label: 'Portfolio', tip: 'Projects you can show. Powers Show Portfolio.' },
@@ -30,14 +32,14 @@ export function renderTopbar(stats) {
       ${STAT_ORDER.map(
         (s) => `
         <div class="stat ${changed(s.key) ? 'is-changed' : ''}" data-tip="${s.tip}" data-tip-pos="below" tabindex="0">
-          <span class="stat__icon" aria-hidden="true"></span>
+          <span class="stat__icon">${icon(s.key)}</span>
           <span class="stat__label">${s.label}</span>
           <span class="stat__value">${stats[s.key]}</span>
         </div>`,
       ).join('')}
       <div class="stat stat--energy ${changed('energy') || changed('maxEnergy') ? 'is-changed' : ''}"
            data-tip="Your health bar. You lose a fight when it hits 0." data-tip-pos="below" tabindex="0">
-        <span class="stat__icon" aria-hidden="true" style="border-color: var(--energy)"></span>
+        <span class="stat__icon" style="color: var(--energy)">${icon('energy')}</span>
         <span class="stat__label">Energy</span>
         <div class="bar bar--energy" style="--value: ${energyPct}"><span class="bar__fill"></span></div>
         <span class="stat__value">${stats.energy}/${stats.maxEnergy}</span>
