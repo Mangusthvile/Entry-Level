@@ -9,12 +9,15 @@
   If this runs at all, the Stage 4 simulator will be able to import the data.
 */
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { data } from '../src/data/index.js';
 import { createState, personalityCode, personalityType, lettersFromCode } from '../src/state.js';
 import { byId } from '../src/data/index.js';
 import * as college from '../src/engine/college.js';
+import * as battle from '../src/engine/battle.js';
+import * as career from '../src/engine/career.js';
+import { makeRng } from '../src/engine/rng.js';
 
 let failures = 0;
 let warnings = 0;
@@ -156,6 +159,8 @@ check('Every id is unique within its list', [
   if (data.personalityTypes.length !== 16) p.push(`expected 16 personality types, found ${data.personalityTypes.length}`);
   for (const t of data.personalityTypes) {
     if (!t.title || !t.description) p.push(`type ${t.code}: needs a title and description`);
+    if (!t.about) p.push(`type ${t.code}: needs an "about" text for the pop-up`);
+    if (!existsSync(new URL(`../public/assets/types/${t.code}.webp`, import.meta.url))) p.push(`type ${t.code}: no picture in public/assets/types/`);
     if (!groupIds.has(t.group)) p.push(`type ${t.code}: group "${t.group}" doesn't exist`);
     if (!t.bonuses?.length) p.push(`type ${t.code}: has no bonuses`);
     for (const { text, bonus } of t.bonuses ?? []) {
@@ -391,6 +396,165 @@ check('Every id is unique within its list', [
     }
   }
   check(`College rules: scripted dice checks, plus ${runs} random four-year runs`, [...new Set(p)]);
+}
+
+// ---------------------------------------------------------------- fights
+// Exact numbers worked out by hand from PLAN.md sections 7 and 8.
+{
+  const p = [];
+  const expect = (what, got, want) => {
+    if (got !== want) p.push(`${what}: got ${got}, expected ${want}`);
+  };
+  // A character with exactly these stats, ready to fight. Grades 5 so there is
+  // no Academic Probation unless a check asks for it. ISFP: no Thinking bonus,
+  // no Judging bonus, so the plain numbers show.
+  const hero = (stats = {}, type = 'ISFP', items = []) => {
+    const s = createState({ personality: lettersFromCode(type) });
+    Object.assign(s.stats, { grades: 5 });
+    for (const [k, v] of Object.entries(stats)) (k in s.counters ? s.counters : s.stats)[k] = v;
+    s.stats.energy = s.stats.maxEnergy;
+    s.career.items = items;
+    career.startCareer(s);
+    return s;
+  };
+  const always = (n) => () => n; // loaded "dice" for the boss's attack pick
+  const playerLines = (f) => f.log.filter((l) => l.side === 'player');
+
+  // Write Code: 3 + 1.2 x Skill. Skill 5 = 9.
+  let f = battle.createFight(hero({ skill: 5 }), 'jobHunt');
+  expect('Write Code at Skill 5', battle.previewPlayerHit(f).damage, 9);
+
+  // Show Portfolio on the 3rd action: (4 + 1.6 x 4) x 1.5 weak spot = 15.6 -> 16.
+  f = battle.createFight(hero({ skill: 5, portfolio: 4 }), 'jobHunt');
+  battle.advance(f, 6);
+  const pl = playerLines(f);
+  expect('Actions 1 and 2 are Write Code', `${pl[0]?.source},${pl[1]?.source}`, 'writeCode,writeCode');
+  expect('Action 3 is Show Portfolio', pl[2]?.source, 'showPortfolio');
+  expect('Show Portfolio at Portfolio 4 on The Job Hunt', pl[2]?.amount, 16);
+
+  // Real Experience: 9 x 1.15 x 2 = 20.7 -> 21 first, then 9 x 1.15 = 10.35 -> 10.
+  f = battle.createFight(hero({ skill: 5, internships: 1 }), 'jobHunt');
+  battle.advance(f, 4);
+  expect('Real Experience first hit', playerLines(f)[0]?.amount, 21);
+  expect('Real Experience second hit', playerLines(f)[1]?.amount, 10);
+
+  // User Feedback: +0, +1, +2 ... capped at +8. Skill 0: Write Code 3.
+  f = battle.createFight(hero({ skill: 0, users: 1, maxEnergy: 999 }), 'jobHunt');
+  battle.advance(f, 22);
+  expect('User Feedback hits 1, 2, 10, 11', playerLines(f).filter((_, i) => [0, 1, 9, 10].includes(i)).map((l) => l.amount).join(','), '3,4,11,11');
+
+  // Boss health: Referral -25%, Probation +30%, both add up to +5%.
+  expect('Job Hunt base health', battle.createFight(hero(), 'jobHunt').foe.health, 140);
+  expect('Job Hunt with Referral', battle.createFight(hero({ network: 6 }), 'jobHunt').foe.health, 105);
+  expect('Job Hunt on Probation', battle.createFight(hero({ grades: 3 }), 'jobHunt').foe.health, 182);
+  expect('Job Hunt with both', battle.createFight(hero({ network: 6, grades: 3 }), 'jobHunt').foe.health, 147);
+  expect('Referral does not touch boss 3', battle.createFight(hero({ network: 6 }), 'legacyCodebase').foe.health, 260);
+
+  // Explain Your Code: 5 + 4 per AI shortcut, then Boilerplate Bot is off.
+  f = battle.createFight(hero({ skill: 5, aiShortcuts: 2 }), 'techInterview', { rng: always(0.99) });
+  expect('Write Code with Bot (2 shortcuts), weak spot', battle.previewPlayerHit(f).damage, 16); // (9 + 4) x 1.25 = 16.25
+  battle.advance(f, 2.6);
+  const explain = f.log.find((l) => l.source === 'explainYourCode' && l.kind === 'hit');
+  expect('Explain Your Code with 2 AI shortcuts', explain?.amount, 13);
+  if (!explain?.text.includes('Your 2 AI shortcuts made it worse')) p.push('Explain Your Code log line should name the AI shortcuts');
+  expect('Bot is off after Explain Your Code', f.botActive, false);
+  expect('Write Code after the Bot is off', battle.previewPlayerHit(f).damage, 11); // 9 x 1.25 = 11.25
+
+  // Fundamentals: Whiteboard 6 x 0.75 = 4.5 -> 5. Halving: Entry Level 7 / 2 = 3.5 -> 4.
+  f = battle.createFight(hero({ grades: 6 }), 'techInterview');
+  expect('Whiteboard with Fundamentals', battle.previewBossHit(f, f.boss.attacks[0]).damage, 5);
+  f = battle.createFight(hero({ internships: 1 }), 'jobHunt');
+  expect('Entry Level halved by Real Experience', battle.previewBossHit(f, f.boss.attacks[1]).damage, 4);
+
+  // Crunch grows +1 each use: 4, 5, 6. Judging takes 25% less: 3, 4, 5 (4.5 rounds up).
+  for (const [type, want] of [['ISFP', '4,5,6'], ['ISFJ', '3,4,5']]) {
+    f = battle.createFight(hero({ maxEnergy: 999 }, type), 'deadline', { rng: always(0) });
+    battle.advance(f, 8);
+    expect(`Crunch x3 as ${type}`, f.log.filter((l) => l.source === 'crunch').map((l) => l.amount).join(','), want);
+  }
+
+  // Teammate: first hit at 3.2 s. Clubs 2, Network 0: 2 damage. Feeling +25%, Network 5: (2 + 4) x 1.25 = 7.5 -> 8.
+  f = battle.createFight(hero({ clubs: 2 }, 'ISTP'), 'jobHunt');
+  battle.advance(f, 3.2);
+  const mate = f.log.find((l) => l.side === 'teammate');
+  expect('Teammate first hit time', mate?.t, 3.2);
+  expect('Teammate damage at Network 0', mate?.amount, 2);
+  f = battle.createFight(hero({ clubs: 2, network: 5 }, 'ISFP'), 'jobHunt');
+  expect('Teammate with Feeling at Network 5', battle.previewTeammateHit(f).damage, 8);
+
+  // Items.
+  f = battle.createFight(hero({ maxEnergy: 999 }, 'ISFP', ['coffee']), 'jobHunt');
+  battle.useItem(f, 'coffee');
+  battle.advance(f, 5);
+  expect('Coffee: action times', playerLines(f).map((l) => l.t).join(','), '1,2,3,5');
+  f = battle.createFight(hero({}, 'ISFP', ['mentorCall']), 'jobHunt');
+  battle.useItem(f, 'mentorCall');
+  battle.advance(f, 2.6);
+  expect('Mentor Call blocks the first attack', f.player.energy, f.player.maxEnergy);
+  f = battle.createFight(hero({}, 'ISFP', ['rubberDuck']), 'jobHunt');
+  battle.useItem(f, 'rubberDuck');
+  expect('Rubber Duck: 20 damage', f.foe.health, 120);
+  expect('Used items are gone', f.items.length, 0);
+  f = battle.createFight(hero({}, 'ISFP', ['dayOff']), 'jobHunt');
+  f.player.energy = 50;
+  battle.useItem(f, 'dayOff');
+  expect('Day Off never goes over max Energy', f.player.energy, 60);
+
+  // Ties: at 16 s you and your Teammate both act. You go first.
+  f = battle.createFight(hero({ skill: 0, clubs: 2, maxEnergy: 999 }), 'deadline', { rng: always(0.99) });
+  battle.advance(f, 16);
+  expect('Tie at 16 s', f.log.filter((l) => l.t === 16).map((l) => l.side).join(','), 'player,teammate');
+
+  // The step size doesn't change the result.
+  const big = battle.createFight(hero({ skill: 6, portfolio: 5, clubs: 2, network: 4 }), 'deadline', { rng: makeRng(9) });
+  battle.runToEnd(big);
+  const small = battle.createFight(hero({ skill: 6, portfolio: 5, clubs: 2, network: 4 }), 'deadline', { rng: makeRng(9) });
+  while (!small.over) battle.advance(small, 1 / 60);
+  expect('Same fight in one step and in 1/60 s steps', JSON.stringify(small.log), JSON.stringify(big.log));
+
+  // Stars: 60% or more is 3, 30% or more is 2, else 1.
+  expect('Stars', [60, 59, 30, 29, 1].map((e) => battle.starsFor(e, 100)).join(','), '3,2,2,1,1');
+
+  // After a win: 40% Energy back (of max), +3 money, next boss.
+  const s = hero({ skill: 30 });
+  f = battle.createFight(s, 'jobHunt', { rng: always(0) });
+  battle.runToEnd(f);
+  const energyLeft = f.player.energy;
+  const money = s.stats.money;
+  career.finishFight(s, f);
+  expect('After a win: Energy', s.stats.energy, Math.min(60, energyLeft + 24));
+  expect('After a win: money', s.stats.money, money + 3);
+  expect('After a win: next boss', career.currentBoss(s), 'techInterview');
+
+  // Endings by total stars.
+  for (const [stars, want] of [[15, 'best'], [12, 'best'], [11, 'neutral'], [8, 'neutral'], [7, 'bad'], [5, 'bad']]) {
+    const e = hero();
+    e.career.bossIndex = 5;
+    e.career.stars = [stars];
+    expect(`Ending at ${stars} stars`, career.finalEnding(e)?.id, want);
+  }
+
+  // 2000 random fights: every fight ends, nothing goes below 0, the log explains every hit.
+  const rng = makeRng(1);
+  const bossIds = data.bosses.map((b) => b.id);
+  for (let n = 0; n < 2000; n++) {
+    const r = (max) => Math.floor(rng() * (max + 1));
+    const h = hero(
+      { skill: r(12), portfolio: r(10), network: r(10), grades: r(10), maxEnergy: 50 + r(40), clubs: r(3), internships: r(1), users: r(2), aiShortcuts: r(4) },
+      data.personalityTypes[n % 16].code,
+      ['coffee', 'rubberDuck', 'mentorCall'].slice(0, r(3)),
+    );
+    const fight = battle.createFight(h, bossIds[n % bossIds.length], { rng });
+    if (fight.items.length && rng() < 0.5) battle.useItem(fight, fight.items[0]);
+    battle.runToEnd(fight);
+    if (!fight.over) p.push(`random fight ${n} never ended`);
+    if (!['won', 'lost', 'stalled'].includes(fight.result)) p.push(`random fight ${n}: result ${fight.result}`);
+    if (fight.player.energy < 0 || fight.foe.health < 0) p.push(`random fight ${n}: went below 0`);
+    if (fight.foe.health > fight.foe.maxHealth) p.push(`random fight ${n}: boss healed past max`);
+    if (fight.log.some((l) => !l.text || l.text.includes('undefined') || l.text.includes('NaN'))) p.push(`random fight ${n}: a log line is broken`);
+  }
+
+  check('Fight rules: exact-number checks, plus 2000 random fights', [...new Set(p)]);
 }
 
 // ---------------------------------------------------------------- where facts go

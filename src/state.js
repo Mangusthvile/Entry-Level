@@ -75,6 +75,8 @@ export function createState(choices = {}) {
       prepActionsLeft: data.prep.actionsPerBoss,
       stars: [], // stars per boss won, e.g. [3, 2]
       items: [], // consumable ids carried (max data.shop.maxCarried)
+      results: [], // one fight summary per fight (engine/battle.js summary())
+      lostTo: null, // boss id that ended the run, if any
     },
 
     eventsSeen: [], // event ids already drawn, so they don't repeat

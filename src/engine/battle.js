@@ -1,0 +1,535 @@
+/*
+  Fight rules (PLAN.md section 8). Pure logic: no browser code, so the
+  simulator (`npm run sim`) and `npm run check` can run thousands of fights
+  in Node, and the Stage 5 fight screen only has to draw what this returns.
+
+  How a fight works:
+    Three charge bars fill over time: you (every 2.0 s), the boss (2.6 s) and,
+    if you have one, your Teammate (3.2 s). When a bar fills, that side acts
+    and its bar starts again from empty. The fight ends when your Energy or
+    the boss's health hits 0.
+
+  Use:
+    const f = createFight(state, 'jobHunt', { rng });
+    advance(f, 0.016)      move the clock forward (the screen calls this every frame;
+                           2x speed just passes twice the time). Returns new log lines.
+    useItem(f, 'coffee')   use a carried item (the only thing the player can do)
+    runToEnd(f)            play the rest at once ("skip to end", and the simulator)
+    summary(f)             result, stars, and damage per ability and per attack
+                           (for the "why" card)
+
+  Rules the plan left open, decided in Stage 4 (written in PLAN.md section 8):
+    - The boss picks each attack at random (50/50), as soon as its bar starts
+      filling, so the screen can show what it is charging. This is the only luck
+      in a fight.
+    - Show Portfolio replaces Write Code on your 3rd, 6th, 9th... action.
+    - Teammate hits are not "your actions": they don't count for Show Portfolio,
+      User Feedback or Real Experience's double first hit.
+    - Damage: ability damage, plus flat bonuses (Boilerplate Bot, User Feedback),
+      times the multipliers (weak spot, Real Experience, Thinking, double first
+      hit), rounded to a whole number. Percentage bonuses apply to the Teammate too.
+    - User Feedback: first action +0, then +1, +2 ... up to +8.
+    - Boss health changes add up: Probation +30% and Referral -25% = +5%.
+    - Mentor Call blocks the next attack that would do damage (not a heal).
+    - If two bars fill at the same moment: you, then your Teammate, then the boss.
+    - An attack that disables Boilerplate Bot hits first, then turns it off.
+    - A fight that passes FIGHT.stallSeconds ends as "stalled" (counts as a loss).
+*/
+
+import { data, byId } from '../data/index.js';
+import { personalityType } from '../state.js';
+import { buildStatus, penaltyStatus, valueOf } from './college.js';
+
+const EPS = 1e-9;
+
+// ---------------------------------------------------------------- setup
+
+// All of the personality's bonuses as one list: { ...bonus, label }.
+// The label names the letter it came from ("Thinking"), so the log can say
+// where a bonus came from. A type with its own custom bonus says "your personality".
+function bonuses(s) {
+  const letters = data.personalityAxes.flatMap((a) => a.letters);
+  return (personalityType(s)?.bonuses ?? []).map((b) => ({
+    ...b.bonus,
+    label: letters.find((l) => l.bonus === b.bonus)?.name ?? 'your personality',
+  }));
+}
+
+// Boss health after Referral, Probation and anything else with a bossHealth effect.
+export function bossStartHealth(s, boss) {
+  const changes = [];
+  for (const b of buildStatus(s)) {
+    const e = b.ability.effect;
+    if (b.unlocked && e.kind === 'bossHealth' && e.bosses.includes(boss.id)) {
+      changes.push({ id: b.ability.id, name: b.ability.name, pct: e.bossHealthPct });
+    }
+  }
+  for (const p of penaltyStatus(s)) {
+    const e = p.penalty.effect;
+    if (p.active && e.kind === 'bossHealth' && e.bosses.includes(boss.id)) {
+      changes.push({ id: p.penalty.id, name: p.penalty.name, pct: e.bossHealthPct });
+    }
+  }
+  const pct = changes.reduce((sum, c) => sum + c.pct, 0);
+  return { health: Math.round(boss.health * (1 + pct / 100)), changes };
+}
+
+/*
+  Start a fight against bossId with the player in state `s`.
+  Nothing in `s` changes during the fight; career.finishFight() copies the
+  Energy and items left back into the state afterwards.
+*/
+export function createFight(s, bossId, { rng = Math.random } = {}) {
+  const boss = byId(data.bosses, bossId);
+  const has = new Set(buildStatus(s).filter((b) => b.unlocked).map((b) => b.ability.id));
+  const hp = bossStartHealth(s, boss);
+  const fight = {
+    boss,
+    rng,
+    time: 0,
+    over: false,
+    result: null, // 'won' | 'lost' | 'stalled'
+    has, // unlocked ability ids
+    stats: { ...s.stats },
+    counters: { ...s.counters },
+    bonuses: bonuses(s),
+    items: [...s.career.items],
+    healthChanges: hp.changes,
+
+    player: {
+      energy: Math.min(s.stats.energy, s.stats.maxEnergy),
+      startEnergy: Math.min(s.stats.energy, s.stats.maxEnergy),
+      maxEnergy: s.stats.maxEnergy,
+      charge: 0, // seconds of charge so far
+      interval: data.fight.playerInterval,
+      actions: 0, // how many actions you have taken
+      coffeeLeft: 0, // actions left that charge twice as fast
+    },
+    foe: {
+      health: hp.health,
+      maxHealth: hp.health,
+      charge: 0,
+      interval: data.fight.bossInterval,
+      next: null, // the attack it is charging
+      uses: {}, // attack id -> times used (for Crunch)
+    },
+    teammate: has.has('teammate')
+      ? { charge: 0, interval: data.fight.teammateInterval }
+      : null,
+
+    botActive: has.has('boilerplateBot'),
+    blockNext: false,
+
+    log: [], // every line, in order
+    dealt: {}, // source id -> damage dealt
+    taken: {}, // attack id -> damage taken
+    hits: { dealt: {}, taken: {} }, // how many times each happened
+  };
+  pickNextAttack(fight);
+  return fight;
+}
+
+function pickNextAttack(f) {
+  const list = f.boss.attacks;
+  f.foe.next = list[Math.floor(f.rng() * list.length)];
+}
+
+// ---------------------------------------------------------------- damage math
+
+const pct = (n) => 1 + n / 100;
+const round = (n) => Math.round(n);
+
+function abilityById(id) {
+  return byId(data.abilities, id);
+}
+
+function statValue(f, key) {
+  return key in f.counters ? f.counters[key] : f.stats[key];
+}
+
+// Multipliers that apply to everything your side deals (you and the Teammate).
+function sideMultipliers(f) {
+  const out = [];
+  if (f.has.has('realExperience')) {
+    out.push({ label: 'Real Experience', x: pct(abilityById('realExperience').effect.damageBonusPct) });
+  }
+  for (const b of f.bonuses) {
+    if (b.damageBonusPct && (!b.bosses || b.bosses.includes(f.boss.id))) {
+      out.push({ label: b.label, x: pct(b.damageBonusPct) });
+    }
+  }
+  return out;
+}
+
+function weakSpot(f, abilityId) {
+  const w = f.boss.weakTo;
+  return w && w.ability === abilityId ? [{ label: 'weak spot', x: w.multiplier }] : [];
+}
+
+/*
+  What your next action would be and how hard it would hit, without doing it.
+  Returns { ability, damage, parts } where parts explain the number, e.g.
+  [{ label: 'Boilerplate Bot', add: 4 }, { label: 'weak spot', x: 1.25 }].
+*/
+export function previewPlayerHit(f) {
+  const n = f.player.actions + 1;
+  const portfolio = abilityById('showPortfolio');
+  const ability =
+    f.has.has('showPortfolio') && n % portfolio.effect.everyNthAction === 0
+      ? portfolio
+      : abilityById('writeCode');
+
+  const d = ability.damage;
+  let damage = d.base + d.per * statValue(f, d.stat);
+  const parts = [];
+
+  if (f.botActive) {
+    const add = abilityById('boilerplateBot').effect.damagePerShortcut * f.counters.aiShortcuts;
+    if (add) parts.push({ label: 'Boilerplate Bot', add });
+  }
+  if (f.has.has('userFeedback')) {
+    const e = abilityById('userFeedback').effect;
+    const add = Math.min(e.cap, (n - 1) * e.damagePerAction);
+    if (add) parts.push({ label: 'User Feedback', add });
+  }
+  parts.push(...weakSpot(f, ability.id), ...sideMultipliers(f));
+  if (n === 1 && f.has.has('realExperience')) {
+    parts.push({ label: 'first hit', x: abilityById('realExperience').effect.firstActionMultiplier });
+  }
+
+  for (const p of parts) if (p.add) damage += p.add;
+  for (const p of parts) if (p.x) damage *= p.x;
+  return { ability, damage: round(damage), parts };
+}
+
+export function previewTeammateHit(f) {
+  const ability = abilityById('teammate');
+  const d = ability.damage;
+  let damage = d.base + d.per * statValue(f, d.stat);
+  const parts = [];
+  for (const b of f.bonuses) {
+    if (b.teammateDamagePct) parts.push({ label: b.label, x: pct(b.teammateDamagePct) });
+  }
+  parts.push(...weakSpot(f, 'teammate'), ...sideMultipliers(f));
+  for (const p of parts) damage *= p.x;
+  return { ability, damage: round(damage), parts };
+}
+
+/*
+  How hard the attack the boss is charging would hit you right now.
+  Returns { attack, damage, heal, parts } where parts explain the number:
+  { label, add } for extra damage, { label, x } for halving and softening.
+*/
+export function previewBossHit(f, attack = f.foe.next) {
+  if (attack.heal) return { attack, damage: 0, heal: attack.heal, parts: [] };
+  let damage = attack.damage;
+  const parts = [];
+  if (attack.perAiShortcut && f.counters.aiShortcuts) {
+    const n = f.counters.aiShortcuts;
+    parts.push({ label: 'AI shortcuts', add: attack.perAiShortcut * n, worse: `Your ${n} AI shortcut${n === 1 ? '' : 's'} made it worse.` });
+  }
+  if (attack.growsPerUse && f.foe.uses[attack.id]) {
+    const add = attack.growsPerUse * f.foe.uses[attack.id];
+    parts.push({ label: 'grown', add, worse: `It grows every time it is used (+${add} so far).` });
+  }
+  const halved = halvedBy(f, attack.halvedIf);
+  if (halved) parts.push({ label: halved, x: 0.5, halves: true });
+  if (attack.technical && f.has.has('fundamentals')) {
+    parts.push({ label: 'Fundamentals', x: pct(abilityById('fundamentals').effect.technicalDamageTakenPct) });
+  }
+  for (const b of f.bonuses) {
+    if (b.damageTakenPct && (!b.bosses || b.bosses.includes(f.boss.id))) {
+      parts.push({ label: `being ${b.label}`, x: pct(b.damageTakenPct) });
+    }
+  }
+  for (const p of parts) if (p.add) damage += p.add;
+  for (const p of parts) if (p.x) damage *= p.x;
+  return { attack, damage: round(damage), heal: 0, parts };
+}
+
+// The name of what halves an attack, or null.
+function halvedBy(f, rule) {
+  if (!rule) return null;
+  if (rule.ability) return f.has.has(rule.ability) ? `your ${abilityById(rule.ability).name}` : null;
+  if (rule.min) {
+    const ok = Object.entries(rule.min).every(([k, need]) => statValue(f, k) >= need);
+    if (!ok) return null;
+    return Object.entries(rule.min)
+      .map(([k, need]) => `your ${labelOf(k)} ${need}+`)
+      .join(' and ');
+  }
+  return null;
+}
+
+const LABELS = Object.fromEntries(
+  [...data.stats, data.maxEnergy, ...data.counters].map((x) => [x.key, x.short ?? x.label]),
+);
+const labelOf = (k) => LABELS[k] ?? k;
+
+// "weak spot x1.25, Boilerplate Bot +4"
+function explain(parts) {
+  return parts.map((p) => (p.add ? `${p.label} +${p.add}` : `${p.label} x${p.x}`)).join(', ');
+}
+
+// ---------------------------------------------------------------- actions
+
+function say(f, line) {
+  const entry = { t: Math.round(f.time * 100) / 100, ...line };
+  f.log.push(entry);
+  return entry;
+}
+
+function addDealt(f, id, amount) {
+  f.dealt[id] = (f.dealt[id] ?? 0) + amount;
+  f.hits.dealt[id] = (f.hits.dealt[id] ?? 0) + 1;
+}
+
+function hitBoss(f, amount) {
+  f.foe.health = Math.max(0, f.foe.health - amount);
+  if (f.foe.health === 0) end(f, 'won');
+}
+
+function playerActs(f) {
+  const hit = previewPlayerHit(f);
+  f.player.actions += 1;
+  if (f.player.coffeeLeft > 0) f.player.coffeeLeft -= 1;
+  addDealt(f, hit.ability.id, hit.damage);
+  const why = hit.parts.length ? ` (${explain(hit.parts)})` : '';
+  const out = say(f, {
+    side: 'player',
+    source: hit.ability.id,
+    kind: 'hit',
+    amount: hit.damage,
+    text: `${hit.ability.name} hits for ${hit.damage}${why}.`,
+  });
+  hitBoss(f, hit.damage);
+  return out;
+}
+
+function teammateActs(f) {
+  const hit = previewTeammateHit(f);
+  addDealt(f, 'teammate', hit.damage);
+  const why = hit.parts.length ? ` (${explain(hit.parts)})` : '';
+  const out = say(f, {
+    side: 'teammate',
+    source: 'teammate',
+    kind: 'hit',
+    amount: hit.damage,
+    text: `Your Teammate hits for ${hit.damage}${why}.`,
+  });
+  hitBoss(f, hit.damage);
+  return out;
+}
+
+function bossActs(f) {
+  const attack = f.foe.next;
+  const hit = previewBossHit(f, attack);
+  f.foe.uses[attack.id] = (f.foe.uses[attack.id] ?? 0) + 1;
+  const lines = [];
+
+  if (hit.heal) {
+    const before = f.foe.health;
+    f.foe.health = Math.min(f.foe.maxHealth, f.foe.health + hit.heal);
+    const healed = f.foe.health - before;
+    lines.push(say(f, {
+      side: 'boss', source: attack.id, kind: 'heal', amount: healed,
+      text: `${attack.name}: ${f.boss.name} heals ${healed}.`,
+    }));
+  } else if (f.blockNext && hit.damage > 0) {
+    f.blockNext = false;
+    lines.push(say(f, {
+      side: 'boss', source: attack.id, kind: 'block', amount: 0,
+      text: `${attack.name} would have hit for ${hit.damage}. Your mentor talked you through it: blocked.`,
+    }));
+  } else {
+    const halves = hit.parts.filter((p) => p.halves);
+    const softer = hit.parts.filter((p) => p.x && !p.halves);
+    let text = `${attack.name} hits for ${hit.damage}.`;
+    for (const p of hit.parts) if (p.worse) text += ` ${p.worse}`;
+    if (halves.length) text += ` ${cap(halves.map((p) => p.label).join(' and '))} halved it.`;
+    if (softer.length) text += ` ${cap(softer.map((p) => p.label).join(' and '))} softened it.`;
+    f.player.energy = Math.max(0, f.player.energy - hit.damage);
+    f.taken[attack.id] = (f.taken[attack.id] ?? 0) + hit.damage;
+    f.hits.taken[attack.id] = (f.hits.taken[attack.id] ?? 0) + 1;
+    lines.push(say(f, { side: 'boss', source: attack.id, kind: 'hit', amount: hit.damage, text }));
+    if (f.player.energy === 0) end(f, 'lost');
+  }
+
+  if (attack.disables && attack.disables === 'boilerplateBot' && f.botActive) {
+    f.botActive = false;
+    lines.push(say(f, {
+      side: 'boss', source: attack.id, kind: 'disable', amount: 0,
+      text: `${attack.name} turned off your Boilerplate Bot for the rest of this fight.`,
+    }));
+  }
+  pickNextAttack(f);
+  return lines;
+}
+
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+function end(f, result) {
+  if (f.over) return;
+  f.over = true;
+  f.result = result;
+  const text = {
+    won: `You beat ${f.boss.name}.`,
+    lost: `Out of Energy. ${f.boss.name} wins.`,
+    stalled: `Nobody could finish this one after ${data.fight.stallSeconds} seconds. It counts as a loss.`,
+  }[result];
+  say(f, { side: 'system', source: result, kind: 'end', amount: 0, text });
+}
+
+// ---------------------------------------------------------------- the clock
+
+// How fast your bar fills right now (Coffee doubles it).
+function playerRate(f) {
+  return f.player.coffeeLeft > 0 ? byId(data.items, 'coffee').effect.chargeSpeedMultiplier : 1;
+}
+
+// Seconds until each side acts. Order here is the tie order: you first.
+function timeToAct(f) {
+  const list = [
+    { side: 'player', t: (f.player.interval - f.player.charge) / playerRate(f) },
+  ];
+  if (f.teammate) list.push({ side: 'teammate', t: f.teammate.interval - f.teammate.charge });
+  list.push({ side: 'boss', t: f.foe.interval - f.foe.charge });
+  return list;
+}
+
+function chargeAll(f, dt) {
+  f.player.charge += dt * playerRate(f);
+  if (f.teammate) f.teammate.charge += dt;
+  f.foe.charge += dt;
+  f.time += dt;
+}
+
+/*
+  Move the fight forward by `seconds`. Returns the log lines that happened.
+  Safe to call with any step size: the result is the same whether you call
+  advance(f, 30) once or advance(f, 0.016) two thousand times.
+*/
+export function advance(f, seconds) {
+  const from = f.log.length;
+  let left = seconds;
+  while (!f.over && left > EPS) {
+    const stallIn = data.fight.stallSeconds - f.time;
+    const soonest = Math.min(...timeToAct(f).map((x) => x.t));
+    if (stallIn <= soonest && stallIn <= left) {
+      chargeAll(f, Math.max(0, stallIn));
+      end(f, 'stalled');
+      break;
+    }
+    if (soonest > left) {
+      chargeAll(f, left);
+      break;
+    }
+    const step = Math.max(0, soonest);
+    chargeAll(f, step);
+    left -= step;
+    // Everyone whose bar is full now acts, in tie order.
+    for (const who of timeToAct(f)) {
+      if (f.over) break;
+      if (who.t > EPS) continue;
+      if (who.side === 'player') { f.player.charge = 0; playerActs(f); }
+      if (who.side === 'teammate') { f.teammate.charge = 0; teammateActs(f); }
+      if (who.side === 'boss') { f.foe.charge = 0; bossActs(f); }
+    }
+  }
+  return f.log.slice(from);
+}
+
+// Play until someone wins (or the fight stalls).
+export function runToEnd(f) {
+  return advance(f, data.fight.stallSeconds + 1);
+}
+
+// How full each bar is, from 0 to 1 (for the screen).
+export function charges(f) {
+  return {
+    player: Math.min(1, f.player.charge / f.player.interval),
+    boss: Math.min(1, f.foe.charge / f.foe.interval),
+    teammate: f.teammate ? Math.min(1, f.teammate.charge / f.teammate.interval) : null,
+  };
+}
+
+// ---------------------------------------------------------------- items
+
+// Can this item be used right now? { ok, why }
+export function itemStatus(f, itemId) {
+  if (f.over) return { ok: false, why: 'The fight is over' };
+  if (!f.items.includes(itemId)) return { ok: false, why: "You aren't carrying one" };
+  if (itemId === 'mentorCall' && f.blockNext) return { ok: false, why: 'Your mentor is already on the line' };
+  return { ok: true, why: '' };
+}
+
+// Use one carried item. Returns the log line. Throws if it can't be used.
+export function useItem(f, itemId) {
+  const st = itemStatus(f, itemId);
+  const item = byId(data.items, itemId);
+  if (!st.ok) throw new Error(`Can't use ${item.name}: ${st.why}`);
+  f.items.splice(f.items.indexOf(itemId), 1);
+  const e = item.effect;
+  const base = { side: 'item', source: itemId, kind: 'item' };
+
+  if (e.chargeSpeedMultiplier) {
+    f.player.coffeeLeft = e.actions;
+    return say(f, { ...base, amount: 0, text: `Coffee: your next ${e.actions} actions charge twice as fast.` });
+  }
+  if (e.energy) {
+    const before = f.player.energy;
+    f.player.energy = Math.min(f.player.maxEnergy, f.player.energy + e.energy);
+    const got = f.player.energy - before;
+    return say(f, { ...base, amount: got, text: `Day Off: you get ${got} Energy back.` });
+  }
+  if (e.instantDamage) {
+    addDealt(f, itemId, e.instantDamage);
+    const line = say(f, { ...base, kind: 'hit', amount: e.instantDamage, text: `You explain the bug to a Rubber Duck and spot it: ${e.instantDamage} damage.` });
+    hitBoss(f, e.instantDamage);
+    return line;
+  }
+  if (e.blockNextAttack) {
+    f.blockNext = true;
+    return say(f, { ...base, amount: 0, text: "Mentor Call: the boss's next attack will be blocked." });
+  }
+  throw new Error(`Item ${itemId} has no effect the engine knows.`);
+}
+
+// ---------------------------------------------------------------- results
+
+// Stars for a won fight, from the share of Energy left (FIGHT.stars).
+export function starsFor(energy, maxEnergy) {
+  const left = maxEnergy > 0 ? (100 * energy) / maxEnergy : 0;
+  return data.fight.stars.find((r) => left >= r.minEnergyPct).stars;
+}
+
+const sorted = (obj) =>
+  Object.entries(obj)
+    .map(([id, amount]) => ({ id, amount }))
+    .sort((a, b) => b.amount - a.amount);
+
+/*
+  Everything the "why" card and the simulator need:
+    result      'won' | 'lost' | 'stalled'
+    seconds     how long it took at 1x
+    energy, maxEnergy, energyPct
+    stars       1 to 3 if won, else 0
+    dealt       [{ id, amount }] most damage first (ability ids, 'rubberDuck')
+    taken       [{ id, amount }] worst attack first
+*/
+export function summary(f) {
+  return {
+    boss: f.boss.id,
+    result: f.result,
+    seconds: Math.round(f.time * 10) / 10,
+    energy: f.player.energy,
+    maxEnergy: f.player.maxEnergy,
+    energyPct: Math.round((100 * f.player.energy) / f.player.maxEnergy),
+    stars: f.result === 'won' ? starsFor(f.player.energy, f.player.maxEnergy) : 0,
+    bossHealthLeft: f.foe.health,
+    dealt: sorted(f.dealt),
+    taken: sorted(f.taken),
+    hits: f.hits,
+    actions: f.player.actions,
+  };
+}

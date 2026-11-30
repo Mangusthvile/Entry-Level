@@ -193,6 +193,10 @@ export const PERSONALITY_AXES = [
   Titles are the well-known ones from the 16Personalities website
   (credit on the Credits screen). The one-line descriptions are our own.
 
+  description: the funny one-liner on the picker.
+  about: two sentences on what the type is like, for the pop-up. DRAFT: my own
+    wording of the usual MBTI descriptions.
+  The type's picture is public/assets/types/<CODE>.webp.
   bonuses: this type's own list of bonuses. Each entry is
     { text: 'what the player reads', bonus: { ...same kinds as above } }.
   For the prototype every type starts with the bonuses of its four letters
@@ -219,41 +223,73 @@ export const PERSONALITY_GROUPS = [
 export const PERSONALITY_TYPES = [
   // Analysts
   { code: 'INTJ', title: 'Architect', group: 'analysts',
-    description: 'Has a five-year plan, and a backup plan.', bonuses: fromLetters('INTJ') },
+    description: 'Has a five-year plan, and a backup plan.',
+    about: "Imaginative and strategic, with a plan for everything. Architects like working alone on hard problems and hold their own work to a high standard.",
+    bonuses: fromLetters('INTJ') },
   { code: 'INTP', title: 'Logician', group: 'analysts',
-    description: 'Wonders how things work, then takes them apart.', bonuses: fromLetters('INTP') },
+    description: 'Wonders how things work, then takes them apart.',
+    about: "Curious inventors who can't leave a puzzle alone. Logicians love ideas and theories, and happily lose an afternoon working out why something works.",
+    bonuses: fromLetters('INTP') },
   { code: 'ENTJ', title: 'Commander', group: 'analysts',
-    description: 'Runs the group project by minute two.', bonuses: fromLetters('ENTJ') },
+    description: 'Runs the group project by minute two.',
+    about: "Bold, decisive leaders who always find a way, or make one. Commanders like big goals, clear plans and getting a team moving.",
+    bonuses: fromLetters('ENTJ') },
   { code: 'ENTP', title: 'Debater', group: 'analysts',
-    description: 'Argues the other side just to see what happens.', bonuses: fromLetters('ENTP') },
+    description: 'Argues the other side just to see what happens.',
+    about: "Quick, curious thinkers who can't resist a challenge. Debaters love testing ideas by arguing every side of them.",
+    bonuses: fromLetters('ENTP') },
 
   // Diplomats
   { code: 'INFJ', title: 'Advocate', group: 'diplomats',
-    description: 'Quietly wants their work to matter.', bonuses: fromLetters('INFJ') },
+    description: 'Quietly wants their work to matter.',
+    about: "Quiet idealists with strong values. Advocates want their work to help people, and keep going long after others have stopped.",
+    bonuses: fromLetters('INFJ') },
   { code: 'INFP', title: 'Mediator', group: 'diplomats',
-    description: 'Follows their values and their curiosity.', bonuses: fromLetters('INFP') },
+    description: 'Follows their values and their curiosity.',
+    about: "Thoughtful, kind and creative. Mediators follow what they care about and look for the good in people and in projects.",
+    bonuses: fromLetters('INFP') },
   { code: 'ENFJ', title: 'Protagonist', group: 'diplomats',
-    description: 'Gets everyone in the room pulling the same way.', bonuses: fromLetters('ENFJ') },
+    description: 'Gets everyone in the room pulling the same way.',
+    about: "Warm, inspiring leaders. Protagonists notice what people are good at and bring a whole group along with them.",
+    bonuses: fromLetters('ENFJ') },
   { code: 'ENFP', title: 'Campaigner', group: 'diplomats',
-    description: 'Has ten ideas before lunch and shares all of them.', bonuses: fromLetters('ENFP') },
+    description: 'Has ten ideas before lunch and shares all of them.',
+    about: "Enthusiastic, creative and sociable. Campaigners see possibilities everywhere and make friends wherever they go.",
+    bonuses: fromLetters('ENFP') },
 
   // Sentinels
   { code: 'ISTJ', title: 'Logistician', group: 'sentinels',
-    description: 'Reads the whole syllabus. Twice.', bonuses: fromLetters('ISTJ') },
+    description: 'Reads the whole syllabus. Twice.',
+    about: "Practical and dependable, with a head for facts. Logisticians do what they said they would, carefully and on time.",
+    bonuses: fromLetters('ISTJ') },
   { code: 'ISFJ', title: 'Defender', group: 'sentinels',
-    description: "Remembers everyone's deadline, including yours.", bonuses: fromLetters('ISFJ') },
+    description: "Remembers everyone's deadline, including yours.",
+    about: "Dedicated and warm, always looking out for others. Defenders remember the details that matter to people and work hard without fuss.",
+    bonuses: fromLetters('ISFJ') },
   { code: 'ESTJ', title: 'Executive', group: 'sentinels',
-    description: 'Makes the schedule and sticks to it.', bonuses: fromLetters('ESTJ') },
+    description: 'Makes the schedule and sticks to it.',
+    about: "Organised and direct. Executives are good at managing things and people, and like clear rules and finished work.",
+    bonuses: fromLetters('ESTJ') },
   { code: 'ESFJ', title: 'Consul', group: 'sentinels',
-    description: 'Knows everyone on the floor by name.', bonuses: fromLetters('ESFJ') },
+    description: 'Knows everyone on the floor by name.',
+    about: "Caring, sociable and popular. Consuls keep a group together and are always ready to help.",
+    bonuses: fromLetters('ESFJ') },
 
   // Explorers
   { code: 'ISTP', title: 'Virtuoso', group: 'explorers',
-    description: 'Learns by taking things apart and fixing them.', bonuses: fromLetters('ISTP') },
+    description: 'Learns by taking things apart and fixing them.',
+    about: "Hands-on experimenters who master every kind of tool. Virtuosos learn by building, breaking and fixing.",
+    bonuses: fromLetters('ISTP') },
   { code: 'ISFP', title: 'Adventurer', group: 'explorers',
-    description: 'Tries things out and sees how they feel.', bonuses: fromLetters('ISFP') },
+    description: 'Tries things out and sees how they feel.',
+    about: "Flexible, gentle artists. Adventurers like to explore, try something new and make things that look and feel right.",
+    bonuses: fromLetters('ISFP') },
   { code: 'ESTP', title: 'Entrepreneur', group: 'explorers',
-    description: 'Jumps in first and figures it out on the way.', bonuses: fromLetters('ESTP') },
+    description: 'Jumps in first and figures it out on the way.',
+    about: "Energetic, sharp and happy to take a risk. Entrepreneurs act first and learn as they go.",
+    bonuses: fromLetters('ESTP') },
   { code: 'ESFP', title: 'Entertainer', group: 'explorers',
-    description: 'Makes any study session more fun.', bonuses: fromLetters('ESFP') },
+    description: 'Makes any study session more fun.',
+    about: "Spontaneous and full of energy. Entertainers make the people around them enjoy whatever they are doing.",
+    bonuses: fromLetters('ESFP') },
 ];

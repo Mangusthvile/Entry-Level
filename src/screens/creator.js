@@ -51,6 +51,7 @@ export const creatorScreen = {
     const d = newDraft();
     let step = 0;
     let hover = null; // personality type the mouse is pointing at
+    let peek = null; // personality type whose pop-up is open
 
     // A screen can be opened once every choice before it is made.
     const canOpen = (i) =>
@@ -74,6 +75,7 @@ export const creatorScreen = {
                 ${canOpen(i) ? '' : 'disabled'} aria-label="Screen ${i + 1}"></button>`).join('')}
           </div>
           ${SCREENS[step] === 'ready' ? '' : draftCard(d)}
+          ${peek ? typePopup(peek) : ''}
         </div>`;
 
       renderWatch(previewStats(d), { name: cleanName(d.name) }, { quiet: true });
@@ -95,16 +97,24 @@ export const creatorScreen = {
       const el = e.target.closest('button');
       if (!el || el.disabled) return;
 
-      if (el.dataset.pick) {
+      if (el.dataset.peek) {
+        // A personality type: open its pop-up first. "Choose" inside it picks.
+        peek = el.dataset.peek;
+        hover = null;
+      } else if (el.dataset.closePeek !== undefined) {
+        peek = null;
+      } else if (el.dataset.pick) {
         // Pick it and move straight on to the next screen.
         d[el.dataset.pick] = el.dataset.value;
         step = SCREENS.indexOf(el.dataset.pick) + 1;
         hover = null;
+        peek = null;
       } else if (el.dataset.go !== undefined) {
         const to = Number(el.dataset.go);
         if (to < 0) return showScreen('title');
         step = to;
         hover = null;
+        peek = null;
       } else if (el.dataset.action === 'start') {
         if (startRun(d)) showScreen('college');
         return;
@@ -112,11 +122,20 @@ export const creatorScreen = {
         return;
       }
       draw();
+      if (peek) root.querySelector('[data-pick="type"]')?.focus();
+    });
+
+    // Clicking the dark area around the pop-up closes it.
+    root.addEventListener('click', (e) => {
+      if (peek && e.target.matches('[data-peek-shade]')) {
+        peek = null;
+        draw();
+      }
     });
 
     // Pointing at a personality type shows its details.
     root.addEventListener('mouseover', (e) => {
-      if (SCREENS[step] !== 'type') return;
+      if (SCREENS[step] !== 'type' || peek) return;
       const tile = e.target.closest('[data-hover-type]');
       const inGrid = e.target.closest('[data-type-grid]');
       const next = tile ? tile.dataset.hoverType : inGrid ? hover : null;
@@ -137,6 +156,13 @@ export const creatorScreen = {
       if (e.key === 'Enter' && e.target.matches('[data-name]')) {
         step = 1;
         draw();
+      }
+      // Escape closes the personality pop-up.
+      if (e.key === 'Escape' && peek) {
+        const code = peek;
+        peek = null;
+        draw();
+        root.querySelector(`[data-peek="${code}"]`)?.focus();
       }
     });
 
@@ -188,10 +214,9 @@ const PAGES = {
   type: (d, hover) => `
     <h2 class="cr__q">Which one sounds most like you?</h2>
     <div class="cr__types" data-type-grid>
-      ${typeRows().map(({ group, types }) => `
-        <span class="cr__group">${group.name}</span>
+      ${typeRows().map(({ types }) => `
         ${types.map((t) => `
-          <button class="cr__type ${d.type === t.code ? 'is-selected' : ''}" data-pick="type" data-value="${t.code}" data-hover-type="${t.code}">
+          <button class="cr__type ${d.type === t.code ? 'is-selected' : ''}" data-peek="${t.code}" data-hover-type="${t.code}">
             <b>${t.title}</b><span>${t.code}</span>
           </button>`).join('')}`).join('')}
     </div>
@@ -230,9 +255,35 @@ const PAGES = {
 
 function typeDetail(d, hover) {
   const t = data.personalityTypes.find((x) => x.code === (hover || d.type));
-  if (!t) return '<span class="cr__hint">Point at one to read about it. Click to choose.</span>';
+  if (!t) return '<span class="cr__hint">Point at one to read about it. Click to meet them.</span>';
   return `<b>${t.title}</b> <span class="cr__hint">${t.description}</span>
     <span class="cr__bonus-row">${t.bonuses.map((b) => `<span>${b.text}</span>`).join('')}</span>`;
+}
+
+// The pop-up for one personality type: its character, what the type is like,
+// and the bonuses it gives. "Choose" picks it; "Keep looking" (or Escape, or a
+// click outside) closes it.
+function typePopup(code) {
+  const t = data.personalityTypes.find((x) => x.code === code);
+  const group = byId(data.personalityGroups, t.group);
+  return `
+    <div class="cr__shade" data-peek-shade>
+      <div class="cr__pop cr__pop--${t.group}" role="dialog" aria-modal="true" aria-label="${t.title}">
+        <div class="cr__pop-art"><img src="/assets/types/${t.code}.webp" alt="${t.title} character" width="440" height="440" /></div>
+        <div class="cr__pop-text">
+          <span class="cr__pop-group">${group.name} · ${t.code}</span>
+          <h3 class="cr__pop-title">${t.title}</h3>
+          <p class="cr__pop-tag">${t.description}</p>
+          <p class="cr__pop-about">${t.about}</p>
+          <h4 class="cr__sub">what you get</h4>
+          <ul class="cr__pop-bonuses">${t.bonuses.map((b) => `<li>${icon('check')}<span>${b.text}</span></li>`).join('')}</ul>
+          <div class="cr__pop-buttons">
+            <button class="btn btn--primary btn--lg" data-pick="type" data-value="${t.code}">Choose ${t.title}</button>
+            <button class="btn btn--ghost" data-close-peek>Keep looking</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
 }
 
 // Rows of icon, label, number, and where the number comes from.

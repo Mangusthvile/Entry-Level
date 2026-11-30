@@ -49,7 +49,8 @@
   transition: --u 300ms cubic-bezier(0.3, 1.25, 0.4, 1), --sx 300ms cubic-bezier(0.3, 1.1, 0.4, 1), --sb 300ms cubic-bezier(0.3, 1.1, 0.4, 1), transform 380ms cubic-bezier(0.3, 1.1, 0.4, 1);
   filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
 }
-.watch:is(:hover, :focus-visible, .is-open):not(.watch--still) {
+/* Not during an event: pointing at the watch then must not shrink it to the "open" size. */
+.watch:is(:hover, :focus-visible, .is-open):not(.watch--still):not(.is-event) {
   --u: var(--u-open);
   --sx: var(--sx-open, var(--sx-rest, 17px));
   --sb: var(--sb-open, var(--sb-rest, 4px));
@@ -176,6 +177,9 @@ body:not(.has-event) #app { transition: filter var(--med); }
 .wev__roll { display: flex; align-items: center; gap: calc(7 * var(--u)); font-size: calc(9 * var(--u)); color: var(--text-muted); min-height: calc(20 * var(--u)); }
 .wev__roll .die { --d: calc(19 * var(--u)); }
 .wev__fx { font-size: calc(10 * var(--u)); font-weight: 700; line-height: 1.2; color: var(--good); }
+/* No change ("Don't bother", or a failed roll): grey, not the green of good news. */
+.wev__fx--none { color: var(--text-muted); font-weight: 600; }
+.wev__rolltext { white-space: nowrap; }
 .wev__fact { width: 100%; padding: calc(7 * var(--u)) calc(9 * var(--u)); text-align: left; font-size: calc(8.7 * var(--u)); line-height: 1.4; background: rgba(63, 185, 80, 0.1); border: 1px solid rgba(63, 185, 80, 0.45); border-radius: calc(9 * var(--u)); }
 /* The label sits on its own line, so it and the fact share one straight left edge. */
 .wev__factlabel { display: flex; align-items: center; gap: calc(3 * var(--u)); margin-bottom: calc(2 * var(--u)); font-weight: 700; color: var(--energy); }

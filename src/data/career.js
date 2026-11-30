@@ -73,6 +73,10 @@ export const FIGHT = {
   speeds: ['1x', '2x', 'skip'],
   targetLengthSeconds: { min: 30, max: 45 },
 
+  // A fight still going after this many seconds (at 1x) ends as "stalled" and
+  // counts as a loss. Only weak builds against a healing boss should get here.
+  stallSeconds: 180,
+
   // After a win: restore some Energy and get paid. Energy carries between fights.
   afterWin: { energyRestorePct: 40, money: 3 },
 

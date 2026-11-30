@@ -204,8 +204,8 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
     app.innerHTML = `
       <div class="wev wev--after">
         <div class="wev__you">${escapeHtml(replies[i].label)}</div>
-        ${rolled ? `<div class="wev__roll">${dieHtml(out.die)}<span></span></div>` : ''}
-        <div class="wev__fx" ${rolled ? 'hidden' : ''}>${out.effectText || 'Nothing changes.'}</div>
+        ${rolled ? `<div class="wev__roll">${dieHtml(out.die)}<span class="wev__rolltext"></span></div>` : ''}
+        <div class="wev__fx ${out.effectText ? '' : 'wev__fx--none'}" ${rolled ? 'hidden' : ''}>${out.effectText || 'Nothing changes.'}</div>
         ${out.ignoredText ? `<div ${rolled ? 'hidden' : ''}>${skipNote(out.ignoredText, 'shrugged off')}</div>` : ''}
         ${fact ? `<div class="wev__fact" ${rolled ? 'hidden' : ''}><span class="wev__factlabel">${icon('info')} Did you know?</span><p>${fact.text}</p><small>${fact.source}</small></div>` : ''}
         <button class="wev__reply wev__reply--go" data-close ${rolled ? 'hidden' : ''}>${closeLabel}</button>
@@ -215,7 +215,8 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
       const roll = app.querySelector('.wev__roll');
       await spin(roll.querySelector('.die'), out.die);
       if (closed) return;
-      roll.querySelector('span').textContent = out.success ? `Rolled a ${out.die}. They wrote back!` : `Rolled a ${out.die}. No reply.`;
+      // The label, not the die (the die is a <span> too).
+      roll.querySelector('.wev__rolltext').textContent = out.success ? `Rolled a ${out.die}. They wrote back!` : `Rolled a ${out.die}. No reply.`;
       await wait(350);
       app.querySelectorAll('[hidden]').forEach((n) => (n.hidden = false));
     }
