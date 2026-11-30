@@ -8,7 +8,7 @@
 */
 
 import { STATS, MAX_ENERGY, COUNTERS, STARTING_STATS } from './stats.js';
-import { INTERESTS, FINANCE_TIERS, PERSONALITY_AXES } from './creator.js';
+import { INTERESTS, FINANCE_TIERS, PERSONALITY_AXES, PERSONALITY_GROUPS, PERSONALITY_TYPES } from './creator.js';
 import { COLLEGE, DICE, ACTIVITIES, INTERNSHIP } from './college.js';
 import { ABILITIES, PENALTIES } from './abilities.js';
 import { PREP, PREP_ACTIONS, SHOP, ITEMS, FIGHT } from './career.js';
@@ -26,6 +26,8 @@ export const data = {
   interests: INTERESTS,
   financeTiers: FINANCE_TIERS,
   personalityAxes: PERSONALITY_AXES,
+  personalityGroups: PERSONALITY_GROUPS,
+  personalityTypes: PERSONALITY_TYPES,
 
   college: COLLEGE,
   dice: DICE,

@@ -22,14 +22,14 @@ export const titleScreen = {
             </div>
           </div>
 
-          <p class="title-card__foot faint">Stage 1 build</p>
+          <p class="title-card__foot faint">Stage 2 build</p>
         </section>
       </div>
     `;
 
     root.querySelector('[data-action="new"]').addEventListener('click', () => {
       resetState();
-      showScreen('newRun');
+      showScreen('creator');
     });
     root.querySelector('[data-action="kit"]').addEventListener('click', () => showScreen('uiKit'));
     root.querySelector('[data-action="data"]').addEventListener('click', () => showScreen('dataViewer'));

@@ -8,7 +8,7 @@
 
   Use:
     import { state, newRun, resetState } from './state.js';
-    newRun({ name: 'Sam', interest: 'games', finance: 'gettingBy',
+    newRun({ name: 'Sam', interest: 'games', finance: 'middleClass',
              personality: { EI: 'I', SN: 'N', TF: 'T', JP: 'J' } });
     state.stats.skill += 1;
 */
@@ -19,7 +19,7 @@ import { data, byId } from './data/index.js';
 export const DEFAULT_CHOICES = {
   name: 'Player',
   interest: 'games',
-  finance: 'gettingBy',
+  finance: 'middleClass',
   personality: { EI: 'I', SN: 'N', TF: 'T', JP: 'J' },
 };
 
@@ -100,4 +100,14 @@ export function resetState() {
 export function personalityCode(s = state) {
   const p = s.character.personality;
   return `${p.EI}${p.SN}${p.TF}${p.JP}`;
+}
+
+// The personality type entry (title, bonuses) for a run, from data/creator.js.
+export function personalityType(s = state) {
+  return data.personalityTypes.find((t) => t.code === personalityCode(s));
+}
+
+// { EI: 'I', SN: 'S', TF: 'T', JP: 'J' } from 'ISTJ', for newRun().
+export function lettersFromCode(code) {
+  return Object.fromEntries(data.personalityAxes.map((axis, i) => [axis.id, code[i]]));
 }

@@ -6,20 +6,25 @@
 // Fonts (free, from npm): Inter for reading text, JetBrains Mono for headings and numbers.
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
+// Fredoka: the rounder font of the character creator (and later the fight screen).
+import '@fontsource-variable/fredoka';
 
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/components.css';
 import './styles/layout.css';
+import './styles/creator.css';
 
 import { registerScreen, showScreen } from './ui/router.js';
 import { titleScreen } from './screens/title.js';
-import { newRunScreen } from './screens/newRun.js';
+import { creatorScreen } from './screens/creator.js';
+import { collegeScreen } from './screens/college.js';
 import { uiKitScreen } from './screens/uiKit.js';
 import { dataViewerScreen } from './screens/dataViewer.js';
 
 registerScreen('title', titleScreen);
-registerScreen('newRun', newRunScreen);
+registerScreen('creator', creatorScreen);
+registerScreen('college', collegeScreen);
 registerScreen('uiKit', uiKitScreen);
 registerScreen('dataViewer', dataViewerScreen);
 

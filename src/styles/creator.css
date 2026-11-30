@@ -1,0 +1,112 @@
+/* Character creator (src/screens/creator.js): version 5 "Big choices" from the
+   Creator Lab. Rounder Fredoka font on this screen only (the fight screen uses it too).
+
+   The screen is exactly one screen tall: nothing scrolls (PLAN.md section 2). */
+
+body[data-screen='creator'] { overflow: hidden; }
+body[data-screen='creator'] #app { height: 100vh; }
+body[data-screen='creator'] .screen { min-height: 0; overflow: hidden; padding: var(--sp-3) var(--sp-5) var(--sp-3); }
+
+.cr {
+  --fredoka: 'Fredoka Variable', var(--font);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--fredoka);
+}
+.cr h2, .cr h4, .cr .btn { font-family: var(--fredoka); }
+
+/* Top row: Back, title, "2 / 5" */
+.cr__top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 32px; }
+.cr__top .btn { justify-self: start; }
+.cr__title { font-size: var(--fs-sm); letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-faint); }
+.cr__count { justify-self: end; font-size: var(--fs-sm); color: var(--text-faint); }
+
+.cr__stage {
+  flex: 1; min-height: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-4);
+}
+.cr__q { font-size: 32px; font-weight: 600; text-align: center; }
+.cr__hint { color: var(--text-muted); font-size: var(--fs-sm); }
+
+/* Name */
+.cr__name {
+  font: inherit; font-size: 30px; text-align: center; width: 460px; color: var(--text);
+  background: transparent; border: 0; border-bottom: 3px solid var(--accent); padding: var(--sp-2);
+}
+.cr__name:focus { outline: none; }
+.cr__name::placeholder { color: var(--text-faint); }
+.cr__go { min-width: 200px; }
+
+/* Big cards (interest, finances) */
+.cr__cards { display: grid; gap: var(--sp-4); width: 100%; }
+.cr__cards--2 { grid-template-columns: 1fr 1fr; max-width: 900px; }
+.cr__cards--5 { grid-template-columns: repeat(5, 1fr); max-width: 1300px; gap: var(--sp-3); }
+.cr__card {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--sp-2);
+  padding: var(--sp-5) var(--sp-4); cursor: pointer; font: inherit; color: var(--text);
+  background: var(--panel); border: 2px solid var(--border-strong); border-radius: 18px;
+  transition: transform var(--fast) ease, border-color var(--fast) ease;
+}
+.cr__card:hover { transform: translateY(-4px); border-color: var(--accent); }
+.cr__card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.cr__card.is-selected { border-color: var(--accent); background: rgba(88, 166, 255, 0.1); }
+.cr__card--tight { padding: var(--sp-4) var(--sp-3); }
+.cr__icon { color: var(--accent); }
+.cr__icon .icon--xl { width: 52px; height: 52px; }
+.cr__big { font-size: 26px; font-weight: 600; line-height: 1.15; }
+.cr__desc { color: var(--text-muted); font-size: var(--fs-sm); }
+.cr__meta { font-size: var(--fs-md); }
+.cr__meta b { color: var(--accent); font-weight: 600; }
+.cr__meta b.text-boss { color: var(--boss); }
+.cr__nums { display: flex; gap: var(--sp-4); margin-top: var(--sp-1); }
+.cr__nums span { display: flex; flex-direction: column; font-size: var(--fs-xs); color: var(--text-muted); }
+.cr__nums b { font-size: 24px; color: var(--text); font-weight: 600; }
+.cr__job {
+  margin-top: auto; padding-top: var(--sp-2); width: 100%;
+  border-top: 1px solid var(--border); font-size: var(--fs-xs); color: var(--text-muted);
+}
+
+/* Personality: 4 groups x 4 pill buttons */
+.cr__types { display: grid; grid-template-columns: 84px repeat(4, 1fr); gap: var(--sp-2); width: 100%; max-width: 980px; }
+.cr__group { align-self: center; font-size: var(--fs-xs); text-transform: lowercase; color: var(--text-faint); }
+.cr__type {
+  display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-2); cursor: pointer; font: inherit; color: var(--text);
+  padding: var(--sp-2) var(--sp-4); background: var(--panel); border: 2px solid var(--border-strong); border-radius: 999px;
+}
+.cr__type b { font-weight: 600; font-size: var(--fs-md); }
+.cr__type span { font-size: var(--fs-xs); color: var(--text-faint); }
+.cr__type:hover,
+.cr__type.is-selected { border-color: var(--accent); }
+.cr__type.is-selected { background: rgba(88, 166, 255, 0.1); }
+.cr__detail { min-height: 70px; max-width: 900px; text-align: center; }
+.cr__bonus-row { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-1) var(--sp-4); margin-top: var(--sp-1); font-size: var(--fs-sm); }
+
+/* Ready */
+.cr__who { display: flex; align-items: center; gap: var(--sp-4); }
+.cr__who-text { gap: 0; }
+.cr__ready-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-6); width: 100%; max-width: 1000px; }
+.cr__sub { font-size: var(--fs-xs); font-weight: 500; text-transform: lowercase; color: var(--text-faint); margin: var(--sp-2) 0 var(--sp-1); }
+.cr__stats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); }
+.cr__stats li { display: grid; grid-template-columns: 20px 84px 44px 1fr; align-items: center; gap: var(--sp-2); }
+.cr__stats-icon { display: flex; color: var(--text-muted); }
+.cr__stats-icon .icon { width: 16px; height: 16px; }
+.cr__stats-value { font-weight: 600; text-align: right; }
+.cr__stats-why { font-size: var(--fs-xs); color: var(--text-faint); }
+.cr__bonuses { margin: 0; padding-left: 18px; font-size: var(--fs-sm); display: flex; flex-direction: column; gap: 2px; }
+.cr__ladder { width: 100%; max-width: 1000px; }
+.cr__bosses { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--sp-2); font-size: var(--fs-sm); }
+.cr__bosses li {
+  display: flex; gap: var(--sp-2); align-items: flex-start;
+  padding: var(--sp-2); background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+}
+.cr__bosses li.is-final { border-color: var(--boss-dim); color: var(--boss); }
+.cr__boss-num { font-size: var(--fs-xs); color: var(--text-faint); }
+.cr__bosses li.is-final .cr__boss-num { color: var(--boss); }
+.cr__start { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); }
+
+/* Dots: where you are; click one to go back */
+.cr__dots { display: flex; justify-content: center; gap: var(--sp-2); height: 24px; align-items: center; }
+.cr__dot { width: 10px; height: 10px; border-radius: 50%; border: 0; padding: 0; background: var(--border-strong); cursor: pointer; }
+.cr__dot:disabled { opacity: 0.4; cursor: default; }
+.cr__dot.is-current { width: 28px; border-radius: 6px; background: var(--accent); }

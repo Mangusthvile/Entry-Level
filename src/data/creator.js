@@ -36,36 +36,65 @@ export const INTERESTS = [
   },
 ];
 
-// Finances = difficulty. Labels stay neutral on screen; "difficulty" is only
-// for code and the simulator.
+// Finances = difficulty, from the hardest start to the easiest.
+// The screen never says "easy" or "hard"; "difficulty" is only for code and
+// the simulator. Numbers are starting points: balance in Stage 7.
+// lockedJob: time locked into a job every year, and the money it pays.
 export const FINANCE_TIERS = [
   {
-    id: 'familySupport',
-    name: 'Family support',
-    difficulty: 'easy',
-    startMoney: 6,
-    moneyPerYear: 2,
-    freeTime: 6,
-    lockedJob: null,
+    id: 'poor',
+    name: 'Poor',
+    difficulty: 'hardest',
+    // DRAFT description: rewrite in your own voice.
+    description: 'Every dollar is already spoken for.',
+    startMoney: 0,
+    moneyPerYear: 0,
+    freeTime: 4,
+    lockedJob: { time: 2, money: 3 },
   },
   {
-    id: 'gettingBy',
-    name: 'Getting by',
+    id: 'workingClass',
+    name: 'Working Class',
+    difficulty: 'hard',
+    // DRAFT
+    description: 'You work to cover what aid does not.',
+    startMoney: 1,
+    moneyPerYear: 0,
+    freeTime: 5,
+    lockedJob: { time: 1, money: 2 },
+  },
+  {
+    id: 'middleClass',
+    name: 'Middle Class',
     difficulty: 'normal',
+    // DRAFT
+    description: 'Family helps a little. Loans do the rest.',
     startMoney: 3,
     moneyPerYear: 1,
     freeTime: 6,
     lockedJob: null,
   },
   {
-    id: 'payingOwnWay',
-    name: 'Paying your own way',
-    difficulty: 'hard',
-    startMoney: 1,
-    moneyPerYear: 0,
-    freeTime: 4,
-    // 2 time is locked into a job each year, which gives +3 money.
-    lockedJob: { time: 2, money: 3 },
+    id: 'upperClass',
+    name: 'Upper Class',
+    difficulty: 'easy',
+    // DRAFT
+    description: 'Tuition is covered, with some left over.',
+    startMoney: 6,
+    moneyPerYear: 2,
+    freeTime: 6,
+    lockedJob: null,
+  },
+  {
+    id: 'onePercent',
+    name: '1%',
+    difficulty: 'easiest',
+    // DRAFT
+    description: "Money's not the problem. Time still is.",
+    startMoney: 10,
+    moneyPerYear: 4,
+    freeTime: 6,
+    lockedJob: null,
   },
 ];
 
@@ -156,4 +185,75 @@ export const PERSONALITY_AXES = [
       },
     ],
   },
+];
+
+/*
+  The 16 personality types. The player picks one of these.
+
+  Titles are the well-known ones from the 16Personalities website
+  (credit on the Credits screen). The one-line descriptions are our own.
+
+  bonuses: this type's own list of bonuses. Each entry is
+    { text: 'what the player reads', bonus: { ...same kinds as above } }.
+  For the prototype every type starts with the bonuses of its four letters
+  (fromLetters below), so they stay small and even. To give a type something
+  different, replace its fromLetters('XXXX') with your own list.
+*/
+
+// The bonuses the four letters of a code give, e.g. fromLetters('ISTJ').
+function fromLetters(code) {
+  return [...code].map((letter) => {
+    const l = PERSONALITY_AXES.flatMap((a) => a.letters).find((x) => x.letter === letter);
+    return { text: l.bonusText, bonus: l.bonus };
+  });
+}
+
+// The four usual groups, in the order the picker shows them (one row each).
+export const PERSONALITY_GROUPS = [
+  { id: 'analysts', name: 'Analysts' },
+  { id: 'diplomats', name: 'Diplomats' },
+  { id: 'sentinels', name: 'Sentinels' },
+  { id: 'explorers', name: 'Explorers' },
+];
+
+export const PERSONALITY_TYPES = [
+  // Analysts
+  { code: 'INTJ', title: 'Architect', group: 'analysts',
+    description: 'Has a five-year plan, and a backup plan.', bonuses: fromLetters('INTJ') },
+  { code: 'INTP', title: 'Logician', group: 'analysts',
+    description: 'Wonders how things work, then takes them apart.', bonuses: fromLetters('INTP') },
+  { code: 'ENTJ', title: 'Commander', group: 'analysts',
+    description: 'Runs the group project by minute two.', bonuses: fromLetters('ENTJ') },
+  { code: 'ENTP', title: 'Debater', group: 'analysts',
+    description: 'Argues the other side just to see what happens.', bonuses: fromLetters('ENTP') },
+
+  // Diplomats
+  { code: 'INFJ', title: 'Advocate', group: 'diplomats',
+    description: 'Quietly wants their work to matter.', bonuses: fromLetters('INFJ') },
+  { code: 'INFP', title: 'Mediator', group: 'diplomats',
+    description: 'Follows their values and their curiosity.', bonuses: fromLetters('INFP') },
+  { code: 'ENFJ', title: 'Protagonist', group: 'diplomats',
+    description: 'Gets everyone in the room pulling the same way.', bonuses: fromLetters('ENFJ') },
+  { code: 'ENFP', title: 'Campaigner', group: 'diplomats',
+    description: 'Has ten ideas before lunch and shares all of them.', bonuses: fromLetters('ENFP') },
+
+  // Sentinels
+  { code: 'ISTJ', title: 'Logistician', group: 'sentinels',
+    description: 'Reads the whole syllabus. Twice.', bonuses: fromLetters('ISTJ') },
+  { code: 'ISFJ', title: 'Defender', group: 'sentinels',
+    description: "Remembers everyone's deadline, including yours.", bonuses: fromLetters('ISFJ') },
+  { code: 'ESTJ', title: 'Executive', group: 'sentinels',
+    description: 'Makes the schedule and sticks to it.', bonuses: fromLetters('ESTJ') },
+  { code: 'ESFJ', title: 'Consul', group: 'sentinels',
+    description: 'Knows everyone on the floor by name.', bonuses: fromLetters('ESFJ') },
+
+  // Explorers
+  { code: 'ISTP', title: 'Virtuoso', group: 'explorers',
+    description: 'Learns by taking things apart and fixing them.', bonuses: fromLetters('ISTP') },
+  { code: 'ISFP', title: 'Adventurer', group: 'explorers',
+    description: 'Tries things out and sees how they feel.', bonuses: fromLetters('ISFP') },
+  { code: 'ESTP', title: 'Entrepreneur', group: 'explorers',
+    description: 'Jumps in first and figures it out on the way.', bonuses: fromLetters('ESTP') },
+  { code: 'ESFP', title: 'Entertainer', group: 'explorers',
+    description: 'Makes any study session more fun.', bonuses: fromLetters('ESFP') },
 ];

@@ -12,7 +12,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { data } from '../src/data/index.js';
-import { createState, personalityCode } from '../src/state.js';
+import { createState, personalityCode, personalityType, lettersFromCode } from '../src/state.js';
 
 let failures = 0;
 let warnings = 0;
@@ -125,7 +125,42 @@ check('Every id is unique within its list', [
     }
   }
   if (data.personalityAxes.length !== 4) p.push('personality needs 4 toggles');
-  check('Creator: interests, finance tiers, personality letters', p);
+
+  // Finance tiers: every year has the same 6 time in total (free time + job time),
+  // and nothing the player reads says "easy" or "hard".
+  for (const t of data.financeTiers) {
+    const total = t.freeTime + (t.lockedJob?.time ?? 0);
+    if (total !== 6) p.push(`finance ${t.id}: free time + job time is ${total}, expected 6`);
+    if (!t.description) p.push(`finance ${t.id}: needs a description`);
+    if (/(easy|hard|difficult)/i.test(`${t.name} ${t.description}`)) p.push(`finance ${t.id}: says easy or hard on screen`);
+  }
+
+  // The 16 types: every combination of letters exactly once, with real bonuses.
+  const groupIds = new Set(data.personalityGroups.map((g) => g.id));
+  const codes = new Set(data.personalityTypes.map((t) => t.code));
+  for (const a of data.personalityAxes[0].letters)
+    for (const b of data.personalityAxes[1].letters)
+      for (const c of data.personalityAxes[2].letters)
+        for (const d of data.personalityAxes[3].letters) {
+          const code = a.letter + b.letter + c.letter + d.letter;
+          if (!codes.has(code)) p.push(`personality type ${code} is missing`);
+        }
+  if (data.personalityTypes.length !== 16) p.push(`expected 16 personality types, found ${data.personalityTypes.length}`);
+  for (const t of data.personalityTypes) {
+    if (!t.title || !t.description) p.push(`type ${t.code}: needs a title and description`);
+    if (!groupIds.has(t.group)) p.push(`type ${t.code}: group "${t.group}" doesn't exist`);
+    if (!t.bonuses?.length) p.push(`type ${t.code}: has no bonuses`);
+    for (const { text, bonus } of t.bonuses ?? []) {
+      if (!text) p.push(`type ${t.code}: a bonus has no text`);
+      for (const a of bonus?.rollTwice ?? []) {
+        if (!activityIds.has(a)) p.push(`type ${t.code}: activity "${a}" doesn't exist`);
+      }
+      for (const b of bonus?.bosses ?? []) {
+        if (!bossIds.has(b)) p.push(`type ${t.code}: boss "${b}" doesn't exist`);
+      }
+    }
+  }
+  check(`Creator: interests, ${data.financeTiers.length} finance tiers, personality letters and 16 types`, p);
 }
 
 // ---------------------------------------------------------------- college
@@ -265,6 +300,10 @@ check('Every id is unique within its list', [
   if (software.stats.portfolio !== 0 || software.stats.skill !== 2) p.push('Software should start Skill 2, Portfolio 0');
   const code = personalityCode(createState({ personality: { EI: 'E', SN: 'S', TF: 'F', JP: 'P' } }));
   if (code !== 'ESFP') p.push(`personality code came out "${code}"`);
+  for (const t of data.personalityTypes) {
+    const run = createState({ personality: lettersFromCode(t.code) });
+    if (personalityType(run) !== t) p.push(`picking ${t.code} didn't give the ${t.title}`);
+  }
   check('State: a new run is right for every interest and finance tier', p);
 }
 
