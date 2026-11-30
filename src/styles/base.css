@@ -70,15 +70,16 @@ button {
   background: var(--overlay);
 }
 
-/* Placeholder colours per screen (match the PLAN section 12 table). */
+/* Background per screen (PLAN section 12 table). The six boss backgrounds are the
+   real Wenrexa pictures (copied in Stage 5); the rest are placeholders until Stage 8. */
 body[data-bg='title']   { --bg-image: radial-gradient(circle at 50% 0%, #1d4a8f, #0f1d38 55%, #080c14); }
 body[data-bg='college'] { --bg-image: radial-gradient(circle at 70% 20%, #1a6f8f, #0d2a40 55%, #080f18); }
-body[data-bg='boss1']   { --bg-image: radial-gradient(circle at 50% 40%, #5a6470, #2a3038 60%, #14181d); }
-body[data-bg='boss2']   { --bg-image: radial-gradient(circle at 50% 40%, #1c2b4a, #0e1628 60%, #070b14); }
-body[data-bg='boss3']   { --bg-image: radial-gradient(circle at 50% 40%, #1d4c4c, #0f2a2c 60%, #071416); }
-body[data-bg='boss4']   { --bg-image: radial-gradient(circle at 50% 40%, #8a1f1f, #4a0f12 60%, #1f0608); }
-body[data-bg='boss5a']  { --bg-image: radial-gradient(circle at 50% 40%, #a77a1c, #5a400e 60%, #241906); }
-body[data-bg='boss5b']  { --bg-image: radial-gradient(circle at 50% 40%, #b05418, #5e2a0b 60%, #241005); }
+body[data-bg='boss1']   { --bg-image: url('/assets/bg/boss1.webp'); }
+body[data-bg='boss2']   { --bg-image: url('/assets/bg/boss2.webp'); }
+body[data-bg='boss3']   { --bg-image: url('/assets/bg/boss3.webp'); }
+body[data-bg='boss4']   { --bg-image: url('/assets/bg/boss4.webp'); }
+body[data-bg='boss5a']  { --bg-image: url('/assets/bg/boss5a.webp'); }
+body[data-bg='boss5b']  { --bg-image: url('/assets/bg/boss5b.webp'); }
 body[data-bg='ending']  { --bg-image: radial-gradient(circle at 50% 40%, #0d3333, #061a1b 60%, #020a0b); }
 
 /* ---------- App frame ---------- */

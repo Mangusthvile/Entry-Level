@@ -1,0 +1,244 @@
+/*
+  Building blocks for the fight screen (Stage 5). Every layout is made from
+  these, so the four Fight Lab versions show exactly the same numbers.
+
+  Nothing here changes the fight. Numbers come from the engine's preview
+  functions (src/engine/battle.js); this file only turns them into HTML.
+
+  The live parts carry data- attributes that the fight controller
+  (src/ui/fightController.js) fills in every frame:
+    data-bar="energy|health|cPlayer|cBoss|cMate|tug"   a bar (--value 0 to 1);
+                               "tug" is one shared bar: who has more left
+    data-text="energy|health|next|charging|clock|energyPct|bossNext|..."   text
+    data-dealt="writeCode" / data-taken="ghosted"   damage so far (--value, and
+                               [data-total] inside gets the number)
+    data-ability="writeCode"   an ability card ([data-val] inside is its number)
+    data-attack="ghosted"      a boss attack (gets .is-charging)
+    data-items                 where the item tokens go
+    data-log                   where the speech bubbles go (data-sides limits whose)
+    data-pop="player|boss"     where damage numbers pop up (and what shakes)
+    data-act="start|speed1|speed2|skip|continue"   buttons
+*/
+
+import { data, byId } from '../data/index.js';
+import { personalityCode, personalityType } from '../state.js';
+import { valueOf } from '../engine/college.js';
+import { previewPlayerHit, previewTeammateHit, previewBossHit, itemStatus } from '../engine/battle.js';
+import { ficon } from './fightIcons.js';
+import { escapeHtml } from './format.js';
+
+const LABELS = Object.fromEntries(
+  [...data.stats, data.maxEnergy, ...data.counters].map((x) => [x.key, x.short ?? x.label]),
+);
+const label = (k) => LABELS[k] ?? k;
+const attr = (t) => escapeHtml(t);
+const num = (n) => (Number.isInteger(n) ? `${n}` : n.toFixed(1));
+
+// "weak spot x1.25, Boilerplate Bot +4"
+export function partsText(parts) {
+  return parts.map((p) => (p.add ? `${p.label} +${p.add}` : `${p.label} x${p.x}`)).join(', ');
+}
+
+// ---------------------------------------------------------------- abilities
+
+/*
+  How hard Write Code or Show Portfolio will hit the next time it is used.
+  The engine only previews your very next action, so this briefly pretends
+  you are at the right action number and puts it back straight after.
+*/
+export function previewAbility(f, id) {
+  if (id === 'teammate') return previewTeammateHit(f);
+  const saved = f.player.actions;
+  const every = byId(data.abilities, 'showPortfolio').effect.everyNthAction;
+  const hasPortfolio = f.has.has('showPortfolio');
+  let n = saved + 1;
+  if (id === 'showPortfolio') while (n % every !== 0) n += 1;
+  else while (hasPortfolio && n % every === 0) n += 1;
+  f.player.actions = n - 1;
+  const hit = previewPlayerHit(f);
+  f.player.actions = saved;
+  return hit;
+}
+
+// The badge and tooltip for every ability, right now.
+export function abilityView(f, s, ab) {
+  const unlocked = f.has.has(ab.id);
+  const reqs = Object.entries(ab.requires ?? {});
+  const need = reqs.map(([k, n]) => `${label(k)} ${n}+ (you have ${valueOf(s, k)})`).join(', ');
+  if (!unlocked) {
+    return { ab, unlocked, kind: ab.damage ? 'attack' : 'passive', badge: '', tip: `${ab.name} (locked). ${ab.text} Needs ${need}.` };
+  }
+  if (ab.damage) {
+    const hit = previewAbility(f, ab.id);
+    const d = ab.damage;
+    const raw = d.base + d.per * valueOf(s, d.stat);
+    const why = hit.parts.length ? `, then ${partsText(hit.parts)}` : '';
+    return {
+      ab,
+      unlocked,
+      kind: 'attack',
+      badge: `${hit.damage}`,
+      tip: `${ab.name}. ${ab.text} Now: ${d.base} + ${d.per} x ${label(d.stat)} ${valueOf(s, d.stat)} = ${num(raw)}${why}: ${hit.damage}.`,
+    };
+  }
+  const e = ab.effect;
+  let badge = '';
+  let note = '';
+  if (ab.id === 'referral') {
+    const applies = e.bosses.includes(f.boss.id);
+    badge = applies ? `${e.bossHealthPct}%` : 'off';
+    note = applies ? ` ${f.boss.name} started with ${-e.bossHealthPct}% less health.` : ` It doesn't help against ${f.boss.name}.`;
+  } else if (ab.id === 'realExperience') {
+    badge = `+${e.damageBonusPct}%`;
+    if (f.player.actions === 0) note = ' Your first hit is coming: double damage.';
+  } else if (ab.id === 'userFeedback') {
+    badge = `+${Math.min(e.cap, f.player.actions * e.damagePerAction)}`;
+    note = ` Right now: ${badge} on your next hit.`;
+  } else if (ab.id === 'fundamentals') {
+    badge = `${e.technicalDamageTakenPct}%`;
+    const tech = f.boss.attacks.filter((a) => a.technical).map((a) => a.name);
+    note = tech.length ? ` Here it softens ${tech.join(' and ')}.` : ` ${f.boss.name} has no technical attacks.`;
+  } else if (ab.id === 'boilerplateBot') {
+    const add = e.damagePerShortcut * valueOf(s, 'aiShortcuts');
+    badge = f.botActive ? `+${add}` : 'off';
+    note = f.botActive ? ` Right now: +${add} on every hit.` : ' It was switched off for this fight.';
+  }
+  return { ab, unlocked, kind: 'passive', badge, tip: `${ab.name}. ${ab.text}${note}` };
+}
+
+export function abilityViews(f, s) {
+  return data.abilities.map((ab) => abilityView(f, s, ab));
+}
+
+// ---------------------------------------------------------------- the boss
+
+export function attackTip(f, attack) {
+  const hit = previewBossHit(f, attack);
+  if (hit.heal) return `${attack.name}: ${f.boss.name} heals ${hit.heal} health.`;
+  const bits = [];
+  if (attack.technical) bits.push('Technical.');
+  if (attack.halvedIf?.ability) bits.push(`Halved if you have ${byId(data.abilities, attack.halvedIf.ability).name}.`);
+  if (attack.halvedIf?.min) bits.push(`Halved with ${Object.entries(attack.halvedIf.min).map(([k, n]) => `${label(k)} ${n}+`).join(' and ')}.`);
+  if (attack.perAiShortcut) bits.push(`+${attack.perAiShortcut} per AI shortcut.`);
+  if (attack.growsPerUse) bits.push(`Grows by ${attack.growsPerUse} every use.`);
+  if (attack.disables) bits.push(`Switches off ${byId(data.abilities, attack.disables).name}.`);
+  const why = hit.parts.length ? ` (${attack.damage} base, ${partsText(hit.parts)})` : '';
+  return `${attack.name}: hits you for ${hit.damage}${why}. ${bits.join(' ')}`.trim();
+}
+
+export function weakText(boss) {
+  const w = boss.weakTo;
+  return w ? `Weak to ${byId(data.abilities, w.ability).name} (x${w.multiplier})` : '';
+}
+
+export function healthTip(f) {
+  const base = f.boss.health;
+  const ch = f.healthChanges.map((c) => `${c.name} ${c.pct > 0 ? '+' : ''}${c.pct}%`).join(', ');
+  return ch ? `${f.boss.name} normally has ${base} health. ${ch}: ${f.foe.maxHealth}.` : `${f.boss.name} has ${base} health.`;
+}
+
+// ---------------------------------------------------------------- you
+
+export function whoYouAre(s) {
+  const c = s.character;
+  return {
+    name: c.name,
+    code: personalityCode(s),
+    title: personalityType(s)?.title ?? '',
+    interest: byId(data.interests, c.interest).name,
+    finance: byId(data.financeTiers, c.finance).name,
+  };
+}
+
+// The five stats that don't change in a fight (Energy is the big bar).
+export function statViews(s) {
+  return data.stats
+    .filter((st) => st.key !== 'energy')
+    .map((st) => ({ key: st.key, label: st.label, value: s.stats[st.key], tip: `${st.label} ${s.stats[st.key]}. ${st.tip}` }));
+}
+
+export function statPills(s, cls = 'f-pill') {
+  return statViews(s)
+    .map((st) => `
+      <span class="${cls}" data-tip="${attr(st.tip)}" data-tip-pos="below" tabindex="0">
+        <span class="${cls}__ico">${ficon(st.key)}</span><b>${st.value}</b><small>${st.label}</small>
+      </span>`)
+    .join('');
+}
+
+// ---------------------------------------------------------------- the ladder
+
+/*
+  ladder = { ids: [5 boss ids], index: 0-4 (the boss you're fighting), stars: [per boss won] }
+*/
+export function ladderSteps(ladder) {
+  return ladder.ids.map((id, i) => {
+    const b = byId(data.bosses, id);
+    const state = i < ladder.index ? 'done' : i === ladder.index ? 'current' : 'next';
+    const stars = ladder.stars?.[i] ?? 0;
+    const tip =
+      state === 'done'
+        ? `Boss ${i + 1}: ${b.name}. Beaten${stars ? ` with ${stars} star${stars === 1 ? '' : 's'}` : ''}.`
+        : state === 'current'
+          ? `Boss ${i + 1}: ${b.name}. Fighting now.`
+          : `Boss ${i + 1}: ${b.name}. Still ahead.`;
+    return { id, n: i + 1, name: b.name, state, stars, tip };
+  });
+}
+
+export function starsHtml(n, of = 3, cls = 'f-stars') {
+  return `<span class="${cls}" aria-label="${n} of ${of} stars">${Array.from({ length: of }, (_, i) =>
+    `<span class="${i < n ? 'is-lit' : ''}">${ficon('star')}</span>`).join('')}</span>`;
+}
+
+// ---------------------------------------------------------------- items
+
+export function itemTokens(f, cls = 'f-token') {
+  const slots = [];
+  for (let i = 0; i < data.shop.maxCarried; i++) {
+    const id = f.items[i];
+    if (!id) {
+      slots.push(`<span class="${cls} is-empty" data-tip="An empty pocket. Items come from the shop before each fight." tabindex="0"><span class="${cls}__ico"></span><small>Empty</small></span>`);
+      continue;
+    }
+    const item = byId(data.items, id);
+    const st = itemStatus(f, id);
+    const tip = `${item.name}: ${item.text}${st.ok ? ' Click to use it.' : ` (${st.why})`}`;
+    slots.push(`
+      <button class="${cls}" data-item="${id}" ${st.ok ? '' : 'disabled'} data-tip="${attr(tip)}">
+        <span class="${cls}__ico">${ficon(id, 'icon--lg')}</span><small>${item.name}</small>
+      </button>`);
+  }
+  return slots.join('');
+}
+
+// ---------------------------------------------------------------- the log
+
+// One log line as a speech bubble. The number is highlighted; the reasons
+// behind it are small chips under the sentence.
+export function bubbleHtml(line, cls = 'f-bubble') {
+  const side = line.side === 'system' ? 'system' : line.side === 'boss' ? 'boss' : line.side;
+  let text = escapeHtml(line.plain ?? line.text);
+  if (line.amount && line.kind !== 'item') {
+    // Only the number after "for" / "heals" / "get" (an attack name can contain digits too).
+    text = text.replace(
+      new RegExp(`(for|heals|get|it:) ${line.amount}\\b`),
+      `$1 <b class="${side === 'boss' ? 'hurt' : 'hit'}">${line.amount}</b>`,
+    );
+  }
+  // Bold the attack or ability name at the start of the line.
+  text = text.replace(/^([^:.]+?)(?= hits for|:| would have| turned off)/, '<strong>$1</strong>');
+  const chips = line.side !== 'boss' && line.parts?.length
+    ? `<span class="${cls}__why">${line.parts.map((p) => `<i>${escapeHtml(p.add ? `${p.label} +${p.add}` : `${p.label} x${p.x}`)}</i>`).join('')}</span>`
+    : '';
+  const who = { player: 'You', teammate: 'Teammate', boss: '', item: 'Item', system: '' }[side] ?? '';
+  // The number on its own, for layouts that show it big ("36", "+15", "Blocked").
+  const burst =
+    line.kind === 'hit' ? `${line.amount}`
+    : line.kind === 'heal' || line.source === 'dayOff' ? `+${line.amount}`
+    : line.kind === 'block' ? 'Blocked'
+    : line.kind === 'disable' ? 'Off'
+    : line.kind === 'end' ? (line.source === 'won' ? 'Win!' : 'Over')
+    : '!';
+  return `<div class="${cls} ${cls}--${side} ${cls}--${line.kind}" data-burst="${burst}">${who && side !== 'player' ? `<span class="${cls}__who">${who}</span>` : ''}<p>${text}</p>${chips}</div>`;
+}

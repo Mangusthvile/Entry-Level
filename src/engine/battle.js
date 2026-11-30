@@ -18,6 +18,10 @@
     summary(f)             result, stars, and damage per ability and per attack
                            (for the "why" card)
 
+  Log lines: { t, side, source, kind, amount, text, plain?, parts? }. `parts` lists the
+  reasons behind a hit's number (as in previewPlayerHit), so the fight screen
+  can show them as small chips under the sentence (added in Stage 5).
+
   Rules the plan left open, decided in Stage 4 (written in PLAN.md section 8):
     - The boss picks each attack at random (50/50), as soon as its bar starts
       filling, so the screen can show what it is charging. This is the only luck
@@ -301,6 +305,8 @@ function playerActs(f) {
     kind: 'hit',
     amount: hit.damage,
     text: `${hit.ability.name} hits for ${hit.damage}${why}.`,
+    plain: `${hit.ability.name} hits for ${hit.damage}.`, // the same without the reasons
+    parts: hit.parts, // the reasons behind the number, for the screen
   });
   hitBoss(f, hit.damage);
   return out;
@@ -316,6 +322,8 @@ function teammateActs(f) {
     kind: 'hit',
     amount: hit.damage,
     text: `Your Teammate hits for ${hit.damage}${why}.`,
+    plain: `Your Teammate hits for ${hit.damage}.`,
+    parts: hit.parts,
   });
   hitBoss(f, hit.damage);
   return out;
@@ -351,7 +359,7 @@ function bossActs(f) {
     f.player.energy = Math.max(0, f.player.energy - hit.damage);
     f.taken[attack.id] = (f.taken[attack.id] ?? 0) + hit.damage;
     f.hits.taken[attack.id] = (f.hits.taken[attack.id] ?? 0) + 1;
-    lines.push(say(f, { side: 'boss', source: attack.id, kind: 'hit', amount: hit.damage, text }));
+    lines.push(say(f, { side: 'boss', source: attack.id, kind: 'hit', amount: hit.damage, text, parts: hit.parts }));
     if (f.player.energy === 0) end(f, 'lost');
   }
 

@@ -18,6 +18,7 @@ import * as college from '../src/engine/college.js';
 import * as battle from '../src/engine/battle.js';
 import * as career from '../src/engine/career.js';
 import { makeRng } from '../src/engine/rng.js';
+import { whyFor } from '../src/engine/why.js';
 
 let failures = 0;
 let warnings = 0;
@@ -552,9 +553,12 @@ check('Every id is unique within its list', [
     if (fight.player.energy < 0 || fight.foe.health < 0) p.push(`random fight ${n}: went below 0`);
     if (fight.foe.health > fight.foe.maxHealth) p.push(`random fight ${n}: boss healed past max`);
     if (fight.log.some((l) => !l.text || l.text.includes('undefined') || l.text.includes('NaN'))) p.push(`random fight ${n}: a log line is broken`);
+    // The "why" card (Stage 5) must have a sentence for every fight.
+    const why = JSON.stringify(whyFor(h, fight, { rng }));
+    if (why.includes('undefined') || why.includes('NaN')) p.push(`random fight ${n}: the "why" card has a broken sentence`);
   }
 
-  check('Fight rules: exact-number checks, plus 2000 random fights', [...new Set(p)]);
+  check('Fight rules: exact-number checks, plus 2000 random fights and their "why" cards', [...new Set(p)]);
 }
 
 // ---------------------------------------------------------------- where facts go

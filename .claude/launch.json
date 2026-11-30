@@ -4,8 +4,28 @@
     {
       "name": "dev",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["vite", "--port", "5173", "--strictPort", "--open", "false"],
+      "runtimeArgs": [
+        "vite",
+        "--port",
+        "5173",
+        "--strictPort",
+        "--open",
+        "false"
+      ],
       "port": 5173
+    },
+    {
+      "name": "dev-5174",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--port",
+        "5174",
+        "--strictPort",
+        "--open",
+        "false"
+      ],
+      "port": 5174
     }
   ]
 }

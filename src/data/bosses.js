@@ -12,6 +12,9 @@
     growsPerUse         damage goes up by this much every time it is used
     heal                the boss heals instead of attacking
     disables            ability id switched off for the rest of the fight
+    tip                 for the "why" card: what would help against an attack that
+                        no ability softens (the other attacks get their advice
+                        worked out from the fields above). DRAFT wording.
 
   bg: background name (src/styles/base.css, real images in Stage 8).
 */
@@ -27,7 +30,12 @@ export const BOSSES = [
     bg: 'boss1',
     health: 140,
     attacks: [
-      { id: 'ghosted', name: 'Ghosted', damage: 4 },
+      {
+        id: 'ghosted',
+        name: 'Ghosted',
+        damage: 4,
+        tip: 'Nothing softens being ghosted. A stronger portfolio ends the hunt sooner, so you get ghosted less.', // DRAFT
+      },
       {
         id: 'entryLevel',
         name: '"Entry Level, 3 Years Experience Required"',
@@ -77,7 +85,13 @@ export const BOSSES = [
     bg: 'boss4',
     health: 320,
     attacks: [
-      { id: 'crunch', name: 'Crunch', damage: 4, growsPerUse: 1 },
+      {
+        id: 'crunch',
+        name: 'Crunch',
+        damage: 4,
+        growsPerUse: 1,
+        tip: 'Crunch gets worse every time, so a shorter fight hurts less. A Teammate (2 clubs) hits The Deadline for x1.5.', // DRAFT
+      },
       { id: 'scopeCreep', name: 'Scope Creep', damage: 0, heal: 15 },
     ],
     weakTo: { ability: 'teammate', multiplier: 1.5 },
@@ -105,7 +119,12 @@ export const BOSSES = [
     bg: 'boss5b',
     health: 380,
     attacks: [
-      { id: 'threeAmPage', name: '3 AM Page', damage: 8 },
+      {
+        id: 'threeAmPage',
+        name: '3 AM Page',
+        damage: 8,
+        tip: 'Nothing softens a 3 AM page. Come in rested, or keep a Mentor Call to block one.', // DRAFT
+      },
       {
         id: 'rootCause',
         name: '"What\'s the Root Cause?"',
