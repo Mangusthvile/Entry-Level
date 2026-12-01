@@ -29,8 +29,10 @@
   Every size is in watch pixels (--u); positions are measured from the centre
   of the round screen (297 watch pixels across).
 
-  The green number on the Skills icon (and on the small watch in its corner)
-  counts skills you haven't opened yet. Opening a skill marks it read.
+  The green numbers count what's new: on the Skills icon, skills you haven't
+  opened yet (opening one marks it read); on the Inventory icon, items you
+  haven't looked at yet (pointing at one marks it seen, and until then it has a
+  thin green ring). The small watch in its corner shows both added up.
 
   FUTURE (Version 1.3): projects will be inventory objects too. Different
   qualities and project types stack separately, which is why the inventory is
@@ -40,7 +42,7 @@
   Styles: src/styles/apps.css.
 */
 
-import { state, resetState } from '../state.js';
+import { state, resetState, unreadItemsCarried } from '../state.js';
 import { data, byId } from '../data/index.js';
 import { heldSkills, markRead } from '../engine/skills.js';
 import { icon } from './icons.js';
@@ -119,7 +121,7 @@ function closeApps() {
 
 const APPS = () => [
   { id: 'skills', name: 'Skills', icon: 'sparkles', badge: state.unread.length || '' }, // unread only
-  { id: 'inventory', name: 'Inventory', icon: 'backpack', badge: state.career.items.length || '' },
+  { id: 'inventory', name: 'Inventory', icon: 'backpack', badge: unreadItemsCarried(state).length || '' }, // new items only
   { id: 'dictionary', name: 'Dictionary', icon: 'book-a' },
   { id: 'settings', name: 'Settings', icon: 'settings' },
   { id: 'mute', name: isMuted() ? 'Unmute' : 'Mute', icon: isMuted() ? 'volume-x' : 'volume-2' },
@@ -200,7 +202,8 @@ function boardHtml() {
         continue;
       }
       const dim = ui.find && !matches(s.item.name);
-      out.push(`<button class="inv__slot ${i === ui.item ? 'is-on' : ''} ${dim ? 'is-dim' : ''}" data-item="${i}" style="${pos}" aria-label="${h(s.item.name)}">${itemPicture(s.item)}${s.count > 1 && size > 24 ? `<i>${s.count}</i>` : ''}</button>`);
+      const fresh = state.unreadItems.includes(s.item.id);
+      out.push(`<button class="inv__slot ${i === ui.item ? 'is-on' : ''} ${dim ? 'is-dim' : ''} ${fresh ? 'is-new' : ''}" data-item="${i}" style="${pos}" aria-label="${h(s.item.name)}">${itemPicture(s.item)}${s.count > 1 && size > 24 ? `<i>${s.count}</i>` : ''}</button>`);
     }
   }
   return out.join('');
@@ -361,10 +364,20 @@ const VIEWS = {
 
 // ---------------------------------------------------------------- clicks and typing
 
+// An item has been looked at: it is no longer new (its green ring and its count go).
+function seeItem(i, slot) {
+  const s = stacks()[i];
+  if (!s || !state.unreadItems.includes(s.item.id)) return;
+  state.unreadItems = state.unreadItems.filter((id) => id !== s.item.id);
+  slot?.classList.remove('is-new');
+}
+
 // Pointing at an item in the inventory shows what it is (not while dragging).
 function onPoint(e) {
   const slot = e.target.closest('[data-item]');
-  if (drag || !slot || ui.app !== 'inventory' || Number(slot.dataset.item) === ui.item) return;
+  if (drag || !slot || ui.app !== 'inventory') return;
+  seeItem(Number(slot.dataset.item), slot);
+  if (Number(slot.dataset.item) === ui.item) return;
   ui.item = Number(slot.dataset.item);
   const about = layer.querySelector('.inv__about');
   const s = stacks()[ui.item];
@@ -397,7 +410,11 @@ function onClick(e) {
     return draw();
   }
   const item = t.closest('[data-item]');
-  if (item) { ui.item = Number(item.dataset.item); return draw(); }
+  if (item) {
+    ui.item = Number(item.dataset.item);
+    seeItem(ui.item, item);
+    return draw();
+  }
   const sk = t.closest('[data-skill]');
   if (sk) {
     ui.skill = sk.dataset.skill || null;

@@ -124,6 +124,8 @@
 .inv__art ~ .icon { display: none; }
 .inv__slot.is-on { border-style: solid; border-color: var(--accent); background: #17263a; box-shadow: 0 0 0 calc(2 * var(--u)) rgba(88, 166, 255, 0.25); }
 .inv__slot.is-dim { opacity: 0.3; }
+/* New: a thin green ring until you point at it. */
+.inv__slot.is-new { border-style: solid; border-color: var(--energy); }
 .inv__slot.is-empty { background: transparent; border: calc(1 * var(--u)) dashed #3d4654; pointer-events: none; }
 /* How many in a stack: inside the slot's bottom-right, so it never touches the next slot. */
 .inv__slot i:not(.icon) { position: absolute; right: calc(1 * var(--u)); bottom: calc(0 * var(--u)); min-width: calc(11 * var(--u)); font-style: normal; font-family: var(--font-mono); font-size: calc(7.5 * var(--u)); font-weight: 700; line-height: calc(11 * var(--u)); text-align: center; color: var(--on-accent); background: var(--accent); border-radius: 999px; }

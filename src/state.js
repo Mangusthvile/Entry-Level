@@ -72,6 +72,7 @@ export function createState(choices = {}) {
     hidden: [], // hidden conditions: [{ id, stacks }]. Never listed on screen.
     notes: [], // news for the watch: [{ kind: 'gained' | 'regained' | 'lost', id }]
     unread: [], // skills earned but not opened in the watch's Skills app yet (the green number)
+    unreadItems: [], // item ids bought but not looked at in the watch's Inventory yet
     roundUses: {}, // conditional skills already used this Round
     debt: 0, // money owed to a friend (the Borrow Money skill)
 
@@ -127,6 +128,17 @@ export function newRun(choices = {}) {
 // Back to a default run, as if the page had just loaded.
 export function resetState() {
   return newRun();
+}
+
+// The green number on the watch: skills not opened yet, plus kinds of item you
+// carry but haven't looked at yet (an item used up before you looked doesn't count).
+export function unreadCount(s = state) {
+  return (s.unread?.length ?? 0) + unreadItemsCarried(s).length;
+}
+
+// Item ids that are new and still in your bag.
+export function unreadItemsCarried(s = state) {
+  return (s.unreadItems ?? []).filter((id) => s.career.items.includes(id));
 }
 
 // "INTJ" from { EI: 'I', SN: 'N', TF: 'T', JP: 'J' }.

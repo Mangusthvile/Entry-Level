@@ -104,6 +104,8 @@ export function buyItem(s, itemId) {
   if (!st.ok) throw new Error(`Can't buy ${st.item.name}: ${st.why}`);
   s.stats.money -= st.cost;
   s.career.items.push(itemId);
+  // New in your bag: the watch counts it until you look at it in the Inventory.
+  if (!s.unreadItems.includes(itemId)) s.unreadItems.push(itemId);
   record(s, 'itemBought', st.item.name);
   return st.item;
 }

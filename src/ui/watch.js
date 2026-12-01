@@ -42,7 +42,7 @@ import { escapeHtml } from './format.js';
 import { play } from './sound.js';
 import { statsHtml } from './watchStats.js';
 import { data } from '../data/index.js';
-import { state } from '../state.js';
+import { state, unreadCount } from '../state.js';
 
 // How long the watch stays open by itself after a stat changes (milliseconds).
 const POP_MS = 2600;
@@ -188,12 +188,13 @@ function drawFace() {
     <span class="wface__name">${escapeHtml(who.name || 'You')}</span>
     ${who.line ? `<span class="wface__line">${escapeHtml(who.line)}</span>` : ''}`;
 }
-// The green number in the top-right corner of the small watch: skills you have
-// earned but not opened yet in the Skills app. Not in the creator (no run yet).
+// The green number in the top-right corner of the small watch: skills not opened
+// yet in the Skills app, plus new items not looked at yet in the Inventory.
+// Not in the creator (no run yet).
 export function refreshWatchBadge() {
   if (!el) return;
   const badge = el.querySelector('.watch__badge');
-  const n = state.phase === 'creator' ? 0 : (state.unread?.length ?? 0);
+  const n = state.phase === 'creator' ? 0 : unreadCount(state);
   badge.hidden = n === 0;
   badge.textContent = n > 9 ? '9+' : String(n);
   el.setAttribute('aria-label', `Your watch${n ? `, ${n} unread` : ''}: point at it for your stats, click it for its apps`);

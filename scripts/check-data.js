@@ -352,6 +352,11 @@ check('Every id is unique within its list', [
   s.skills.push('bargaining');
   expect('Bargaining: $300', career.itemShopStatus(s, 'mentorCall').cost, 3);
   expect('Bargaining leaves cheap items alone', career.itemShopStatus(s, 'coffee').cost, 1);
+  // A bought item is new until it has been looked at in the watch's Inventory.
+  s.stats.money = 9;
+  career.buyItem(s, 'coffee');
+  career.buyItem(s, 'coffee');
+  expect('Two Coffees: one new kind of item', JSON.stringify(s.unreadItems), '["coffee"]');
   s = fresh();
   const before = college.internshipOffer(s).score;
   s.skills.push('networking');
