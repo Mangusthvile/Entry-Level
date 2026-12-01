@@ -1,5 +1,10 @@
 import { showScreen } from '../ui/router.js';
 import { resetState } from '../state.js';
+import { VERSION } from '../data/version.js';
+
+// The dev tools (UI Kit, Data Viewer) are hidden from players. They show only
+// when the address ends in ?dev, for example http://localhost:5173/?dev
+const showDevTools = new URLSearchParams(window.location.search).has('dev');
 
 export const titleScreen = {
   bg: 'title',
@@ -8,7 +13,7 @@ export const titleScreen = {
   render(root) {
     root.innerHTML = `
       <div class="title-screen">
-        <section class="panel panel--accent title-card">
+        <section class="panel title-card">
           <p class="title-card__eyebrow">A career sim</p>
           <h1 class="title-card__name">Entry <span>Level</span></h1>
           <p class="title-card__tagline">3 Years Experience Required</p>
@@ -16,13 +21,14 @@ export const titleScreen = {
           <div class="title-card__buttons">
             <button class="btn btn--primary btn--lg" data-action="new" data-autofocus>New Run</button>
             <button class="btn" data-action="credits">Credits</button>
+            ${showDevTools ? `
             <div class="row">
               <button class="btn btn--ghost btn--sm" data-action="kit">UI Kit (dev)</button>
               <button class="btn btn--ghost btn--sm" data-action="data">Data Viewer (dev)</button>
-            </div>
+            </div>` : ''}
           </div>
 
-          <p class="title-card__foot faint">Stage 9 build</p>
+          <p class="title-card__foot faint">Version ${VERSION}</p>
         </section>
       </div>
     `;
