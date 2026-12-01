@@ -105,7 +105,7 @@ export const endingScreen = {
           <footer class="rc__foot">
             ${salaryLine()}
             <div class="end-btns">
-              <button class="btn btn--primary" data-end="same" data-autofocus data-tip="Same name, interest, finances and personality. College starts over.">${icon('restart')} Restart with same character</button>
+              <button class="btn btn--primary" data-end="same" data-autofocus data-tip="Same name, portrait, interest, finances and personality. College starts over.">${icon('restart')} Restart with same character</button>
               <button class="btn" data-end="fresh" data-tip="Make a new character">Restart</button>
               <button class="btn btn--ghost" data-end="credits">Credits</button>
               <button class="btn btn--ghost" data-end="title" data-sound="back">Title screen</button>

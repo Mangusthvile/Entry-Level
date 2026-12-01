@@ -9,11 +9,13 @@
   Use:
     import { state, newRun, resetState } from './state.js';
     newRun({ name: 'Sam', interest: 'games', finance: 'middleClass',
-             personality: { EI: 'I', SN: 'N', TF: 'T', JP: 'J' } });
+             personality: { EI: 'I', SN: 'N', TF: 'T', JP: 'J' },
+             avatar: { ... } });   // the portrait (data/avatars.js); left out = the starter one
     state.stats.skill += 1;
 */
 
 import { data, byId } from './data/index.js';
+import { STARTER_AVATAR } from './data/avatars.js';
 
 // Used for any choice the player hasn't made yet (Stage 2 adds the real creator).
 export const DEFAULT_CHOICES = {
@@ -52,6 +54,8 @@ export function createState(choices = {}) {
       interest: interest.id,
       finance: finance.id,
       personality: c.personality,
+      // The portrait from the avatar picker (a copy, so later edits can't change this run).
+      avatar: JSON.parse(JSON.stringify(c.avatar ?? STARTER_AVATAR)),
     },
 
     stats,

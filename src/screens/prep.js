@@ -89,7 +89,7 @@ export const prepScreen = {
     let closeEvent = null;
     let eventTimer = null;
 
-    const who = { name: s.character.name, line: `Boss ${s.career.bossIndex + 1} next` };
+    const who = { name: s.character.name, avatar: s.character.avatar, line: `Boss ${s.career.bossIndex + 1} next` };
     const showStats = (opts) => renderWatch(s.stats, who, opts);
 
     function draw() {

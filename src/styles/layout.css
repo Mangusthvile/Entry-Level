@@ -182,13 +182,6 @@
   color: var(--accent);
 }
 
-/* ---------- Who you are: portrait + name + type (college placeholder) ---------- */
-
-.who { gap: var(--sp-4); align-items: center; }
-.who__text { gap: var(--sp-1); min-width: 0; }
-.who__name { font-family: var(--font-mono); font-size: var(--fs-lg); font-weight: 700; overflow-wrap: anywhere; }
-.who__chips { gap: var(--sp-2); flex-wrap: wrap; }
-
 .type-code {
   font-family: var(--font-mono);
   font-size: var(--fs-lg);
@@ -196,8 +189,9 @@
   color: var(--accent);
 }
 
-/* ---------- Hexagon portrait (placeholder until Stage 9) ----------
-   .hex--lg is a bigger one. */
+/* ---------- A hexagon badge with an icon in it (graduation's cap) ----------
+   .hex--lg is a bigger one. The player's portrait is round:
+   .avatar in avatar.css. */
 
 .hex {
   width: 84px;

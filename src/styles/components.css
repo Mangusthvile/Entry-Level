@@ -316,20 +316,6 @@
   opacity: 0.35;
 }
 
-/* ---------- Avatar frame ---------- */
-
-.avatar {
-  width: 56px;
-  height: 56px;
-  display: grid;
-  place-items: center;
-  flex: none;
-  background: var(--panel-raised);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-lg);
-  color: var(--accent);
-}
-
 /* ---------- Log (one plain line per action) ---------- */
 
 .log {

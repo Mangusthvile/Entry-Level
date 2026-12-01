@@ -116,11 +116,9 @@
 
 /* ---------- portrait (at rest) ---------- */
 .watch__app--portrait { gap: calc(8 * var(--u)); }
-.wface__avatar {
-  width: calc(132 * var(--u)); height: calc(132 * var(--u)); display: grid; place-items: center; border-radius: 50%;
-  color: var(--accent); background: #131c2b; border: calc(5 * var(--u)) solid var(--accent);
-}
-.wface__avatar .icon { width: calc(80 * var(--u)); height: calc(80 * var(--u)); }
+/* The portrait in its round frame (.avatar, src/styles/avatar.css). */
+.wface__avatar { display: grid; place-items: center; }
+.wface__avatar .avatar { --h: calc(126 * var(--u)); --b: calc(5 * var(--u)); }
 .wface__name {
   max-width: calc(210 * var(--u)); font-family: var(--font-mono); font-size: calc(34 * var(--u)); font-weight: 700; line-height: 1.1;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -218,5 +216,8 @@ body:not(.has-event) #app { transition: filter var(--med); }
 .you__text small { margin-top: 3px; font-size: 11px; color: var(--text-faint); line-height: 1.3; }
 /* Docked, the name is beside the dial, so the dial shows a bigger portrait instead. */
 .watch--docked .wface__name, .watch--docked .wface__line { display: none; }
-.watch--docked .wface__avatar { width: calc(196 * var(--u)); height: calc(196 * var(--u)); }
-.watch--docked .wface__avatar .icon { width: calc(112 * var(--u)); height: calc(112 * var(--u)); }
+/* ...filling the screen right up to the ring, so the ring reads as the portrait's rim.
+   (The ring's inner edge is 269 across: 297, less 6 + 8 on each side.) */
+.watch--docked .wface__avatar .avatar { --h: calc(253 * var(--u)); --b: calc(4 * var(--u)); }
+/* The bar down the panel's left edge takes the portrait's frame colour. */
+.you.panel--accent::before { background: var(--you-bar, var(--accent)); }

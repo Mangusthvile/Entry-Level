@@ -2,7 +2,8 @@
   Character creator (PLAN.md section 5, Stage 2). Chosen in the Creator Lab:
   version 5, "Big choices".
 
-  Five screens, one question each: name, interest, finances, personality, ready.
+  Six screens, one question each: name, portrait, interest, finances, personality, ready.
+  The portrait page (Stage 9) is in src/screens/creatorAvatar.js.
   Clicking a card picks it and moves straight to the next screen. Back (top left)
   and the dots (bottom) go back. Uses the rounder Fredoka font, like the fight screen.
 
@@ -17,6 +18,8 @@
 import { showScreen } from '../ui/router.js';
 import { renderWatch, dockWatch } from '../ui/watch.js';
 import { youCard } from '../ui/youPanel.js';
+import { avatarPage, paintAvatar, avatarClick, avatarColourDrag, newAvatarUi } from './creatorAvatar.js';
+import { onPortraitsReady, portraitsReady } from '../ui/portrait.js';
 import { icon } from '../ui/icons.js';
 import { formatEffect, signed, escapeHtml } from '../ui/format.js';
 import { data, byId } from '../data/index.js';
@@ -26,7 +29,7 @@ import {
   previewStats, statRows, yearRows, jobNote, ladderSlots, typeRows,
 } from '../ui/creatorModel.js';
 
-const SCREENS = ['name', 'interest', 'finance', 'type', 'ready'];
+const SCREENS = ['name', 'avatar', 'interest', 'finance', 'type', 'ready'];
 
 // The "you" card in the bottom-left corner: who you are so far, with the watch in it.
 function draftCard(d) {
@@ -39,6 +42,7 @@ function draftCard(d) {
       `${interestOf(d)?.name ?? '<span class="faint">Interest ?</span>'} · ${financeOf(d)?.name ?? '<span class="faint">Finances ?</span>'}`,
     ],
     note: 'Point at your watch for your starting stats.',
+    frame: d.avatar.frame,
     extraClass: 'cr__you',
   });
 }
@@ -52,10 +56,16 @@ export const creatorScreen = {
     let step = 0;
     let hover = null; // personality type the mouse is pointing at
     let peek = null; // personality type whose pop-up is open
+    const av = newAvatarUi(); // what the portrait page remembers (its open tab and layer)
 
     // A screen can be opened once every choice before it is made.
-    const canOpen = (i) =>
-      i <= 1 || (i === 2 && d.interest) || (i === 3 && d.interest && d.finance) || (i === 4 && !missing(d).length);
+    const canOpen = (i) => {
+      const page = SCREENS[i];
+      if (page === 'finance') return Boolean(d.interest);
+      if (page === 'type') return Boolean(d.interest && d.finance);
+      if (page === 'ready') return !missing(d).length;
+      return true; // name, portrait and interest are always open
+    };
 
     function draw() {
       // Redrawing replaces the name box; keep typing in it if it had focus.
@@ -69,7 +79,7 @@ export const creatorScreen = {
             <span class="cr__title">New Run</span>
             <span class="cr__count">${step + 1} / ${SCREENS.length}</span>
           </div>
-          <div class="cr__stage">${PAGES[SCREENS[step]](d, hover)}</div>
+          <div class="cr__stage ${SCREENS[step] === 'avatar' ? 'cr__stage--avatar' : ''}">${SCREENS[step] === 'avatar' ? avatarPage(d, av) : PAGES[SCREENS[step]](d, hover)}</div>
           <div class="cr__dots">
             ${SCREENS.map((_, i) => `<button class="cr__dot ${i === step ? 'is-current' : ''}" data-go="${i}"
                 ${canOpen(i) ? '' : 'disabled'} aria-label="Screen ${i + 1}"></button>`).join('')}
@@ -78,12 +88,13 @@ export const creatorScreen = {
           ${peek ? typePopup(peek) : ''}
         </div>`;
 
-      renderWatch(previewStats(d), { name: cleanName(d.name) }, { quiet: true });
+      renderWatch(previewStats(d), { name: cleanName(d.name), avatar: d.avatar }, { quiet: true });
       // The watch's home: the "you" card in the corner, which fills in as you choose.
       // On the last page it sits where the portrait is, and stays still there,
       // because that page lists your starting stats already.
       const ready = SCREENS[step] === 'ready';
       dockWatch(root.querySelector('[data-watch-slot]'), { expand: !ready });
+      if (SCREENS[step] === 'avatar') paintAvatar(root, d, av);
 
       const input = root.querySelector('[data-name]');
       if (input && (caret !== null || step === 0)) {
@@ -96,6 +107,9 @@ export const creatorScreen = {
     root.addEventListener('click', (e) => {
       const el = e.target.closest('button');
       if (!el || el.disabled) return;
+
+      // The portrait page has its own buttons (src/screens/creatorAvatar.js).
+      if (SCREENS[step] === 'avatar' && avatarClick(el, d, av)) return draw();
 
       if (el.dataset.peek) {
         // A personality type: open its pop-up first. "Choose" inside it picks.
@@ -131,6 +145,7 @@ export const creatorScreen = {
         peek = null;
         draw();
       }
+
     });
 
     // Pointing at a personality type shows its details.
@@ -146,9 +161,16 @@ export const creatorScreen = {
     });
 
     root.addEventListener('input', (e) => {
+      // Dragging inside the "any colour" box: repaint only, or the box would close.
+      if (avatarColourDrag(e, d, av)) return paintAvatar(root, d, av);
       if (!e.target.matches('[data-name]')) return;
       d.name = e.target.value;
       draw();
+    });
+
+    // The "any colour" box closed: now redraw everything (the watch, the swatches).
+    root.addEventListener('change', (e) => {
+      if (e.target.matches('[data-av-any]')) draw();
     });
 
     // Enter in the name box = Continue.
@@ -167,10 +189,12 @@ export const creatorScreen = {
     });
 
     draw();
+    // If the portrait parts arrive after the first draw, draw again with them.
+    if (!portraitsReady()) onPortraitsReady(() => root.isConnected && draw());
   },
 };
 
-/* ---------- The five screens ---------- */
+/* ---------- The screens (the portrait page is in creatorAvatar.js) ---------- */
 
 const PAGES = {
   name: (d) => `

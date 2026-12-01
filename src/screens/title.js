@@ -22,7 +22,7 @@ export const titleScreen = {
             </div>
           </div>
 
-          <p class="title-card__foot faint">Stage 8 build</p>
+          <p class="title-card__foot faint">Stage 9 build</p>
         </section>
       </div>
     `;

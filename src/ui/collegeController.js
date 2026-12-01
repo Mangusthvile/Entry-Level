@@ -35,7 +35,7 @@ export function mountCollege(root, { render, bind, onGraduate }) {
   const showStats = () =>
     renderWatch(
       s.stats,
-      { name: s.character.name, line: `${s.college.timeLeft} time left` },
+      { name: s.character.name, avatar: s.character.avatar, line: `${s.college.timeLeft} time left` },
       { ring: { total: college.yearTime(s), left: s.college.timeLeft, locked: college.lockedTime(s) } },
     );
 

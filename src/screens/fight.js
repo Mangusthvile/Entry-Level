@@ -51,7 +51,7 @@ export const fightScreen = {
     // The stat watch lives in the "you" panel in the tray; its ring shows Energy.
     const watchStats = () => ({ ...s.stats, energy: f.player.energy });
     let lastEnergy = f.player.energy;
-    renderWatch(watchStats(), { name: s.character.name, line: whoYouAre(s).code });
+    renderWatch(watchStats(), { name: s.character.name, avatar: s.character.avatar, line: whoYouAre(s).code });
     requestAnimationFrame(() => dockWatch(root.querySelector('[data-watch-slot]')));
 
     // onDone runs once, even if a button is clicked twice while the screen fades.

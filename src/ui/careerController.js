@@ -60,12 +60,12 @@ export function goFight() {
   });
 }
 
-// Same name, interest, finances and personality; college starts over.
+// Same name, portrait, interest, finances and personality; college starts over.
 // (Not "the same graduate at boss 1": that would be a retry, and the point of
 // the game is that a different college gives a different career.)
 export function restartSameCharacter() {
   const c = run.s.character;
-  newRun({ name: c.name, interest: c.interest, finance: c.finance, personality: { ...c.personality } });
+  newRun({ name: c.name, interest: c.interest, finance: c.finance, personality: { ...c.personality }, avatar: c.avatar });
   run.s = state;
   run.whys = [];
   run.paid = null;

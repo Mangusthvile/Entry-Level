@@ -65,6 +65,14 @@ export const CREDITS = [
   },
   {
     group: 'Characters',
+    what: 'Pixel Portrait Creator',
+    by: 'lyime',
+    where: 'Your portrait and every part of it',
+    license: 'Free licence (non-commercial, credit)',
+    link: 'lyime.itch.io',
+  },
+  {
+    group: 'Characters',
     what: 'The 16 personality type names and character pictures',
     by: '16Personalities (NERIS Analytics Limited)',
     where: 'Picking a personality, and the "you" panel',

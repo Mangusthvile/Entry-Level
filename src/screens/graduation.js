@@ -23,7 +23,7 @@ export const graduationScreen = {
     const s = state;
     s.phase = 'graduation';
     // Quiet: this screen lists the final stats itself, so the watch doesn't pop open.
-    renderWatch(s.stats, { name: s.character.name }, { quiet: true });
+    renderWatch(s.stats, { name: s.character.name, avatar: s.character.avatar }, { quiet: true });
 
     const build = buildList(s);
     const on = build.filter((b) => b.unlocked);

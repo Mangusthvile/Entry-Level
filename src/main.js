@@ -20,10 +20,12 @@ import './styles/fight.css';
 import './styles/career.css';
 import './styles/mute.css';
 import './styles/credits.css';
+import './styles/avatar.css';
 
 import { registerScreen, showScreen } from './ui/router.js';
 import { initSound } from './ui/sound.js';
 import { initMute } from './ui/muteButton.js';
+import { loadPortraits } from './ui/portrait.js';
 import { titleScreen } from './screens/title.js';
 import { creatorScreen } from './screens/creator.js';
 import { collegeScreen } from './screens/college.js';
@@ -48,4 +50,5 @@ registerScreen('credits', creditsScreen);
 
 initSound();
 initMute();
+loadPortraits(); // the portrait parts (a person icon shows until, or unless, they load)
 showScreen('title');

@@ -333,7 +333,7 @@ export const dataViewerScreen = {
     function drawState() {
       $('[data-out="state"]').textContent = JSON.stringify(state, null, 2);
       $('[data-out="code"]').textContent = `# ${personalityCode()}`;
-      renderWatch(state.stats, { name: state.character.name });
+      renderWatch(state.stats, { name: state.character.name, avatar: state.character.avatar });
     }
 
     function drawSection() {

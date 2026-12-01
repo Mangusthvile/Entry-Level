@@ -2,8 +2,9 @@
   Character creator logic, shared by every creator layout.
   No HTML here: just "choices so far -> what to show".
 
-  A draft holds the choices made so far. Nothing starts picked (null):
-    { name: '', interest: null, finance: null, type: null }   // type = 'ISTJ'
+  A draft holds the choices made so far. Nothing starts picked (null), except
+  the portrait, which starts as the starter one so the page can be skipped:
+    { name: '', avatar: {...}, interest: null, finance: null, type: null }   // type = 'ISTJ'
 
   The preview numbers come from createState() in state.js, the same function
   the real start uses, so the preview always matches what you get.
@@ -12,11 +13,12 @@
 import { data, byId } from '../data/index.js';
 import { createState, newRun, lettersFromCode, DEFAULT_CHOICES } from '../state.js';
 import { signed, statLabel } from './format.js';
+import { STARTER_AVATAR } from '../data/avatars.js';
 
 export const NAME_MAX = 20;
 
 export function newDraft() {
-  return { name: '', interest: null, finance: null, type: null };
+  return { name: '', avatar: JSON.parse(JSON.stringify(STARTER_AVATAR)), interest: null, finance: null, type: null };
 }
 
 // Blank (or only spaces) means "Player".
@@ -30,7 +32,7 @@ export const typeOf = (d) => (d.type ? data.personalityTypes.find((t) => t.code 
 
 // Only the choices actually made (createState fills in the rest).
 function toChoices(d) {
-  const choices = { name: cleanName(d.name) };
+  const choices = { name: cleanName(d.name), avatar: d.avatar };
   if (d.interest) choices.interest = d.interest;
   if (d.finance) choices.finance = d.finance;
   if (d.type) choices.personality = lettersFromCode(d.type);

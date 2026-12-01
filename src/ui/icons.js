@@ -86,6 +86,13 @@ import mapPin from 'lucide-static/icons/map-pin.svg?url';
 import volumeOn from 'lucide-static/icons/volume-2.svg?url';
 import volumeOff from 'lucide-static/icons/volume-x.svg?url';
 
+// Avatar picker (Stage 9).
+import arrowUp from 'lucide-static/icons/arrow-up.svg?url';
+import arrowDown from 'lucide-static/icons/arrow-down.svg?url';
+import arrowLeft from 'lucide-static/icons/arrow-left.svg?url';
+import ban from 'lucide-static/icons/ban.svg?url';
+import pipette from 'lucide-static/icons/pipette.svg?url';
+
 const ICONS = {
   library, laptop, store, house: middleClass, close, restart, 'map-pin': mapPin,
   'volume-2': volumeOn, 'volume-x': volumeOff,
@@ -100,6 +107,7 @@ const ICONS = {
   coffee, 'calendar-off': calendarOff, bird, 'phone-call': phoneCall, 'fast-forward': fastForward,
   'skip-forward': skipForward, star, skull, trophy, hourglass, heart,
   'circle-check': circleCheck, circle, 'message-square': messageSquare,
+  'arrow-up': arrowUp, 'arrow-down': arrowDown, 'arrow-left': arrowLeft, ban, pipette,
 };
 
 export function icon(name, size = '') {

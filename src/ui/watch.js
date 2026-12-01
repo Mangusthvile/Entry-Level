@@ -3,7 +3,8 @@
 
   Every screen that shows it gives it a home: a round slot in a "you" panel
   (src/ui/youPanel.js), where it sits like a gauge (dockWatch).
-    - At rest it shows your portrait. The ring around its screen is this year's
+    - At rest it shows your portrait in its round frame (src/ui/portrait.js;
+      a person icon if the portrait parts aren't installed). The ring around its screen is this year's
       time during college (one segment per time), otherwise Energy.
     - Point at it (or tab to it) and it grows and shows the six stats. It grows
       around its slot and always stays fully on screen.
@@ -20,7 +21,7 @@
 
   Use:
     setWatchVisible(true);
-    renderWatch(state.stats, { name: 'Sam' });   // call whenever stats change
+    renderWatch(state.stats, { name: 'Sam', avatar: state.character.avatar });   // call whenever stats change
     renderWatch(stats, { name }, { quiet: true }); // glow instead of opening (creator)
     renderWatch(stats, who, { ring: { total: 6, left: 3, locked: 2 } }); // time on the ring
     dockWatch(element);          // sit on this element (null = the bottom-left corner)
@@ -29,6 +30,7 @@
 */
 
 import { icon } from './icons.js';
+import { avatarHtml, onPortraitsReady } from './portrait.js';
 import { escapeHtml } from './format.js';
 import { play } from './sound.js';
 import { STATS } from '../data/stats.js';
@@ -42,7 +44,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let el = null; // the watch element, made on first use
 let backdrop = null; // blocks clicks on the screen behind an event
 let last = null; // stats shown last time, to spot changes
-let who = { name: '' };
+let who = { name: '', avatar: null }; // avatar: the portrait (state.character.avatar)
 let popTimer = null;
 let showAfterEvent = false; // stats changed during an event: show them when it closes
 let inEvent = false;
@@ -102,10 +104,7 @@ export function renderWatch(stats, person, { quiet = false, ring = null } = {}) 
   }
   const changed = Object.keys(changes).length > 0;
 
-  part('app--portrait').innerHTML = `
-    <span class="wface__avatar">${icon('user')}</span>
-    <span class="wface__name">${escapeHtml(who.name || 'You')}</span>
-    ${who.line ? `<span class="wface__line">${escapeHtml(who.line)}</span>` : ''}`;
+  drawFace();
 
   const delta = (key) => (changes[key] ? `<em class="${changes[key] < 0 ? 'is-neg' : ''}">${changes[key] > 0 ? '+' : ''}${changes[key]}</em>` : '');
   const energyChanged = changes.energy || changes.maxEnergy;
@@ -134,6 +133,16 @@ export function renderWatch(stats, person, { quiet = false, ring = null } = {}) 
     pop();
   }
 }
+
+// The watch at rest: your portrait, and (in the corner) your name.
+function drawFace() {
+  part('app--portrait').innerHTML = `
+    <span class="wface__avatar">${avatarHtml(who.avatar)}</span>
+    <span class="wface__name">${escapeHtml(who.name || 'You')}</span>
+    ${who.line ? `<span class="wface__line">${escapeHtml(who.line)}</span>` : ''}`;
+}
+// The portrait parts load a moment after the page: redraw the face when they arrive.
+if (typeof document !== 'undefined') onPortraitsReady(() => el && drawFace());
 
 // A short glow, to say "something changed" without opening.
 function ping() {
@@ -320,7 +329,7 @@ if (typeof window !== 'undefined') window.addEventListener('resize', place);
 // every screen, so a screen only has to ask for what it wants.
 export function resetWatchLook() {
   dockWatch(null);
-  who = { name: who.name };
+  who = { name: who.name, avatar: who.avatar };
 }
 
 /*
