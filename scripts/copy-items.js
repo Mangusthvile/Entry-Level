@@ -36,6 +36,22 @@ const PICKS = {
   coffee: ['fantasy', 'b2225.png'], // row 139, column 0: a mug of coffee
   rubberDuck: ['animals', '28.png'], // a yellow duck
   // dayOff, mentorCall: symbolic (an action, not a thing), so they keep their outline symbols.
+
+  // Finished projects (Version 1.3; data/college.js PROJECTS). Rows 110 to 117 of
+  // the sheet hold modern things: discs, phones, a computer, a chip, a card.
+  personalWebsite: ['fantasy', 'b1802.png'], // row 112, column 9: a blue card with your details on it
+  automationTool: ['fantasy', 'b2.png'], // row 0, column 1: a gear
+  smallGame: ['fantasy', 'b1761.png'], // row 110, column 0: a game disc
+  mobileApp: ['fantasy', 'b1765.png'], // row 110, column 4: a smartphone
+  openSource: ['fantasy', 'b1773.png'], // row 110, column 12: a chip
+  aiChatbot: ['fantasy', 'b1685.png'], // row 105, column 4: a crystal ball (it answers questions)
+  multiplayerGame: ['fantasy', 'b1829.png'], // row 114, column 4: a red game disc
+  fullStackApp: ['fantasy', 'b1762.png'], // row 110, column 1: a computer
+  startup: ['fantasy', 'b173.png'], // row 10, column 12: a pile of coins
+  capstoneProject: ['fantasy', 'b15.png'], // row 0, column 14: a trophy
+  hackathonProject: ['fantasy', 'b1769.png'], // row 110, column 8: an energy drink
+  friendsApp: ['fantasy', 'b1763.png'], // row 110, column 2: an old phone
+  weeklyScript: ['fantasy', 'b8.png'], // row 0, column 7: a sheet of paper
 };
 
 const OUT = 'public/assets/items';

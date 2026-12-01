@@ -84,14 +84,14 @@ const SECTIONS = {
     panel(
       'finance tiers',
       table(
-        ['Tier', 'Difficulty', 'Start money', 'Money per year', 'Free time', 'Locked job'],
+        ['Tier', 'Difficulty', 'Start money', 'Money per year', 'Bills a year', 'Family help'],
         data.financeTiers.map((t) => [
           esc(t.name),
           esc(t.difficulty),
           t.startMoney,
           sign(t.moneyPerYear),
-          t.freeTime,
-          t.lockedJob ? `${t.lockedJob.time} time, +${t.lockedJob.money} money` : '<span class="faint">none</span>',
+          t.bill,
+          t.familyHelp.unlimited ? 'always' : `${t.familyHelp.times} time(s)`,
         ]),
       ),
     ) +
@@ -106,33 +106,29 @@ const SECTIONS = {
     ),
 
   college: () =>
+    data.categories.map((cat) =>
+      panel(
+        cat.name.toLowerCase(),
+        table(
+          ['Activity', 'Time', 'Money', 'Energy', 'Roll', 'Gain', 'Needs', 'Hands out', 'Facts'],
+          data.activities.filter((a) => a.cat === cat.id).map((a) => [
+            `<strong>${esc(a.name)}</strong><br><span class="faint">${esc(a.about ?? '')}</span>`,
+            a.time,
+            a.pay ? `by result, up to ${sign(Math.max(...Object.values(a.pay)))}` : a.money ? sign(a.money) : '',
+            a.energy ? sign(a.energy) : '',
+            a.difficulty ? `${esc(data.difficulty[a.difficulty].name)} (d${data.difficulty[a.difficulty].sides})<br><span class="faint">${esc((a.attrs ?? []).map((k) => LABELS[k]).join(', '))}</span>` : 'no',
+            esc(effectText(a.gain)),
+            esc([needsText(a.needs), (a.after ?? []).length ? `after ${a.after.join(', ')}` : '', a.needsProject ? `a ${a.needsProject.join(' or ')}` : '', a.years ? `years ${a.years.join(', ')}` : ''].filter(Boolean).join('; ')),
+            esc([a.award ? `skill ${a.award.skill} (${a.award.atLeast}+)` : '', a.makes ? `project ${a.makes}` : ''].filter(Boolean).join('; ')),
+            factList(a.facts),
+          ]),
+        ),
+      )).join('') +
     panel(
-      'activities',
+      'results',
       table(
-        ['Activity', 'Time', 'Money', 'Gain', 'Rolled', 'Needs', 'Facts'],
-        data.activities.map((a) => [
-          `<strong>${esc(a.name)}</strong>${a.subtitle ? `<br><span class="faint">${esc(a.subtitle)}</span>` : ''}`,
-          a.time,
-          a.id === 'internship' ? 'see offers' : a.money ? sign(a.money) : '',
-          esc(effectText(a.gain)) + (a.main ? `<br><span class="faint">dice change ${esc(LABELS[a.main])}</span>` : ''),
-          a.rolled ? 'yes' : 'no',
-          esc(needsText(a.needs)) + (a.years ? `<br><span class="faint">years ${a.years.join(', ')}</span>` : ''),
-          factList(a.facts),
-        ]),
-      ),
-    ) +
-    panel(
-      'dice (d6)',
-      table(
-        ['Roll', 'Result', 'Main gain'],
-        data.dice.results.map((r) => [r.min === r.max ? r.min : `${r.min} to ${r.max}`, esc(r.label), sign(r.mainDelta)]),
-      ),
-    ) +
-    panel(
-      'internship offers (Portfolio + Network)',
-      table(
-        ['Score', 'Offer', 'Money'],
-        data.internship.offers.map((o) => [`${o.minScore}+`, esc(o.label), o.offer ? sign(o.money) : '']),
+        ['Result', 'From this share of the die'],
+        data.outcomes.map((o) => [esc(o.name), `${Math.round(o.from * 100)}%`]),
       ),
     ),
 

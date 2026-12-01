@@ -39,12 +39,15 @@ export const INTERESTS = [
 // Finances = difficulty, from the hardest start to the easiest.
 // The screen never says "easy" or "hard"; "difficulty" is only for code and
 // the simulator. Numbers are starting points: balance in Stage 7.
-// lockedJob: time locked into a job every year, and the money it pays.
+// startMoney: what you arrive with. moneyPerYear: what family sends at the start
+// of years 2 to 4. bill: what college costs you at the end of every year
+// (tuition, books, rent) after aid. Nobody is forced to work, but a Poor or
+// Working Class student can't pay the bill without a job (Version 1.3).
 // familyHelp (Version 1.1): what happens when a required payment (tuition, rent,
 // a debt) can't be paid. Each time, family covers what is missing and adds up to
 // `amount` more, at most `times` times in a run. After that the run ends with the
 // money-trouble ending. `unlimited` (the 1%): running out never ends the run.
-// No payment is required yet; tuition (1.3) and rent (1.5) will use this.
+// College bills use it (1.3); rent will (1.5).
 // The numbers are a first guess, balanced in Version 1.11.
 export const FINANCE_TIERS = [
   {
@@ -53,10 +56,9 @@ export const FINANCE_TIERS = [
     difficulty: 'hardest',
     // DRAFT description: rewrite in your own voice.
     description: 'Every dollar is already spoken for.',
-    startMoney: 2, // 0 before Stage 7
+    startMoney: 2,
     moneyPerYear: 0,
-    freeTime: 4,
-    lockedJob: { time: 2, money: 4 }, // paid 3 before Stage 7
+    bill: 5,
     familyHelp: { times: 0, amount: 0 },
   },
   {
@@ -65,10 +67,9 @@ export const FINANCE_TIERS = [
     difficulty: 'hard',
     // DRAFT
     description: 'You work to cover what aid does not.',
-    startMoney: 1,
+    startMoney: 2,
     moneyPerYear: 0,
-    freeTime: 5,
-    lockedJob: { time: 1, money: 2 },
+    bill: 3,
     familyHelp: { times: 1, amount: 1 },
   },
   {
@@ -79,8 +80,7 @@ export const FINANCE_TIERS = [
     description: 'Family helps a little. Loans do the rest.',
     startMoney: 3,
     moneyPerYear: 1,
-    freeTime: 6,
-    lockedJob: null,
+    bill: 2,
     familyHelp: { times: 2, amount: 2 },
   },
   {
@@ -90,9 +90,8 @@ export const FINANCE_TIERS = [
     // DRAFT
     description: 'Tuition is covered, with some left over.',
     startMoney: 6,
-    moneyPerYear: 2,
-    freeTime: 6,
-    lockedJob: null,
+    moneyPerYear: 3,
+    bill: 2,
     familyHelp: { times: 3, amount: 3 },
   },
   {
@@ -102,9 +101,8 @@ export const FINANCE_TIERS = [
     // DRAFT
     description: "Money's not the problem. Time still is.",
     startMoney: 10,
-    moneyPerYear: 4,
-    freeTime: 6,
-    lockedJob: null,
+    moneyPerYear: 6,
+    bill: 2,
     familyHelp: { unlimited: true, amount: 4 },
   },
 ];
@@ -113,7 +111,8 @@ export const FINANCE_TIERS = [
   Personality (MBTI): four either/or toggles. Each letter gives one small bonus.
 
   Bonus kinds:
-    rollTwice: [activity ids]       roll two dice, keep the better (college.js)
+    rollTwice: [activity ids or 'cat:<category>']   roll two dice, keep the better (college.js)
+    (Version 1.3 pointed these at the new college as a stand-in; 1.4 redesigns every type.)
     damageBonusPct + bosses         more damage in those fights
     teammateDamagePct               Teammate hits harder
     damageTakenPct + bosses         less damage taken in those fights (negative = less)
@@ -127,15 +126,15 @@ export const PERSONALITY_AXES = [
         letter: 'E',
         name: 'Extravert',
         description: 'You get energy from being around people.',
-        bonusText: 'Roll twice, keep the better, on Club and Reach Out.',
-        bonus: { rollTwice: ['club', 'reachOut'] },
+        bonusText: 'Roll twice, keep the better, in Clubs.',
+        bonus: { rollTwice: ['cat:clubs'] },
       },
       {
         letter: 'I',
         name: 'Introvert',
         description: 'You recharge by spending time alone.',
-        bonusText: 'Roll twice, keep the better, on Personal Project.',
-        bonus: { rollTwice: ['personalProject'] },
+        bonusText: 'Roll twice, keep the better, on Projects.',
+        bonus: { rollTwice: ['cat:projects'] },
       },
     ],
   },
@@ -146,15 +145,15 @@ export const PERSONALITY_AXES = [
         letter: 'S',
         name: 'Sensing',
         description: 'You trust facts and step-by-step details.',
-        bonusText: 'Roll twice, keep the better, on Classes.',
-        bonus: { rollTwice: ['classes'] },
+        bonusText: 'Roll twice, keep the better, in easy and moderate Classes.',
+        bonus: { rollTwice: ['introProgramming', 'toolsTeamwork', 'publicSpeaking', 'technicalWriting', 'gameDesign', 'intermediateProgramming', 'webDevelopment', 'calculus', 'uxDesign', 'computingEthics', 'entrepreneurship'] },
       },
       {
         letter: 'N',
         name: 'Intuition',
         description: 'You like big ideas and what could be.',
-        bonusText: 'Roll twice, keep the better, on Hackathon.',
-        bonus: { rollTwice: ['hackathon'] },
+        bonusText: 'Roll twice, keep the better, in hard Classes.',
+        bonus: { rollTwice: ['discreteMath', 'algorithms', 'softwareEngineering', 'computerSystems', 'artificialIntelligence', 'seniorCapstone', 'computerSecurity', 'linearAlgebra', 'networks', 'databases', 'gameEngines', 'computerGraphics', 'machineLearning'] },
       },
     ],
   },
@@ -172,8 +171,8 @@ export const PERSONALITY_AXES = [
         letter: 'F',
         name: 'Feeling',
         description: 'You decide with people and values first.',
-        bonusText: 'Teammate deals +25% damage. Roll twice on Ship It.',
-        bonus: { teammateDamagePct: 25, rollTwice: ['shipIt'] },
+        bonusText: 'Teammate deals +25% damage. Roll twice when you Socialize.',
+        bonus: { teammateDamagePct: 25, rollTwice: ['cat:socialize'] },
       },
     ],
   },

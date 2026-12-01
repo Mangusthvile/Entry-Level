@@ -72,7 +72,7 @@ export function createState(choices = {}) {
     hidden: [], // hidden conditions: [{ id, stacks }]. Never listed on screen.
     notes: [], // news for the watch: [{ kind: 'gained' | 'regained' | 'lost', id }]
     unread: [], // skills earned but not opened in the watch's Skills app yet (the green number)
-    unreadItems: [], // item ids bought but not looked at in the watch's Inventory yet
+    unreadItems: [], // new things in the watch's Inventory not looked at yet: an item id, or 'project:<type>:<quality>'
     roundUses: {}, // conditional skills already used this Round
     debt: 0, // money owed to a friend (the Borrow Money skill)
 
@@ -87,13 +87,21 @@ export function createState(choices = {}) {
 
     college: {
       year: 1,
-      timeLeft: finance.freeTime,
+      timeLeft: data.college.timePerYear,
       usedThisYear: [], // activity ids taken this year (each once per year)
-      rolls: [], // dice results, for showing on screen: { year, activity, die }
-      startedYear: 0, // the year whose job pay and yearly money were last paid (engine/college.js)
-      eventDone: false, // has this year's event been answered?
+      startedYear: 0, // the year startYear last set up (engine/college.js)
+      classes: [], // every class taken: { id, grade, year, passed }. The GPA is their average.
+      probation: false, // GPA under 2.0 when the last year ended
+      billPaid: false, // this year's bills are paid
+      activityEvents: 0, // events inside activities so far this year
+      borrowedYear: 0, // the year you last borrowed from a friend
+      failed: null, // 'gpa' or 'money' if college ended the run
       log: [], // everything that happened, for the graduation summary (engine/college.js)
     },
+
+    // Finished projects: [{ type, quality, year, points, users }]. They show in the
+    // watch's Inventory, stacked by type and quality (data/college.js PROJECTS).
+    projects: [],
 
     career: {
       ladder: [...data.sharedLadder, interest.finalBoss], // boss ids, in order
@@ -136,9 +144,10 @@ export function unreadCount(s = state) {
   return (s.unread?.length ?? 0) + unreadItemsCarried(s).length;
 }
 
-// Item ids that are new and still in your bag.
+// New things that are still in your Inventory: items in your bag, and projects.
 export function unreadItemsCarried(s = state) {
-  return (s.unreadItems ?? []).filter((id) => s.career.items.includes(id));
+  const have = new Set([...s.career.items, ...(s.projects ?? []).map((p) => `project:${p.type}:${p.quality}`)]);
+  return (s.unreadItems ?? []).filter((id) => have.has(id));
 }
 
 // "INTJ" from { EI: 'I', SN: 'N', TF: 'T', JP: 'J' }.

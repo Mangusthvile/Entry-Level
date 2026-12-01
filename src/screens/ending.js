@@ -17,8 +17,9 @@
 
 import { data, byId } from '../data/index.js';
 import * as career from '../engine/career.js';
-import { personalityCode, personalityType } from '../state.js';
+import { state, personalityCode, personalityType } from '../state.js';
 import { showScreen } from '../ui/router.js';
+import { gpa, gpaOrNull } from '../engine/values.js';
 import { icon } from '../ui/icons.js';
 import { escapeHtml } from '../ui/format.js';
 import { starText } from '../ui/prepParts.js';
@@ -34,6 +35,14 @@ function endingView(s, whys) {
   const who = `${personalityCode(s)} ${personalityType(s)?.title ?? ''} · ${byId(data.interests, s.character.interest).name} · ${byId(data.financeTiers, s.character.finance).name}`;
   const base = { s, whys, who };
 
+  // College ended the run: a GPA under 2.0, or a bill nobody could pay.
+  if (s.college.failed) {
+    const e = data.collegeEndings[s.college.failed];
+    const f = data.facts.find((x) => x.id === e.fact);
+    const fact = f ? ` Did you know? ${f.text} (${byId(data.sources, f.source).name})` : '';
+    const where = `${data.college.yearNames[s.college.year - 1]} year, GPA ${gpaOrNull(s) === null ? 'none yet' : gpa(s).toFixed(2)}.`;
+    return { ...base, whys: [], kind: 'defeat', stamp: e.stamp, title: e.title, text: `${e.text} ${where}${fact}` };
+  }
   if (s.career.lostTo) {
     const boss = byId(data.bosses, s.career.lostTo);
     const d = data.defeatEndings.find((e) => e.boss === boss.id);
@@ -82,6 +91,8 @@ export const endingScreen = {
   watch: false,
 
   render(root) {
+    // A run that ended in college never started a career, so `run` is not set up yet.
+    if (state.college.failed) Object.assign(run, { s: state, whys: [], paid: null });
     const s = run.s;
     s.phase = 'ending';
     const v = endingView(s, run.whys);

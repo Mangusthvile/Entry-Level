@@ -62,7 +62,7 @@ export const RESOURCES = [
   {
     key: 'time',
     label: 'Time',
-    tip: 'What you can do this year (college) or before the next challenge (prep). Leftover Time is lost.',
+    tip: 'What you can do this year (college: 8 a year, September to April) or before the next challenge (prep). Leftover Time is lost.',
   },
 ];
 
@@ -79,15 +79,16 @@ export const MAX_ENERGY = { key: 'maxEnergy', label: 'Max Energy' };
 
 // Hidden counters. Not shown on the watch, but skills are earned from them
 // (data/skills.js) and they change some boss attacks.
-//   projects  TEMPORARY: what used to be the Portfolio stat. Version 1.2 turns it
-//             into the Portfolio skill (its power grows with completed projects).
-//   grades    TEMPORARY: the old Grades stat, kept as an academic record until
-//             Version 1.3 replaces it with a real GPA.
+//   projects  how strong your Portfolio is: every finished project adds to it,
+//             more for a harder or better one (college.js PROJECT_POINTS). The
+//             projects themselves are objects in the Inventory (state.projects).
+//   friends   people you can count on (Hang Out, Dinner, a Study Group...).
+// The GPA is not a counter: it is worked out from your class grades (engine/values.js).
 export const COUNTERS = [
-  { key: 'projects', label: 'Projects', short: 'Projects' },
-  { key: 'grades', label: 'Coursework', short: 'Coursework' },
+  { key: 'projects', label: 'Portfolio strength', short: 'Projects' },
   { key: 'internships', label: 'Internships done', short: 'Internships' },
   { key: 'clubs', label: 'Clubs joined', short: 'Clubs' },
+  { key: 'friends', label: 'Friends made', short: 'Friends' },
   { key: 'users', label: 'Users (shipped projects)', short: 'Users' },
   { key: 'aiShortcuts', label: 'AI shortcuts taken', short: 'AI shortcuts' },
   // Version 1.2: times you used AI to learn instead of to skip the work (AI Literacy counts both).
@@ -108,9 +109,7 @@ export const STARTING_STATS = {
 };
 
 // Counters that don't start at 0 (the rest do).
-export const STARTING_COUNTERS = {
-  grades: 1,
-};
+export const STARTING_COUNTERS = {};
 
 /*
   TEMPORARY (until Version 1.6): what the three new attributes do in a fight, so

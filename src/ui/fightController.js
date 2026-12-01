@@ -16,6 +16,7 @@
     // later (leaving the screen): stop()
 */
 
+import { onGameHold } from './pause.js';
 import { getSetting } from './settings.js';
 import { advance, runToEnd, charges, useItem, previewBossHit, previewPlayerHit, previewTeammateHit } from '../engine/battle.js';
 import { data } from '../data/index.js';
@@ -196,6 +197,25 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
     frame = requestAnimationFrame(tick);
   }
 
+  // The watch's apps (or the Dictionary) cover the game: stop the clock, and
+  // start it again when they close. A challenge not started yet stays as it is.
+  let heldByApps = false;
+  const stopHold = onGameHold((held) => {
+    if (held && running) {
+      heldByApps = true;
+      running = false;
+      cancelAnimationFrame(frame);
+      root.classList.add('is-held');
+    } else if (!held && heldByApps) {
+      heldByApps = false;
+      root.classList.remove('is-held');
+      if (f.over) return;
+      running = true;
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
+    }
+  });
+
   function setSpeed(n) {
     speed = n;
     for (const b of $$('[data-act^="speed"]')) b.classList.toggle('is-on', b.dataset.act === `speed${n}`);
@@ -266,6 +286,7 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
   return () => {
     running = false;
     cancelAnimationFrame(frame);
+    stopHold();
     root.removeEventListener('click', onClick);
     document.removeEventListener('visibilitychange', onVisibility);
   };

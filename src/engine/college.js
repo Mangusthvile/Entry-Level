@@ -1,17 +1,19 @@
 /*
-  College rules (PLAN.md section 7). Pure logic: no browser code, so the
-  Stage 4 simulator and `npm run check` can play college from Node.
+  College rules (Version 1.3; PLAN.md section 7). Pure logic: no browser code,
+  so the simulator and `npm run check` can play college from Node.
 
   Every function takes the game state `s` (src/state.js) and reads or changes it.
   Functions that roll dice take `rng`, a function that returns a number from 0
   up to (not including) 1, like Math.random. Tests pass "loaded dice" instead.
 
   A year goes like this:
-    startYear(s)            pays the job and the yearly money, resets time
-    doActivity(s, id)       as many times as time allows (each once a year)
-    drawEvent(s)            the year's random event
-    chooseEvent(s, ev, i)   the player's reply
-    finishYear(s)           next year, or graduation after year 4
+    startYear(s)                    8 Time, summer Energy, money from family, an old loan repaid
+    activityEvent(s, act)           maybe an event inside the activity you picked...
+    chooseActivityEvent(s, ev, i)   ...whose reply changes the roll (returns "mods")
+    doActivity(s, id, rng, mods)    as many as Time allows; at least one class
+    payBills(s)                     the year's bills (engine/resources.js payRequired)
+    yearEndEvents(s)                about two events, each answered with chooseEvent
+    finishYear(s)                   next year; after year 4, graduation or "failed college"
 */
 
 import { data, byId } from '../data/index.js';
@@ -19,6 +21,11 @@ import { record, recordAttributeGains } from './score.js';
 import { moneyText } from '../ui/format.js';
 import { personalityType } from '../state.js';
 import { syncSkills, gainSkill, loseSkill, hasSkill, skillById } from './skills.js';
+import { valueOf, missing, gpa, gpaOrNull, COMPUTED } from './values.js';
+import { payRequired, familyHelpLeft, mustRest } from './resources.js';
+import * as events from './events.js';
+
+export { valueOf, missing, gpa, gpaOrNull };
 
 // ---------------------------------------------------------------- small helpers
 
@@ -26,29 +33,18 @@ export function finance(s) {
   return byId(data.financeTiers, s.character.finance);
 }
 
-// Time locked into a job each year (0 for tiers without one).
-export function lockedTime(s) {
-  return finance(s).lockedJob?.time ?? 0;
-}
-
-// Total time in a year: free time plus job time (always 6).
-export function yearTime(s) {
-  return finance(s).freeTime + lockedTime(s);
-}
-
-// The value of a stat or a hidden counter, by name.
-export function valueOf(s, key) {
-  return key in s.counters ? s.counters[key] : s.stats[key];
-}
+export const activityById = (id) => byId(data.activities, id);
+export const categoryOf = (act) => byId(data.categories, act.cat);
 
 // Every bonus the player's personality type gives, merged into one list.
 function bonuses(s) {
   return (personalityType(s)?.bonuses ?? []).map((b) => b.bonus);
 }
 
-// True if the personality rolls two dice on this activity.
-export function rollsTwice(s, activityId) {
-  return bonuses(s).some((b) => b.rollTwice?.includes(activityId));
+// True if the personality rolls two dice on this activity. A bonus names
+// activity ids or whole categories ('cat:classes').
+export function rollsTwice(s, act) {
+  return bonuses(s).some((b) => b.rollTwice?.includes(act.id) || b.rollTwice?.includes(`cat:${act.cat}`));
 }
 
 // True if the personality ignores the bad side of random events (P).
@@ -56,93 +52,230 @@ export function ignoresDownsides(s) {
   return bonuses(s).some((b) => b.ignoreEventDownsides);
 }
 
-// Which requirements are not met yet: [{ key, have, need }].
-export function missing(s, needs) {
-  return Object.entries(needs ?? {})
-    .filter(([key, need]) => valueOf(s, key) < need)
-    .map(([key, need]) => ({ key, have: valueOf(s, key), need }));
+export function rollDie(rng = Math.random, sides = 6) {
+  return 1 + Math.floor(rng() * sides);
 }
 
-// One d6 (or whatever DICE.sides says).
-export function rollDie(rng = Math.random) {
-  return 1 + Math.floor(rng() * data.dice.sides);
-}
+const LABELS = Object.fromEntries([
+  ...[...data.stats, data.maxEnergy, ...data.counters].map((x) => [x.key, x.label]),
+  ...Object.entries(COMPUTED).map(([key, c]) => [key, c.label]),
+]);
+const label = (key) => (key === 'projects' ? 'Portfolio' : LABELS[key] ?? key);
 
-export function diceResult(die) {
-  return data.dice.results.find((r) => die >= r.min && die <= r.max);
-}
-
-// Add an effect ({ knowledge: 1, maxEnergy: -3 }) to the state.
-// Nothing goes below 0. During college Energy is always full, so a change to
-// Max Energy moves Energy with it. Returns what was actually added.
+/*
+  Add an effect ({ knowledge: 1, energy: -6 }) to the state. Nothing goes below
+  0, and Energy never goes above Max Energy. Raising Max Energy raises Energy
+  with it. Returns what was actually added.
+*/
 export function applyEffect(s, effect) {
   const applied = {};
   for (const [key, amount] of Object.entries(effect)) {
+    if (!amount) continue;
     const box = key in s.counters ? s.counters : s.stats;
     const before = box[key];
     box[key] = Math.max(0, before + amount);
+    if (key === 'energy') box[key] = Math.min(s.stats.maxEnergy, box[key]);
     applied[key] = box[key] - before;
+    if (key === 'maxEnergy' && amount > 0) s.stats.energy += applied[key];
   }
-  if (s.phase === 'college') s.stats.energy = s.stats.maxEnergy;
+  s.stats.energy = Math.min(s.stats.energy, s.stats.maxEnergy);
   syncSkills(s); // a change may earn a skill or set a hidden condition
   return applied;
 }
 
-// ---------------------------------------------------------------- internships
+// ---------------------------------------------------------------- grades
 
-// Projects + Charisma decides the offer. Returns the INTERNSHIP.offers entry plus the score.
-export function internshipOffer(s) {
-  // The Networking skill counts as +1.
-  const bonus = hasSkill(s, 'networking') ? skillById('networking').effect.internshipScore : 0;
-  const score = data.internship.scoreStats.reduce((sum, key) => sum + valueOf(s, key), 0) + bonus;
-  const offer = data.internship.offers.find((o) => score >= o.minScore);
-  const next = [...data.internship.offers].reverse().find((o) => o.minScore > score);
-  return { ...offer, score, next };
+const half = (n) => Math.round(n * 2) / 2;
+
+// A class grade from a final roll: (roll + bonus) / die size x 4, to the nearest 0.5.
+export function gradeFor(final, sides) {
+  return Math.min(4, Math.max(0, half((final / sides) * 4)));
+}
+
+export function gradeLetter(grade) {
+  return data.grades.letters.find((l) => grade >= l.from).letter;
+}
+
+// The standing a GPA gives (data/college.js GRADES.standings).
+export function standingFor(value) {
+  return data.grades.standings.find((st) => value >= st.from);
+}
+export function standing(s) {
+  return standingFor(gpa(s));
+}
+
+const outcomeById = (id) => byId(data.outcomes, id);
+const rank = (id) => data.outcomes.findIndex((o) => o.id === id);
+
+// The result of a roll that isn't a class: by its share of the die.
+function outcomeFor(final, sides) {
+  const share = final / sides;
+  return [...data.outcomes].reverse().find((o) => share >= o.from) ?? data.outcomes[0];
+}
+
+// ---------------------------------------------------------------- the roll
+
+/*
+  The bonus an activity's roll gets, with where it comes from:
+    a third of the average of its attributes (rounded down), +1 for each of
+    its skills you have. { total, parts: [{ label, amount }] }
+*/
+export function rollBonus(s, act) {
+  const parts = [];
+  if (act.attrs?.length) {
+    const avg = act.attrs.reduce((sum, key) => sum + s.stats[key], 0) / act.attrs.length;
+    const amount = Math.floor(avg / data.college.attrsPerBonus);
+    if (amount) parts.push({ label: act.attrs.map(label).join(' and '), amount });
+  }
+  for (const id of act.skills ?? []) {
+    if (hasSkill(s, id)) parts.push({ label: skillById(id).name, amount: 1, skill: id });
+  }
+  return { total: parts.reduce((sum, p) => sum + p.amount, 0), parts };
+}
+
+// What a result gives: a Failure nothing, a Poor result half (the first gain at
+// least 1), an Excellent one +1 on the first gain. Counters (Clubs, Friends,
+// Internships) are kept whole unless it failed.
+export function gainFor(act, outcomeId) {
+  const gain = { ...act.gain };
+  const [main] = Object.keys(gain).filter((k) => !(k in COUNTER_KEYS));
+  if (!outcomeId) return gain;
+  if (outcomeId === 'failure') return {};
+  if (outcomeId === 'poor') {
+    for (const k of Object.keys(gain)) {
+      if (k in COUNTER_KEYS) continue;
+      gain[k] = k === main ? Math.max(1, Math.floor(gain[k] / 2)) : Math.floor(gain[k] / 2);
+    }
+  }
+  if (outcomeId === 'excellent' && main) gain[main] += 1;
+  // A gain halved down to nothing is left out (so the screen doesn't show "+0").
+  return Object.fromEntries(Object.entries(gain).filter(([, n]) => n !== 0));
+}
+const COUNTER_KEYS = Object.fromEntries(data.counters.map((c) => [c.key, true]));
+
+// ---------------------------------------------------------------- classes this year
+
+const classRecord = (s, id) => s.college.classes.filter((c) => c.id === id).at(-1);
+export const passedClass = (s, id) => s.college.classes.some((c) => c.id === id && c.passed);
+const doneThisYear = (s) => s.college.log.filter((e) => e.year === s.college.year && e.kind === 'activity');
+export const classTakenThisYear = (s) => doneThisYear(s).some((e) => e.act.cat === 'classes');
+export const hasProject = (s, type) => s.projects.some((p) => p.type === type);
+
+// A class you could still sign up for this year (ignoring Time).
+function classOpen(s, act) {
+  return (
+    !passedClass(s, act.id) &&
+    !s.college.usedThisYear.includes(act.id) &&
+    (!act.years || act.years.includes(s.college.year)) &&
+    (act.after ?? []).every((id) => passedClass(s, id))
+  );
+}
+
+// Time held back for this year's class: the Time of the shortest class you could
+// still take (0 once you have taken one, or when none is open).
+export function heldTime(s) {
+  if (classTakenThisYear(s)) return 0;
+  const open = data.activities.filter((a) => a.cat === 'classes' && classOpen(s, a));
+  return open.length ? Math.min(...open.map((a) => a.time)) : 0;
 }
 
 // ---------------------------------------------------------------- years
 
 // Call when a year begins (the college screen calls it on the first visit too).
-// Safe to call twice: it only pays once per year.
+// Safe to call twice. Returns the news: [{ kind, ... }].
 export function startYear(s) {
   const c = s.college;
   if (c.startedYear === c.year) return [];
   c.startedYear = c.year;
-  c.timeLeft = finance(s).freeTime;
+  c.timeLeft = data.college.timePerYear;
   c.usedThisYear = [];
-  c.eventDone = false;
+  c.activityEvents = 0;
+  c.billPaid = false;
 
-  const paid = [];
-  const job = finance(s).lockedJob;
-  if (job) {
-    // The job pays at the start of the year, so the money can be spent this year.
-    applyEffect(s, { money: job.money });
-    paid.push({ year: c.year, kind: 'job', time: job.time, money: job.money });
+  const news = [];
+  if (c.year > 1) {
+    // A loan from a friend comes due first (the Borrow Money skill).
+    if (s.debt > 0) {
+      const amount = s.debt;
+      const paid = Math.min(amount, s.stats.money);
+      s.debt = 0;
+      applyEffect(s, { money: -paid });
+      const lost = paid < amount && loseSkill(s, 'borrowMoney');
+      news.push({ year: c.year, kind: 'repaid', amount, paid, lost });
+    }
+    const got = applyEffect(s, { energy: data.college.summerEnergy }).energy ?? 0;
+    if (got) news.push({ year: c.year, kind: 'summer', energy: got });
+    // Starting money covers year 1. Money from family arrives in years 2 to 4.
+    const allowance = finance(s).moneyPerYear;
+    if (allowance > 0) {
+      applyEffect(s, { money: allowance });
+      news.push({ year: c.year, kind: 'allowance', money: allowance });
+    }
   }
-  // Starting money covers year 1. "Money per year" arrives in years 2 to 4.
-  const allowance = finance(s).moneyPerYear;
-  if (c.year > 1 && allowance > 0) {
-    applyEffect(s, { money: allowance });
-    paid.push({ year: c.year, kind: 'allowance', money: allowance });
-  }
-  c.log.push(...paid);
-  syncSkills(s); // a year of work can earn a skill (Side Hustle)
-  return paid;
+  c.log.push(...news);
+  syncSkills(s);
+  return news;
 }
 
-// Next year, or graduation after the last one.
+// This year's bills, and what would happen if you paid them now.
+export function billStatus(s) {
+  const bill = finance(s).bill;
+  const short = Math.max(0, bill - s.stats.money);
+  const help = familyHelpLeft(s);
+  return { bill, short, canPay: short === 0, help, endsRun: short > 0 && help <= 0, paid: s.college.billPaid };
+}
+
+// Can the year end? Not before a class (if one is open).
+export function endYearStatus(s) {
+  const needsClass = heldTime(s) > 0;
+  return { ok: !needsClass, why: needsClass ? 'Take at least one class this year.' : '', ...billStatus(s) };
+}
+
+/*
+  Pay the year's bills (tuition, books, rent). Returns payRequired's answer:
+    { paid: true }  { paid: true, helped: n }  { paid: false, brokeOut: true }
+  When nobody can cover it, college ends here (s.college.failed = 'money').
+*/
+export function payBills(s) {
+  const c = s.college;
+  if (c.billPaid) return { paid: true, already: true };
+  const bill = finance(s).bill;
+  const out = payRequired(s, bill, `Year ${c.year} bills`);
+  c.billPaid = out.paid;
+  c.log.push({ year: c.year, kind: 'bill', amount: bill, ...out });
+  if (!out.paid) {
+    c.failed = 'money';
+    s.phase = 'ending';
+    record(s, 'failedCollege', 'Could not pay for college');
+  }
+  syncSkills(s);
+  return { ...out, bill };
+}
+
+// Next year, or after the last one: graduation, or failing out.
+// Returns { graduated, failed, news }.
 export function finishYear(s) {
   const c = s.college;
+  // Under 2.0: Academic Probation. It lifts as soon as the GPA is back up.
+  c.probation = gpa(s) < data.grades.probationBelow;
   if (c.year >= data.college.years) {
+    if (c.probation) {
+      c.failed = 'gpa';
+      s.phase = 'ending';
+      record(s, 'failedCollege', `GPA ${gpa(s).toFixed(2)}`);
+      return { graduated: false, failed: 'gpa', news: [] };
+    }
     s.phase = 'graduation';
     syncSkills(s); // graduation-day skills (Academic Honors) and Poor Academic Record
-    record(s, 'graduated');
-    if (s.counters.grades < data.college.probationBelowGrades) record(s, 'graduatedPoorStanding');
-    return { graduated: true };
+    record(s, 'graduated', `GPA ${gpa(s).toFixed(2)}`);
+    const st = standing(s).id;
+    if (st === 'excellence') record(s, 'graduatedHonors');
+    if (st === 'good') record(s, 'graduatedGoodStanding');
+    if (st === 'poor') record(s, 'graduatedPoorStanding');
+    return { graduated: true, failed: null, news: [] };
   }
   c.year += 1;
-  const paid = startYear(s);
-  return { graduated: false, paid };
+  return { graduated: false, failed: null, news: startYear(s) };
 }
 
 // ---------------------------------------------------------------- activities
@@ -150,94 +283,158 @@ export function finishYear(s) {
 /*
   Can the player take this activity right now? Returns:
     ok        true or false
-    why       short reason when not ok ('Done this year', 'Not enough time', ...)
-    kind      'done' | 'year' | 'needs' | 'offer' | 'time' | 'money' (for styling)
-    money     how much money it will change (internships depend on the offer)
-    offer     the internship offer (internship only)
+    why       short reason when not ok
+    kind      'done' | 'passed' | 'year' | 'needs' | 'class' | 'time' | 'money' | 'rest'
+    money     what it does to your money (0 for a job paid by result: see act.pay)
+    sides     the die (0 = not rolled), bonus (rollBonus), twice (two dice)
+    tired     true if you don't have the Energy for it (the roll suffers)
+    grade     the grade you got, for a class you have taken
 */
 export function activityStatus(s, act) {
   const c = s.college;
-  const offer = act.id === 'internship' ? internshipOffer(s) : null;
-  const money = offer ? offer.money : act.money;
-  const base = { act, money, offer, twice: act.rolled && rollsTwice(s, act.id) };
+  const sides = act.difficulty ? data.difficulty[act.difficulty].sides : 0;
+  const last = act.cat === 'classes' ? classRecord(s, act.id) : null;
+  const base = {
+    act,
+    money: act.money ?? 0,
+    sides,
+    bonus: sides ? rollBonus(s, act) : { total: 0, parts: [] },
+    twice: Boolean(sides) && rollsTwice(s, act),
+    tired: (act.energy ?? 0) < 0 && s.stats.energy < -act.energy,
+    grade: last?.grade ?? null,
+  };
   const no = (kind, why) => ({ ...base, ok: false, kind, why });
 
-  if (data.college.oncePerYear && c.usedThisYear.includes(act.id)) return no('done', 'Done this year');
+  if (last?.passed) return no('passed', `Passed: ${gradeLetter(last.grade)} (${last.grade.toFixed(1)})`);
+  if (c.usedThisYear.includes(act.id)) return no('done', last ? `Failed this year. Retake it next year.` : 'Done this year');
   if (act.years && !act.years.includes(c.year)) {
-    return no('year', `Years ${act.years[0]} to ${act.years.at(-1)}`);
+    return no('year', `${act.years.map((y) => data.college.yearNames[y - 1]).join(' and ')} year only`);
   }
+  const before = (act.after ?? []).filter((id) => !passedClass(s, id));
+  if (before.length) return no('needs', `Pass ${before.map((id) => activityById(id).name).join(' and ')} first`);
   const miss = missing(s, act.needs);
   if (miss.length) {
-    return no('needs', miss.map((m) => `Needs ${label(m.key)} ${m.need} (you have ${m.have})`).join('. '));
+    return no('needs', `Needs ${miss.map((m) => `${label(m.key)} ${m.key === 'gpa' ? m.need.toFixed(1) : m.need}`).join(', ')}`);
   }
-  if (offer && !offer.offer) {
-    return no('offer', `No offers yet: Projects + Charisma is ${offer.score}, offers start at ${offer.next.minScore}`);
+  if (act.needsProject && !act.needsProject.some((type) => hasProject(s, type))) {
+    return no('needs', `Needs ${act.needsProjectText ?? `a finished ${act.needsProject.map((type) => byId(data.projects, type).name).join(' or ')}`}`);
   }
-  if (act.time > c.timeLeft) return no('time', `Needs ${act.time} time (${c.timeLeft} left)`);
-  if (money < 0 && s.stats.money + money < 0) {
-    return no('money', `Needs ${-money} money (you have ${s.stats.money})`);
+  if (act.time > c.timeLeft) return no('time', `Needs ${act.time} Time (${c.timeLeft} left)`);
+  if (act.cat !== 'classes' && c.timeLeft - act.time < heldTime(s)) {
+    return no('class', `Keep ${heldTime(s)} Time for this year's class`);
   }
+  if (base.money < 0 && s.stats.money + base.money < 0) {
+    return no('money', `Needs ${moneyText(-base.money)} (you have ${moneyText(s.stats.money)})`);
+  }
+  // Out of Energy: rest before anything demanding. A class can always be attended.
+  if (mustRest(s) && (act.energy ?? 0) < 0 && act.cat !== 'classes') return no('rest', 'Out of Energy. Rest first.');
   return { ...base, ok: true, why: '' };
 }
 
-const LABELS = Object.fromEntries(
-  [...data.stats, data.maxEnergy, ...data.counters].map((x) => [x.key, x.label]),
-);
-function label(key) {
-  return LABELS[key] ?? key;
+// Add a finished project to the Inventory. Returns the project and what it is worth.
+function addProject(s, type, quality, difficulty) {
+  const def = byId(data.projects, type);
+  const points = data.projectPoints[difficulty ?? def.difficulty ?? 'easy'][quality];
+  const users = rank(quality) >= rank(data.projectUsersFrom) ? 1 : 0;
+  const project = { type, quality, year: s.college?.year ?? 0, points, users };
+  s.projects.push(project);
+  const key = projectKey(project);
+  if (!s.unreadItems.includes(key)) s.unreadItems.push(key); // "new" in the watch's Inventory
+  record(s, 'projectDone', `${def.name}, ${data.qualityNames[quality]}`);
+  if (users) record(s, 'projectShipped', def.name);
+  return project;
 }
+// How projects stack in the Inventory: by type and quality.
+export const projectKey = (p) => `project:${p.type}:${p.quality}`;
 
 /*
-  Do an activity: spend the time, roll the dice, add the gains.
-  Returns what happened, for the screen to show:
-    { act, dice: [4] or [2, 6], kept: 6, result: { label, mainDelta }, effect, offer }
+  Do an activity: spend the Time, roll, add the gains.
+    mods   from an activity event's reply: { rollBonus, time, label, committed }
+  Returns what happened, for the screen to show (also pushed to s.college.log).
   Throws if the activity can't be taken (the screen greys those out first).
 */
-export function doActivity(s, activityId, rng = Math.random) {
-  const act = byId(data.activities, activityId);
+export function doActivity(s, activityId, rng = Math.random, mods = {}) {
+  const act = activityById(activityId);
   const status = activityStatus(s, act);
-  if (!status.ok) throw new Error(`Can't do ${act.name}: ${status.why}`);
+  // You were already committed when an event inside the activity cost you Energy or money.
+  const committed = mods.committed && (status.kind === 'rest' || status.kind === 'money');
+  if (!status.ok && !committed) throw new Error(`Can't do ${act.name}: ${status.why}`);
 
   const c = s.college;
-  c.timeLeft -= act.time;
+  const time = act.time + (mods.time ?? 0);
+  c.timeLeft -= Math.min(time, c.timeLeft);
   c.usedThisYear.push(act.id);
 
-  const gain = { ...act.gain };
+  // The roll.
   let dice = [];
   let kept = null;
-  let result = null;
-  if (act.rolled) {
-    dice = status.twice ? [rollDie(rng), rollDie(rng)] : [rollDie(rng)];
+  let final = null;
+  let outcome = null;
+  let grade = null;
+  const parts = [...status.bonus.parts];
+  if (mods.rollBonus) parts.push({ label: mods.label ?? 'Your choice', amount: mods.rollBonus });
+  if (status.sides && status.tired) parts.push({ label: 'Too tired', amount: data.college.tiredRoll });
+  const bonus = parts.reduce((sum, p) => sum + p.amount, 0);
+  if (status.sides) {
+    dice = status.twice ? [rollDie(rng, status.sides), rollDie(rng, status.sides)] : [rollDie(rng, status.sides)];
     kept = Math.max(...dice);
-    result = diceResult(kept);
-    // A flop can't make a gain negative: Users +1 with a flop is +0.
-    gain[act.main] = Math.max(0, gain[act.main] + result.mainDelta);
-    c.rolls.push({ year: c.year, activity: act.id, die: kept });
+    final = Math.max(0, kept + bonus);
+    if (act.cat === 'classes') {
+      grade = gradeFor(final, status.sides);
+      outcome = outcomeById(data.grades.outcomes.find((o) => grade >= o.from).outcome);
+      c.classes.push({ id: act.id, grade, year: c.year, passed: grade >= data.grades.pass });
+    } else {
+      outcome = outcomeFor(final, status.sides);
+    }
   }
 
-  const effect = { ...gain };
-  if (status.money) effect.money = status.money;
+  // What it gives.
+  const effect = { ...gainFor(act, outcome?.id) };
+  const money = act.pay ? act.pay[outcome.id] : status.money;
+  if (money) effect.money = money;
+  if (act.energy) effect.energy = act.energy;
+
+  // A project to show for it (a project activity, or one that `makes` something).
+  let project = null;
+  const makes = act.cat === 'projects' ? act.id : act.makes;
+  const madeIt = outcome ? rank(outcome.id) >= rank(act.cat === 'projects' || act.cat === 'classes' ? 'poor' : 'satisfactory') : true;
+  if (makes && outcome && madeIt) {
+    project = addProject(s, makes, outcome.id, act.cat === 'projects' ? act.difficulty : undefined);
+    effect.projects = (effect.projects ?? 0) + project.points;
+    if (project.users) effect.users = (effect.users ?? 0) + project.users;
+  }
+
   const applied = applyEffect(s, effect);
 
-  // The score ledger (engine/score.js): what this activity will be worth in 1.8.
+  // A skill for doing it well. Never announced ahead of time.
+  let awarded = null;
+  if (act.award && outcome && rank(outcome.id) >= rank(act.award.atLeast) && gainSkill(s, act.award.skill)) awarded = act.award.skill;
+
+  // The score ledger (engine/score.js): what this will be worth in 1.8.
   record(s, 'activityDone', act.name);
   recordAttributeGains(s, applied, act.name);
-  if (act.id === 'classes' && kept === data.dice.sides) record(s, 'classExcellent', act.name);
-  if (act.id === 'classes' && kept === 1) record(s, 'classFailed', act.name);
-  if (act.id === 'personalProject') record(s, 'projectDone');
-  if (act.id === 'shipIt') record(s, 'projectShipped');
-  if (act.id === 'internship') record(s, 'internshipDone', status.offer?.label ?? '');
+  if (act.cat === 'classes' && outcome.id === 'excellent') record(s, 'classExcellent', act.name);
+  if (act.cat === 'classes' && outcome.id === 'failure') record(s, 'classFailed', act.name);
+  if (act.cat === 'internships' && outcome?.id !== 'failure') record(s, 'internshipDone', act.name);
 
   const done = {
     year: c.year,
     kind: 'activity',
     id: act.id,
     act,
+    time,
     dice,
     kept,
-    result,
+    sides: status.sides,
+    bonus,
+    bonusParts: parts,
+    final,
+    outcome,
+    grade,
+    tired: status.tired,
     effect: applied,
-    offer: status.offer,
+    project,
+    awarded,
     facts: act.facts ?? [],
   };
   c.log.push(done);
@@ -245,47 +442,86 @@ export function doActivity(s, activityId, rng = Math.random) {
   return done;
 }
 
+// ---------------------------------------------------------------- borrowing in college
+
+// Borrow Money in college: once a year, a friend lends you money. It comes due
+// when the next year starts (or out of your first paycheck after graduation).
+export function borrowStatus(s) {
+  if (!hasSkill(s, 'borrowMoney')) return { has: false, ok: false, why: '', amount: 0 };
+  const e = skillById('borrowMoney').effect;
+  const amount = Math.min(e.max, e.base + Math.floor(s.stats.charisma / e.perCharisma));
+  const why = s.debt > 0 ? `You still owe ${moneyText(s.debt)}` : s.college.borrowedYear === s.college.year ? 'Once a year' : '';
+  return { has: true, ok: !why, why, amount };
+}
+
+export function borrow(s) {
+  const st = borrowStatus(s);
+  if (!st.ok) throw new Error(`Can't borrow: ${st.why || 'no Borrow Money skill'}`);
+  s.college.borrowedYear = s.college.year;
+  s.debt = st.amount;
+  applyEffect(s, { money: st.amount }); // also sets Outstanding Debt (syncSkills)
+  s.college.log.push({ year: s.college.year, kind: 'borrowed', amount: st.amount });
+  return st.amount;
+}
+
 // ---------------------------------------------------------------- events
 
-// Pick the year's event: one not seen yet whose requirements are met.
-export function drawEvent(s, rng = Math.random) {
-  const pool = data.collegeEvents.filter(
-    (e) => !s.eventsSeen.includes(e.id) && missing(s, e.needs).length === 0,
-  );
-  if (pool.length === 0) return null;
-  const ev = pool[Math.floor(rng() * pool.length)];
-  s.eventsSeen.push(ev.id);
-  return ev;
-}
+export const yearEndEvents = events.yearEndEvents;
+export const activityEvent = events.activityEvent;
 
 /*
   What a reply would do, before choosing it:
     effect    what actually happens (the bad side removed for P types)
     ignored   the bad side that P ignores ({} if none)
-    ok        false if it costs money the player doesn't have
+    shown     false for a reply you haven't unlocked (it isn't drawn at all)
+    ok        false if it costs money or Time you don't have, or a hidden condition blocks it
+  `act` is the activity, for an event inside one.
 */
-export function eventChoiceStatus(s, ev, index) {
+export function eventChoiceStatus(s, ev, index, act = null) {
   const choice = ev.choices[index];
   const effect = {};
   const ignored = {};
   const skip = ignoresDownsides(s);
-  for (const [key, amount] of Object.entries(choice.effect)) {
+  for (const [key, amount] of Object.entries(choice.effect ?? {})) {
     if (skip && amount < 0) ignored[key] = amount;
     else effect[key] = amount;
   }
+  const open = events.choiceOpen(s, choice);
   const money = effect.money ?? 0;
-  const ok = !(money < 0 && s.stats.money + money < 0);
-  return {
-    choice,
-    effect,
-    ignored,
-    roll: choice.roll ?? null,
-    ok,
-    why: ok ? '' : `Needs ${moneyText(-money)} (you have ${moneyText(s.stats.money)})`,
-  };
+  let why = open.why;
+  if (!why && money < 0 && s.stats.money + money < 0) why = `Needs ${moneyText(-money)} (you have ${moneyText(s.stats.money)})`;
+  // Extra Time a reply costs must fit, and outside a class it can't use the Time kept for this year's class.
+  if (!why && choice.time && act && s.college.timeLeft - act.time - choice.time < (act.cat === 'classes' ? 0 : heldTime(s))) why = 'No Time left for it';
+  return { choice, effect, ignored, roll: choice.roll ?? null, shown: open.shown, ok: open.shown && !why, why };
 }
 
-// The player replies. Returns { choice, die, success, effect, ignored, fact }.
+// Raise your lowest grade (a reply's gradeBoost). Returns the class record, or null.
+function boostLowestGrade(s, by) {
+  const lowest = [...s.college.classes].sort((a, b) => a.grade - b.grade)[0];
+  if (!lowest || lowest.grade >= 4) return null;
+  lowest.grade = Math.min(4, lowest.grade + by);
+  lowest.passed = lowest.grade >= data.grades.pass;
+  return lowest;
+}
+
+// Everything a reply does besides its effect: skills, a project, a better grade.
+// The reply's button never mentions the skills: they are discovered.
+export function applyChoiceExtras(s, choice) {
+  const out = {};
+  if (choice.skill) gainSkill(s, choice.skill);
+  if (choice.loseSkill) loseSkill(s, choice.loseSkill);
+  if (choice.project) {
+    out.project = addProject(s, choice.project.type, choice.project.quality);
+    applyEffect(s, { projects: out.project.points, users: out.project.users });
+  }
+  if (choice.gradeBoost) out.boosted = boostLowestGrade(s, choice.gradeBoost);
+  syncSkills(s);
+  return out;
+}
+export const applyChoiceSkills = applyChoiceExtras; // the career's events use the same rule
+
+// The player replies to an end-of-year event.
+// Returns { choice, die, success, effect, ignored, fact, project, boosted }.
 export function chooseEvent(s, ev, index, rng = Math.random) {
   const st = eventChoiceStatus(s, ev, index);
   if (!st.ok) throw new Error(`Can't choose "${st.choice.label}": ${st.why}`);
@@ -297,8 +533,7 @@ export function chooseEvent(s, ev, index, rng = Math.random) {
     success = die >= st.roll.atLeast;
   }
   const applied = success ? applyEffect(s, st.effect) : {};
-  if (success) applyChoiceSkills(s, st.choice);
-  s.college.eventDone = true;
+  const extras = success ? applyChoiceExtras(s, st.choice) : {};
   record(s, 'eventAnswered', ev.name);
   recordAttributeGains(s, applied, ev.name);
 
@@ -314,19 +549,36 @@ export function chooseEvent(s, ev, index, rng = Math.random) {
     effect: applied,
     ignored: st.ignored,
     fact: ev.fact,
+    ...extras,
   };
   s.college.log.push(out);
   return out;
 }
 
-// A reply can hand out a skill or take one away (events.js: skill, loseSkill).
-// The reply's button never says so: skills are discovered, not advertised.
-export function applyChoiceSkills(s, choice) {
-  if (choice.skill) gainSkill(s, choice.skill);
-  if (choice.loseSkill) loseSkill(s, choice.loseSkill);
-}
-
-// True when the player would graduate with a Poor Academic Record right now.
-export function academicRisk(s) {
-  return s.counters.grades < data.college.probationBelowGrades;
+// The player replies to an event inside an activity. Returns the same as
+// chooseEvent plus `mods`, to hand to doActivity: { rollBonus, time, label }.
+export function chooseActivityEvent(s, ev, index, act) {
+  const st = eventChoiceStatus(s, ev, index, act);
+  if (!st.ok) throw new Error(`Can't choose "${st.choice.label}": ${st.why}`);
+  const applied = applyEffect(s, st.effect);
+  const extras = applyChoiceExtras(s, st.choice);
+  record(s, 'eventAnswered', ev.name);
+  const out = {
+    year: s.college.year,
+    kind: 'event',
+    inside: act.id,
+    id: ev.id,
+    event: ev,
+    choice: st.choice,
+    index,
+    die: null,
+    success: true,
+    effect: applied,
+    ignored: st.ignored,
+    fact: ev.fact,
+    mods: { rollBonus: st.choice.rollBonus ?? 0, time: st.choice.time ?? 0, label: ev.name, committed: true },
+    ...extras,
+  };
+  s.college.log.push(out);
+  return out;
 }

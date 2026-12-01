@@ -54,6 +54,9 @@ import { setNoteClick, dismissNotes } from './skillNotes.js';
 import { openDictionary } from './dictionaryView.js';
 import { tagsOf } from './dictionaryModel.js';
 import { showScreen, currentScreen } from './router.js';
+import { holdGame, releaseGame } from './pause.js';
+import { projectStacks } from './collegeParts.js';
+import { projectKey } from '../engine/college.js';
 
 const h = escapeHtml;
 
@@ -91,6 +94,7 @@ export function openApps({ app = 'home', skill = null } = {}) {
   if (!canOpen()) return;
   if (ui) closeApps();
   dismissNotes(); // you are looking at the watch now: the "new skill" note has done its job
+  holdGame('apps'); // a challenge that is running waits while the apps are open
   ui = { app, skill, item: 0, find: null, scroll: 0, pan: { x: 0, y: 0 } };
   if (skill) markRead(state, skill);
   layer = enterWatchApps();
@@ -112,6 +116,7 @@ function closeApps() {
   document.querySelector('.watch-backdrop').removeEventListener('click', closeApps);
   leaveWatchApps();
   refreshWatchBadge();
+  releaseGame('apps');
   ui = null;
   layer = null;
   drag = null;
@@ -133,14 +138,28 @@ const matches = (text) => !ui.find || text.toLowerCase().includes(ui.find.trim()
 
 const skills = () => heldSkills(state).reverse(); // newest first
 
-// The items you carry, the same ones stacked: [{ item, count }]. (Version 1.3:
-// projects will stack by type and quality here, not only by id.)
+// What the Inventory holds, the same things stacked: [{ item, count }].
+// Shop items stack by id. Finished projects (Version 1.3) stack by type and
+// quality, so "Small Video Game (Good)" and "(Rough)" are two stacks.
 function stacks() {
   const out = [];
   for (const id of state.career.items) {
     const found = out.find((s) => s.item.id === id);
     if (found) found.count += 1;
     else out.push({ item: byId(data.items, id), count: 1 });
+  }
+  for (const p of projectStacks(state)) {
+    const users = state.projects.some((x) => projectKey(x) === p.key && x.users);
+    out.push({
+      count: p.count,
+      item: {
+        id: p.key,
+        name: `${p.def.name} (${p.qualityName})`,
+        icon: p.def.icon,
+        art: p.def.art,
+        text: `A finished project. It adds to your Portfolio${users ? ', and real people use it' : ''}.`,
+      },
+    });
   }
   return out;
 }
@@ -439,8 +458,9 @@ function onClick(e) {
   if (app === 'mute') { setMuted(!isMuted()); return draw(); }
   if (app === 'dictionary') {
     // The Dictionary takes the whole screen; the apps come back when it closes.
+    holdGame('dictionary'); // keep a challenge paused while the Dictionary is open
     closeApps();
-    return openDictionary({ start: { section: 'skills' }, onClose: () => openApps() });
+    return openDictionary({ start: { section: 'skills' }, onClose: () => { openApps(); releaseGame('dictionary'); } });
   }
   ui.app = app;
   ui.skill = null;

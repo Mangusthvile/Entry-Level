@@ -4,14 +4,20 @@
     npm run sim                              the "balanced" build, 2000 runs
     npm run sim -- --build classesOnly       another build (see scripts/sim-builds.js)
     npm run sim -- --all                     every build, one line each
-    npm run sim -- --stats knowledge=6,projects=4,clubs=2
+    npm run sim -- --stats knowledge=6,projects=4,clubs=2,gpa=3.2
                                              one exact character instead of a build
     npm run sim -- --boss techInterview      only that fight, at full Energy
     npm run sim -- --log                     also print run 1, fight by fight
     npm run sim -- --help                    every option
 
   Nobody clicks in a simulation, so it plays by simple fixed rules:
-    prep     Rest if Energy is under 75% (change with --rest-below). Otherwise raise the stat behind your best
+    college  The build's four-year plan, played by the shared autoplayer
+             (src/engine/collegeAuto.js): it also takes jobs for the bills, rests
+             when it is out of Energy and takes the one class a year that is
+             required. A run that fails college (GPA under 2.0 after Senior year,
+             or a bill nobody could pay) never reaches the career: it is counted
+             and shown as "failed college".
+    prep    Rest if Energy is under 75% (change with --rest-below). Otherwise raise the stat behind your best
              hit on this boss: Polish Portfolio if it's weak to Show Portfolio and
              you have it, Coffee Chat if it's weak to Teammate and you have one,
              else Practice.
@@ -20,7 +26,8 @@
              Duck at the start, Day Off when 25 or more below max Energy, and
              Mentor Call when the next hit would drop you under 30%.
     events   Career events are off unless --events (then a random reply).
-             College events always get a random reply.
+             College events always happen. They get a random reply, unless the
+             build says otherwise (`reply` in scripts/sim-builds.js).
     --real   Plays like a real player: items and career events both on. The
              Stage 7 balance targets are judged this way.
 */
@@ -29,10 +36,12 @@ import { data, byId } from '../src/data/index.js';
 import { createState, lettersFromCode } from '../src/state.js';
 import * as college from '../src/engine/college.js';
 import * as battle from '../src/engine/battle.js';
+import { autoYear } from '../src/engine/collegeAuto.js';
 import { syncSkills, hasHidden } from '../src/engine/skills.js';
 import * as career from '../src/engine/career.js';
 import { makeRng } from '../src/engine/rng.js';
-import { BUILDS, DEFAULT_CHARACTER } from './sim-builds.js';
+import { moneyText } from '../src/ui/format.js';
+import { BUILDS, DEFAULT_CHARACTER, randomPlan } from './sim-builds.js';
 
 // ---------------------------------------------------------------- options
 
@@ -41,11 +50,16 @@ npm run sim -- [options]
 
   --build NAME       a named build: ${Object.keys(BUILDS).join(', ')}
   --all              run every build and print one line each
-  --stats LIST       an exact character instead of a build, e.g.
+  --stats LIST       an exact character instead of a build (no college is played), e.g.
                      knowledge=6,charisma=3,experience=2,discipline=1,
                      creativity=2,adaptability=1,maxEnergy=72,
-                     projects=4,grades=5,clubs=2,internships=1,users=1,aiShortcuts=0
-                     (anything left out keeps its starting value)
+                     projects=4,clubs=2,internships=1,friends=1,users=1,aiShortcuts=0,
+                     gpa=3.2,classesPassed=6
+                     (anything left out keeps its starting value. projects is the
+                     Portfolio strength. gpa is 0 to 4: 3.5 or more graduates with
+                     Academic Honors, under 2.5 with a Poor Academic Record; left
+                     out, there is no record either way. classesPassed 5 or more
+                     gives Fundamentals.)
   --interest ID      games or software
   --finance ID       ${data.financeTiers.map((t) => t.id).join(', ')}
   --type CODE        a personality type, e.g. ENFP, or "mix": every run uses
@@ -55,7 +69,9 @@ npm run sim -- [options]
   --rest-below N     prep Rests while Energy is under N% of max (default 75)
   --seed N           the same seed gives the same numbers every time
   --items            buy and use shop items (off by default)
-  --events           career events between bosses (off by default)
+  --events           career events between bosses (off by default; college
+                     events always happen, with a random reply unless the build
+                     has its own way of replying)
   --real             play like a real player: --items and --events together
                      (the Stage 7 targets are judged this way)
   --log              print run 1 in full, fight by fight
@@ -91,15 +107,28 @@ function parseArgs(argv) {
   return o;
 }
 
+// Names --stats understood before Version 1.3, and what to type now.
+const OLD_STATS = {
+  grades: 'Coursework became real class grades in Version 1.3. Use gpa=3.2 (0 to 4) and classesPassed=6 instead.',
+  skill: 'Use knowledge instead.',
+  portfolio: 'Use projects instead (the Portfolio strength).',
+  network: 'Use charisma instead.',
+};
+
 function parseStats(text) {
-  const known = new Set([...Object.keys(data.startingStats), 'money', 'energy', ...data.counters.map((c) => c.key)]);
+  // gpa and classesPassed are not kept anywhere: they are worked out from the
+  // class records (engine/values.js), so statsCharacter writes records to match.
+  const known = new Set([...Object.keys(data.startingStats), 'money', 'energy', ...data.counters.map((c) => c.key), 'gpa', 'classesPassed']);
   const out = {};
   for (const pair of text.split(',')) {
     const [k, v] = pair.split('=').map((x) => x.trim());
+    if (OLD_STATS[k]) fail(`"${k}" is gone. ${OLD_STATS[k]}`);
     if (!known.has(k)) fail(`Unknown stat "${k}". Known: ${[...known].join(', ')}`);
     if (!(Number(v) >= 0)) fail(`${k} needs a number, got "${v}"`);
     out[k] = Number(v);
   }
+  if (out.gpa > 4) fail('gpa goes from 0 to 4');
+  if (out.classesPassed !== undefined && !Number.isInteger(out.classesPassed)) fail('classesPassed needs a whole number');
   return out;
 }
 
@@ -128,42 +157,69 @@ function newState(c) {
   return createState({ name: 'Sim', interest: c.interest, finance: c.finance, personality: lettersFromCode(c.type) });
 }
 
-// Play four years of college with the build's plan. Returns plan items skipped.
+// How a build answers college events (`reply` in scripts/sim-builds.js).
+// The autoplayer hands over the event and the replies that can be chosen.
+function replyFor(build, rng) {
+  const random = (open) => open[Math.floor(rng() * open.length)];
+  const how = build.reply ?? 'random';
+  if (how === 'first') return (ev, open) => open[0];
+  if (how === 'ai') {
+    return (ev, open) => {
+      const ai = open.find((i) => (ev.choices[i].effect?.aiShortcuts ?? 0) > 0);
+      return ai ?? random(open);
+    };
+  }
+  if (how !== 'random') throw new Error(`A build's reply must be 'random', 'first' or 'ai', not "${how}".`);
+  return (ev, open) => random(open);
+}
+
+/*
+  Play college with the build's plan, a year at a time, through the shared
+  autoplayer (src/engine/collegeAuto.js). It stops at graduation, or when
+  college fails (s.college.failed is then 'gpa' or 'money').
+  Returns the plan entries that couldn't be taken, as "smallGame (year 2)".
+*/
 function playCollege(s, build, rng) {
   const skipped = [];
+  const opts = { reply: replyFor(build, rng) };
+  const everything = data.activities.map((a) => a.id);
   s.phase = 'college';
-  college.startYear(s);
   for (let guard = 0; s.phase === 'college' && guard < 10; guard++) {
     const year = s.college.year;
-    if (build.years) {
-      for (const id of build.years[year - 1]) {
-        if (college.activityStatus(s, byId(data.activities, id)).ok) college.doActivity(s, id, rng);
-        else skipped.push(`${id} (year ${year})`);
-      }
+    if (build.plans === 'random') {
+      // Skipped entries mean nothing here: most of a random list never fits.
+      autoYear(s, randomPlan(everything, rng), rng, opts);
     } else {
-      for (;;) {
-        const open = data.activities.filter((a) => college.activityStatus(s, a).ok);
-        if (open.length === 0 || rng() < 0.1) break;
-        college.doActivity(s, open[Math.floor(rng() * open.length)].id, rng);
-      }
+      const out = autoYear(s, build.plans[year - 1] ?? [], rng, opts);
+      for (const entry of out.skipped) skipped.push(`${entry} (year ${year})`);
     }
-    const ev = college.drawEvent(s, rng);
-    if (ev) {
-      const ok = [0, 1].filter((i) => college.eventChoiceStatus(s, ev, i).ok);
-      college.chooseEvent(s, ev, ok[Math.floor(rng() * ok.length)], rng);
-    }
-    college.finishYear(s);
   }
   return skipped;
+}
+
+/*
+  Class records that give this GPA and this many passed classes (for --stats).
+  The GPA is the average of the grades, so every record simply gets the GPA as
+  its grade. A GPA needs at least one class, so there is always one record.
+*/
+function classRecords(gpaWanted = 3, passed = 1) {
+  const classes = data.activities.filter((a) => a.cat === 'classes');
+  const out = [];
+  for (let i = 0; i < Math.max(1, passed); i++) {
+    out.push({ id: classes[i % classes.length].id, grade: gpaWanted, year: 1 + (i % data.college.years), passed: gpaWanted >= data.grades.pass });
+  }
+  return out;
 }
 
 // An exact character from --stats (no college played).
 function statsCharacter(c, stats) {
   const s = newState(c);
-  for (const [k, v] of Object.entries(stats)) {
+  const { gpa, classesPassed, ...rest } = stats;
+  for (const [k, v] of Object.entries(rest)) {
     if (k in s.counters) s.counters[k] = v;
     else s.stats[k] = v;
   }
+  if (gpa !== undefined || classesPassed !== undefined) s.college.classes = classRecords(gpa, classesPassed);
   s.stats.energy = s.stats.maxEnergy;
   s.phase = 'graduation';
   return s;
@@ -230,9 +286,22 @@ function oneRun(o, build, rng, n) {
     skipped = playCollege(s, build, rng);
   }
   syncSkills(s);
-  const graduate = { stats: { ...s.stats }, counters: { ...s.counters }, skills: [...s.skills], poorRecord: hasHidden(s, 'poorAcademicRecord') };
-  career.startCareer(s);
+  const graduate = {
+    stats: { ...s.stats },
+    counters: { ...s.counters },
+    skills: [...s.skills],
+    poorRecord: hasHidden(s, 'poorAcademicRecord'),
+    gpa: college.gpaOrNull(s), // null = no classes at all (exact stats without a gpa)
+    classesTaken: s.college.classes.length,
+    classesPassed: college.valueOf(s, 'classesPassed'),
+    projects: s.projects.length,
+    familyHelp: s.familyHelpUsed,
+    year: s.college.year,
+  };
   const fights = [];
+  // Failed college: the run is over before the first boss.
+  if (s.college.failed) return { s, fights, skipped, graduate, failed: s.college.failed };
+  career.startCareer(s);
 
   if (o.boss) {
     fights.push(playFight(s, o.boss, o, rng));
@@ -264,7 +333,10 @@ function simulate(o, build) {
     endings: {},
     starsOfClears: 0,
     endedAt: {},
-    grad: { stats: {}, counters: {}, skills: {}, probation: 0 },
+    graduated: 0, // runs that finished college (the "At graduation" averages are over these)
+    failed: { gpa: 0, money: 0 }, // runs that didn't, by why
+    failedYear: 0, // the years those runs lasted, added up
+    grad: { stats: {}, counters: {}, skills: {}, probation: 0, gpa: 0, withGpa: 0, classesTaken: 0, classesPassed: 0, projects: 0, familyHelp: 0 },
     skipped: {},
     first: null,
   };
@@ -272,12 +344,25 @@ function simulate(o, build) {
     const run = oneRun(o, build, rng, n);
     if (n === 0) t.first = run;
     t.runs++;
-
-    for (const [k, v] of Object.entries(run.graduate.stats)) t.grad.stats[k] = (t.grad.stats[k] ?? 0) + v;
-    for (const [k, v] of Object.entries(run.graduate.counters)) t.grad.counters[k] = (t.grad.counters[k] ?? 0) + v;
-    for (const id of run.graduate.skills) t.grad.skills[id] = (t.grad.skills[id] ?? 0) + 1;
-    if (run.graduate.poorRecord) t.grad.probation++;
     for (const sk of new Set(run.skipped)) t.skipped[sk] = (t.skipped[sk] ?? 0) + 1;
+
+    // Failed college: counted, and nothing else to add up for this run.
+    if (run.failed) {
+      t.failed[run.failed]++;
+      t.failedYear += run.graduate.year;
+      continue;
+    }
+    t.graduated++;
+    const g = run.graduate;
+    for (const [k, v] of Object.entries(g.stats)) t.grad.stats[k] = (t.grad.stats[k] ?? 0) + v;
+    for (const [k, v] of Object.entries(g.counters)) t.grad.counters[k] = (t.grad.counters[k] ?? 0) + v;
+    for (const id of g.skills) t.grad.skills[id] = (t.grad.skills[id] ?? 0) + 1;
+    if (g.poorRecord) t.grad.probation++;
+    if (g.gpa !== null) { t.grad.gpa += g.gpa; t.grad.withGpa++; }
+    t.grad.classesTaken += g.classesTaken;
+    t.grad.classesPassed += g.classesPassed;
+    t.grad.projects += g.projects;
+    t.grad.familyHelp += g.familyHelp;
 
     for (const f of run.fights) {
       const sum = battle.summary(f);
@@ -356,19 +441,32 @@ function printFull(o, name, build, t) {
   console.log(`\nSimulating ${describe(o, name, build)}`);
   if (build?.about && !o.statsList) console.log(`  ${build.about}`);
 
-  // What the characters looked like at graduation.
+  // College: how many runs got through it.
+  const failed = t.failed.gpa + t.failed.money;
+  if (!o.statsList) {
+    console.log(`\nCollege:`);
+    console.log(`  Graduated: ${pctOf(t.graduated, t.runs)}`);
+    console.log(
+      `  Failed college: ${pctOf(failed, t.runs)}  (GPA under ${data.grades.probationBelow.toFixed(1)} after Senior year ${pctOf(t.failed.gpa, t.runs)} · could not pay the bills ${pctOf(t.failed.money, t.runs)})` +
+        (failed ? `. Those runs ended in year ${avg(t.failedYear, failed)} on average and never reached a boss.` : ''),
+    );
+  }
+
+  // What the characters looked like at graduation (only the runs that graduated).
   const g = t.grad;
-  const stat = (k) => `${data.stats.find((x) => x.key === k)?.label ?? 'Max Energy'} ${avg(g.stats[k], t.runs)}`;
-  const ctr = (k) => `${data.counters.find((x) => x.key === k).short} ${avg(g.counters[k], t.runs)}`;
-  console.log(`\nAt graduation (average):`);
+  const n = t.graduated;
+  const stat = (k) => `${data.stats.find((x) => x.key === k)?.label ?? 'Max Energy'} ${avg(g.stats[k], n)}`;
+  const ctr = (k) => `${data.counters.find((x) => x.key === k).short} ${avg(g.counters[k], n)}`;
+  console.log(`\nAt graduation (average${failed ? ' of the runs that graduated' : ''}):`);
   console.log(`  ${[...data.attributes.map((a) => a.key), 'maxEnergy', 'money'].map(stat).join(' · ')}`);
-  console.log(`  ${data.counters.map((c) => ctr(c.key)).join(' · ')}`);
-  const abil = data.skills.filter((k) => !k.acquisition.start && g.skills[k.id]).map((k) => `${k.name} ${pctOf(g.skills[k.id], t.runs)}`);
-  console.log(`  Skills at graduation: ${abil.join(' · ')}`);
-  console.log(`  Poor Academic Record (hidden): ${pctOf(g.probation, t.runs)}`);
+  console.log(`  GPA ${avg(g.gpa, g.withGpa, 2)} · Classes taken ${avg(g.classesTaken, n)}, passed ${avg(g.classesPassed, n)} · Projects finished ${avg(g.projects, n)} (Portfolio strength ${avg(g.counters.projects, n)}) · Family help used ${avg(g.familyHelp, n)} times`);
+  console.log(`  ${data.counters.filter((c) => c.key !== 'projects').map((c) => ctr(c.key)).join(' · ')}`);
+  const abil = data.skills.filter((k) => !k.acquisition.start && g.skills[k.id]).map((k) => `${k.name} ${pctOf(g.skills[k.id], n)}`);
+  console.log(`  Skills at graduation (share of graduates): ${abil.join(' · ')}`);
+  console.log(`  Poor Academic Record (hidden): ${pctOf(g.probation, n)}`);
   const sk = Object.entries(t.skipped).sort((a, b) => b[1] - a[1]);
   if (sk.length) {
-    console.log(`  Planned but couldn't be taken: ${sk.slice(0, 6).map(([k, v]) => `${k} ${pctOf(v, t.runs)}`).join(' · ')}`);
+    console.log(`  Planned but couldn't be taken (share of all runs): ${sk.slice(0, 6).map(([k, v]) => `${k} ${pctOf(v, t.runs)}`).join(' · ')}`);
   }
 
   // One row per boss.
@@ -393,11 +491,13 @@ function printFull(o, name, build, t) {
 
   if (!o.boss) {
     const e = t.endings;
-    console.log(`\nWhole runs:`);
+    console.log(`\nWhole runs (out of all ${t.runs}${failed ? ', failed college included' : ''}):`);
     console.log(`  Beat all five: ${pctOf(t.cleared, t.runs)}  (average stars ${avg(t.starsOfClears, t.cleared)} out of 15)`);
     console.log(`  Endings: best ${pctOf(e.best ?? 0, t.runs)} · neutral ${pctOf(e.neutral ?? 0, t.runs)} · bad ${pctOf(e.bad ?? 0, t.runs)}`);
     const ended = Object.entries(t.endedAt).sort((a, b) => byId(data.bosses, a[0]).number - byId(data.bosses, b[0]).number);
-    if (ended.length) console.log(`  Where the other runs ended: ${ended.map(([id, n]) => `${nameOf(id)} ${pctOf(n, t.runs)}`).join(' · ')}`);
+    const where = ended.map(([id, count]) => `${nameOf(id)} ${pctOf(count, t.runs)}`);
+    if (failed) where.unshift(`college ${pctOf(failed, t.runs)}`);
+    if (where.length) console.log(`  Where the other runs ended: ${where.join(' · ')}`);
   }
   console.log(`\n  With ${t.runs} runs, percentages can wobble by about ±${wobble(t.runs)} points between seeds.`);
   if (!o.log) console.log(`  Add --log to read run 1 fight by fight.\n`);
@@ -408,7 +508,28 @@ function printLog(t) {
   console.log(`\nRun 1 in full:`);
   const g = run.graduate;
   const has = g.skills.map((id) => byId(data.skills, id).name);
-  console.log(`  Graduated with ${data.attributes.map((a) => `${a.label} ${g.stats[a.key]}`).join(', ')}, Projects ${g.counters.projects}, Coursework ${g.counters.grades}, Max Energy ${g.stats.maxEnergy}, Money ${g.stats.money}.`);
+  // College, line by line: what was done and how it went.
+  for (const e of run.s.college.log) {
+    if (e.kind === 'activity') {
+      const bonus = e.bonus ? (e.bonus > 0 ? `+${e.bonus}` : e.bonus) : '';
+      const result = e.grade !== null ? `${college.gradeLetter(e.grade)} (${e.grade.toFixed(1)})` : e.outcome?.name;
+      const roll = e.sides ? `: d${e.sides} rolled ${e.dice.join(' and ')}${bonus}, ${result}` : '';
+      console.log(`    year ${e.year}  ${e.act.name}${roll}${e.project ? `, project finished (${data.qualityNames[e.project.quality]})` : ''}${e.awarded ? `, earned ${byId(data.skills, e.awarded).name}` : ''}`);
+    } else if (e.kind === 'event') {
+      console.log(`    year ${e.year}  event "${e.event.name}": ${e.choice.label}${e.success ? '' : ' (the roll failed)'}`);
+    } else if (e.kind === 'bill') {
+      console.log(`    year ${e.year}  bills of ${moneyText(e.amount)}: ${e.paid ? (e.helped ? `paid, family added ${moneyText(e.helped)}` : 'paid') : 'could not be paid'}`);
+    }
+  }
+  const gpaText = g.gpa === null ? 'no class record' : `GPA ${g.gpa.toFixed(2)}`;
+  const had = `${data.attributes.map((a) => `${a.label} ${g.stats[a.key]}`).join(', ')}, ${g.projects} projects (Portfolio strength ${g.counters.projects}), ${gpaText}, Max Energy ${g.stats.maxEnergy}, Money ${g.stats.money}`;
+  if (run.failed) {
+    const why = run.failed === 'gpa' ? `GPA under ${data.grades.probationBelow.toFixed(1)} after Senior year` : 'could not pay the bills';
+    console.log(`  Failed college in year ${g.year} (${why}) with ${had}.`);
+    console.log(`  Skills: ${has.join(', ')}. No fights.\n`);
+    return;
+  }
+  console.log(`  Graduated with ${had}.`);
   console.log(`  Skills: ${has.join(', ')}.${g.poorRecord ? ' Hidden: Poor Academic Record.' : ''}`);
   for (const f of run.fights) {
     const sum = battle.summary(f);
@@ -434,15 +555,17 @@ function stalledOf(t) {
 function printAll(o) {
   console.log(`\nEvery build · ${o.runs} runs each · seed ${o.seed} · ${o.items ? 'items on' : 'no items'} · ${o.events ? 'career events on' : 'no career events'}\n`);
   const ladderNums = [1, 2, 3, 4, 5];
-  const rows = [['build', 'beat all five', ...ladderNums.map((n) => `ended at ${n}`), 'avg stars', 'best', 'neutral', 'bad', 'fight length', 'stalled']];
+  const rows = [['build', 'failed college', 'beat all five',...ladderNums.map((n) => `ended at ${n}`), 'avg stars', 'best', 'neutral', 'bad', 'fight length', 'stalled']];
   for (const [name, build] of Object.entries(BUILDS)) {
     const t = simulate(o, build);
     const at = (n) => {
       const sum = Object.entries(t.endedAt).filter(([id]) => byId(data.bosses, id).number === n).reduce((a, [, v]) => a + v, 0);
       return sum ? pctOf(sum, t.runs) : '-';
     };
+    const failed = t.failed.gpa + t.failed.money;
     rows.push([
       name,
+      failed ? `${pctOf(failed, t.runs)} (gpa ${pctOf(t.failed.gpa, t.runs)}, money ${pctOf(t.failed.money, t.runs)})` : '-',
       pctOf(t.cleared, t.runs),
       ...ladderNums.map(at),
       avg(t.starsOfClears, t.cleared),
@@ -454,7 +577,8 @@ function printAll(o) {
     ]);
   }
   console.log(table(rows));
-  console.log(`\n  "ended at 2" means the run lost to boss 2. "avg stars" is out of 15, for runs that beat all five.`);
+  console.log(`\n  "failed college" runs never reached a boss: GPA under ${data.grades.probationBelow.toFixed(1)} after Senior year (gpa), or a bill nobody could pay (money).`);
+  console.log(`  Every percentage is out of all runs. "ended at 2" means the run lost to boss 2. "avg stars" is out of 15, for runs that beat all five.`);
   console.log(`  "fight length" is the average at 1x for bosses 1 to 5 (target ${data.fight.targetLengthSeconds.min} to ${data.fight.targetLengthSeconds.max}s). "stalled" is out of all fights.`);
   console.log(`  Each build uses its own finance tier (see scripts/sim-builds.js). Percentages wobble by about ±${wobble(o.runs)} points.\n`);
 }

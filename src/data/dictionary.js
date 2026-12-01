@@ -35,10 +35,41 @@ export const RULEBOOK = [
     id: 'college',
     name: 'College',
     text: [
-      'Four years. Each year you have 6 Time; some finances lock part of it into a job.',
-      'Spend Time on activities. Each one can be done once a year, and leftover Time is lost.',
-      'Rolled activities roll one die: 1 flops (the main gain drops by 1), 6 goes great (+1).',
-      'One event arrives at the end of each year, on your watch.',
+      'Four years, 8 Time each: one for every month from September to April. Pick a place on campus (Classes, Clubs, Projects, Internships, Socialize, Employment, Rest), then an activity from its list.',
+      'Every activity shows its Time, Money, Energy, difficulty and what it needs. Each can be done once a year. Leftover Time is lost.',
+      'You must take at least one class a year. A class takes 2 Time (3 for a hard one, 4 for the hardest), and until you take one you cannot spend the Time it needs.',
+      'Internships open in Junior and Senior year. At 0 Energy you must Rest before anything demanding.',
+      'About two events arrive at the end of each year, on your watch. Now and then one arrives inside an activity, before its roll.',
+    ],
+  },
+  {
+    id: 'dice',
+    name: 'Dice and results',
+    text: [
+      'Harder activities roll bigger dice: Easy d6, Moderate d8, Hard d12, Very Hard d20.',
+      'Your roll gets a bonus: half the average of the attributes the activity uses, +1 for each skill that fits it.',
+      'Roll plus bonus, as a share of the die, gives the result: Failure (under a quarter), Poor, Satisfactory (half), Good (three quarters), Excellent (the whole die or more).',
+      'A Failure gives nothing. A Poor result gives half. An Excellent one gives +1 extra. Doing something without the Energy for it takes 2 off the roll.',
+    ],
+  },
+  {
+    id: 'gpa',
+    name: 'Grades and GPA',
+    text: [
+      'A class grade is (roll + bonus) / the die x 4, rounded to the nearest 0.5. Under 1.0 fails the class; you can retake it another year.',
+      'Your GPA is the average of every class grade, failed ones included.',
+      'At graduation: 3.5 or more is Academic Excellence (honors), 3.0 Good Standing, 2.5 Satisfactory, 2.0 Poor Standing (it follows you into the job hunt).',
+      'Under 2.0 is Academic Probation. Still under 2.0 after Senior year, and you do not graduate: the run ends.',
+    ],
+  },
+  {
+    id: 'bills',
+    name: 'Bills and jobs',
+    text: [
+      'College costs money at the end of every year: $500 for Poor, $300 for Working Class, $200 for everyone else.',
+      'Family sends money at the start of years 2 to 4: nothing for Poor and Working Class, $100 Middle Class, $300 Upper Class, $600 the 1%.',
+      'Nobody is made to work. Jobs are in the Employment list: they pay Money and cost Time and Energy.',
+      'A bill you cannot pay is covered by family if they still can (see Money). If not, the run ends.',
     ],
   },
   {
@@ -133,11 +164,13 @@ export const TERMS = [
   { name: 'Passive skill', text: 'A skill that is always working.' },
   { name: 'Conditional skill', text: 'A skill that gives you an extra choice when the moment is right, usually once per Round.' },
   { name: 'Hidden Condition', text: 'Something bad that builds up from your choices, such as leaning on AI. You are never shown a list. You find out when it costs you: the "why" card names it.' },
-  { name: 'Projects', text: 'How much finished work you have. Not on the watch; it powers the Portfolio skill.' },
-  { name: 'Coursework', text: 'Your academic record. Too low at graduation and the job hunt gets longer.' },
+  { name: 'Project', text: 'Finished work. Each one is an object in your Inventory with a quality (Rough, Solid, Good, Excellent). Together they power the Portfolio skill.' },
+  { name: 'GPA', text: 'The average of your class grades, out of 4.0. It decides your standing at graduation.' },
+  { name: 'Difficulty', text: 'How big a die an activity rolls: Easy d6, Moderate d8, Hard d12, Very Hard d20.' },
+  { name: 'Academic Probation', text: 'A GPA under 2.0. You have until the end of Senior year to bring it up.' },
   { name: 'The "why" card', text: 'Shown after every challenge: what carried you, what hurt you, and what would have helped.' },
   { name: 'Stars', text: '1 to 3 per challenge won, from the Energy you had left. Total stars decide the ending.' },
-  { name: 'Finances', text: 'Your family background. It sets your starting Money, your Time, and how often family can cover a bill.' },
+  { name: 'Finances', text: 'Your family background. It sets your starting Money, your bills, what family sends, and how often they can cover a bill.' },
 ];
 
 export const DICTIONARY = { sections: SECTIONS, rulebook: RULEBOOK, tags: TAGS, terms: TERMS };

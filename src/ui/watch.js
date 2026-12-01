@@ -95,7 +95,7 @@ function build() {
   // A click inside the apps (Close, Quit) is theirs: by the time it reaches the
   // watch the apps have already closed, and it must not open them again.
   el.addEventListener('click', (e) => {
-    if (e.target.closest('.watch__app--apps')) return;
+    if (e.target.closest('.watch__app--apps, .watch__app--event')) return; // also an event's own buttons ("Back to it")
     if (!inEvent && !inApps && !el.hidden) onClickWatch?.();
   });
   el.addEventListener('keydown', (e) => {
@@ -287,7 +287,7 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
       await spin(roll.querySelector('.die'), out.die);
       if (closed) return;
       // The label, not the die (the die is a <span> too).
-      roll.querySelector('.wev__rolltext').textContent = out.success ? `Rolled a ${out.die}. They wrote back!` : `Rolled a ${out.die}. No reply.`;
+      roll.querySelector('.wev__rolltext').textContent = out.rollText ? out.rollText : out.success ? `Rolled a ${out.die}. They wrote back!` : `Rolled a ${out.die}. No reply.`;
       await wait(350);
       app.querySelectorAll('[hidden]').forEach((n) => (n.hidden = false));
     }

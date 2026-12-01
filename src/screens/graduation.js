@@ -8,10 +8,11 @@ import { showScreen } from '../ui/router.js';
 import { renderWatch, dockWatch } from '../ui/watch.js';
 import { youPanel } from '../ui/youPanel.js';
 import { icon } from '../ui/icons.js';
-import { escapeHtml, formatEffect, moneyText } from '../ui/format.js';
+import { escapeHtml, moneyText } from '../ui/format.js';
 import { bossList } from '../ui/ladder.js';
 import { beginCareer } from '../ui/careerController.js';
-import { skillList, academicRisk, ACT_COLOR } from '../ui/collegeParts.js';
+import { skillList, catColor, timeSlots, markOf, gpaText } from '../ui/collegeParts.js';
+import { standing } from '../engine/college.js';
 import { state } from '../state.js';
 import { showSkillNotes } from '../ui/skillNotes.js';
 import { data } from '../data/index.js';
@@ -27,7 +28,9 @@ export const graduationScreen = {
     renderWatch(s.stats, { name: s.character.name, avatar: s.character.avatar }, { quiet: true });
 
     const skills = skillList(s).reverse(); // in the order they were earned
-    const risk = academicRisk(s);
+    const st = standing(s); // Academic Excellence ... Poor Standing (data/college.js)
+    const tone = st.id === 'poor' ? 'prob' : 'ok';
+    const outcome = { excellence: 'You leave with honors.', good: 'A record worth showing.', satisfactory: 'A clean record.', poor: 'Recruiters can read a transcript: the Job Hunt will take 30% longer.' }[st.id];
 
     root.innerHTML = `
       <div class="grad">
@@ -53,11 +56,10 @@ export const graduationScreen = {
                 </div>`).join('')}
             </div>
             <div class="grad__counters">
-              ${data.counters.map((k) => `<span class="chip" data-tip="${k.label}">${k.short} <b>${s.counters[k.key]}</b></span>`).join('')}
+              ${data.counters.filter((k) => !k.key.startsWith('ai')).map((k) => `<span class="chip" data-tip="${k.label}">${k.short} <b>${s.counters[k.key]}</b></span>`).join('')}
+              <span class="chip" data-tip="Classes passed">Classes <b>${s.college.classes.filter((c) => c.passed).length}</b></span>
             </div>
-            ${risk
-              ? `<div class="grad__prob">${icon('alert')} <span><b>A poor academic record.</b> Coursework ${s.counters.grades}, under ${data.college.probationBelowGrades}. The Job Hunt will take 30% longer.</span></div>`
-              : `<div class="grad__ok">${icon('check')} Coursework ${s.counters.grades}: a clean record.</div>`}
+            <div class="grad__${tone}">${icon(tone === 'ok' ? 'check' : 'alert')} <span><b>GPA ${gpaText(s)}: ${st.name}.</b> ${outcome}</span></div>
           </section>
           </div>
 
@@ -71,7 +73,8 @@ export const graduationScreen = {
           </section>
 
           <section class="panel panel--tight grad__years">
-            <h3 class="panel__title">your four years, then five bosses</h3>
+            <h3 class="panel__title">your four years</h3>
+            <div class="gt-year gt-year--head"><b class="gt-label"></b><div class="gt-blocks">${data.college.months.map((m) => `<i>${m}</i>`).join('')}</div><span class="gt-ev"></span></div>
             ${[1, 2, 3, 4].map((y) => yearRow(s, y)).join('')}
           </section>
         </div>
@@ -97,18 +100,31 @@ export const graduationScreen = {
   },
 };
 
+// One year of the four-year timeline: its eight months, a block for each thing
+// you did (as wide as its Time, with its grade or result), then its events.
 function yearRow(s, year) {
-  const entries = s.college.log.filter((e) => e.year === year);
-  const acts = entries.filter((e) => e.kind === 'activity');
-  const ev = entries.find((e) => e.kind === 'event');
-  const job = entries.find((e) => e.kind === 'job');
+  const slots = timeSlots(s, year);
+  const evs = s.college.log.filter((e) => e.year === year && e.kind === 'event');
+  const blocks = [];
+  slots.forEach((sl, i) => {
+    if (sl && !sl.first) return;
+    if (!sl) return blocks.push('<span class="gt-block"></span>');
+    const e = sl.e;
+    const mark = e.grade !== null ? markOf(e) : e.outcome ? e.outcome.name[0] : '';
+    blocks.push(`<span class="gt-block is-used" style="grid-column: span ${Math.min(sl.span, 8 - i)}; --c:${catColor(e.act.cat)}"
+      data-tip="${escapeHtml(`${e.act.name}${e.outcome ? `: ${e.outcome.name}` : ''}${e.grade !== null ? ` (${markOf(e)})` : ''}`)}">
+      ${icon(e.act.icon)}<b>${escapeHtml(shortName(e.act.name, sl.span))}</b>${mark ? `<i>${mark}</i>` : ''}</span>`);
+  });
   return `
-    <div class="grad__year">
-      <b class="grad__yearnum">Y${year}</b>
-      <div class="grad__chips">
-        ${job ? `<span class="grad__chip grad__chip--job">${icon('lock')} Job</span>` : ''}
-        ${acts.map((e) => `<span class="grad__chip" style="--c:${ACT_COLOR[e.id]}">${icon(e.act.icon)} ${e.act.name}${e.kept ? ` <i>${e.kept}</i>` : ''}</span>`).join('') || '<span class="faint">Nothing</span>'}
-        ${ev ? `<span class="grad__chip grad__chip--ev" data-tip="${escapeHtml(`${ev.event.name}: ${ev.choice.label}. ${formatEffect(ev.effect) || 'Nothing changed'}`)}">${icon('messages-square')} ${ev.event.name}</span>` : ''}
-      </div>
+    <div class="gt-year">
+      <b class="gt-label">Y${year}</b>
+      <div class="gt-blocks">${blocks.join('')}</div>
+      <span class="gt-ev" ${evs.length ? `data-tip="${escapeHtml(evs.map((ev) => `${ev.event.name}: ${ev.choice.label}`).join('. '))}"` : ''}>${evs.length ? `${icon('messages-square')}${evs.length}` : ''}</span>
     </div>`;
+}
+
+// Long names are cut to fit their block: about 11 letters a month.
+function shortName(name, span = 1) {
+  const max = 11 * span;
+  return name.length > max ? `${name.slice(0, max - 1).trim()}…` : name;
 }

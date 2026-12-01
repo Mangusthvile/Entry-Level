@@ -39,6 +39,27 @@ export const DEFEAT_ENDINGS = [
   },
 ];
 
+/*
+  Endings inside college (Version 1.3): the run stops before the career starts.
+    gpa    a GPA under 2.0 after Senior year (data/college.js GRADES.probationBelow)
+    money  a year's bills you could not pay, with no help left (engine/resources.js)
+  `fact` is shown under the text, with its source (facts.js).
+*/
+export const COLLEGE_ENDINGS = {
+  gpa: {
+    stamp: 'Did not graduate',
+    title: 'Academic Dismissal', // DRAFT
+    text: 'Four years, and no degree at the end of them. Everything else you did still happened, but the door you were walking toward needs the paper too.', // DRAFT
+    fact: 'blsDegree',
+  },
+  money: {
+    stamp: 'Left college',
+    title: 'The Bill Came Due', // DRAFT
+    text: 'The bills were due and there was nobody to cover them. You leave to work full time. Plenty of people do, and it has nothing to do with how good they would have been.', // DRAFT
+    fact: 'grayCurrentJobs',
+  },
+};
+
 // Final endings after beating all five, by total stars out of 15.
 // "title" is the big line on the ending screen. "text" has one version per interest (creator.js ids).
 export const FINAL_ENDINGS = [

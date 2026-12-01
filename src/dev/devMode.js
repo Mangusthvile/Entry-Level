@@ -21,17 +21,14 @@
 import './dev.css';
 import { showScreen } from '../ui/router.js';
 import { state, newRun } from '../state.js';
-import { data } from '../data/index.js';
 import * as college from '../engine/college.js';
+import { autoYear, CAREFUL_PLAN } from '../engine/collegeAuto.js';
 import * as career from '../engine/career.js';
 import * as battle from '../engine/battle.js';
 import { whyFor } from '../engine/why.js';
 import { run, goFight } from '../ui/careerController.js';
 
 // ---------------------------------------------------------------- jumping
-
-// What a careful student might take, in order, until the year's time runs out.
-const PLAN = ['classes', 'personalProject', 'club', 'internship', 'shipIt', 'reachOut', 'rest', 'hackathon'];
 
 // A new run with the character you already made (or the default one).
 function freshRun() {
@@ -41,19 +38,17 @@ function freshRun() {
   return state;
 }
 
-// Play college up to the START of `year` (5 = all four years done).
+// Play college up to the START of `year` (5 = all four years done), with the
+// careful plan and real dice (engine/collegeAuto.js). A run that fails out on
+// the way (a bill, a bad GPA) is thrown away and played again.
 function playCollegeTo(year) {
-  const s = freshRun();
-  while (s.college.year < year && s.phase === 'college') {
-    college.startYear(s);
-    for (const id of PLAN) {
-      const act = data.activities.find((a) => a.id === id);
-      if (college.activityStatus(s, act).ok) college.doActivity(s, id);
-    }
-    const ev = college.drawEvent(s);
-    if (ev) college.chooseEvent(s, ev, college.eventChoiceStatus(s, ev, 0).ok ? 0 : 1);
-    college.finishYear(s);
+  let s = freshRun();
+  for (let tries = 0; tries < 30; tries++) {
+    while (s.college.year < year && s.phase === 'college') autoYear(s, CAREFUL_PLAN[s.college.year - 1]);
+    if (!s.college.failed) break;
+    s = freshRun();
   }
+  if (s.phase === 'college') college.startYear(s);
   return s;
 }
 

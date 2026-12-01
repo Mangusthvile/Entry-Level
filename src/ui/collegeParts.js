@@ -1,64 +1,93 @@
 /*
-  Pieces of the college screen: activity info, the time blocks, dice, stat
-  chips, and the skills strip. The rules themselves are in
-  src/engine/college.js; this file only turns them into things to show.
-  The graduation screen uses some of these too.
+  Pieces of the college screen (Version 1.3): the categories, an activity's
+  facts and figures, dice of every size, stat chips, the year at a glance and
+  the latest result. The rules are in src/engine/college.js; this file only
+  turns them into things to show. Graduation uses some of these too.
 */
 
-import { data } from '../data/index.js';
+import { data, byId } from '../data/index.js';
 import * as college from '../engine/college.js';
 import { heldSkills } from '../engine/skills.js';
-import { formatEffect, signedFor, signedMoney } from './format.js';
+import { signedFor, signedMoney, moneyText, signed, escapeHtml } from './format.js';
 import { icon } from './icons.js';
 
-// One colour per activity, used for its time blocks and highlights.
-export const ACT_COLOR = {
-  classes: '#58a6ff',
-  personalProject: '#a371f7',
-  shipIt: '#f778ba',
-  club: '#3fb950',
-  reachOut: '#2dd4bf',
-  hackathon: '#e3b341',
-  partTimeJob: '#8b96a3',
-  rest: '#7ee787',
-  letAiDoIt: '#ff8f6b',
-  internship: '#79c0ff',
-};
+// ---------------------------------------------------------------- categories and activities
+
+export const catColor = (catId) => byId(data.categories, catId).color;
+
+// The seven categories with a little about each, for the tabs.
+export function categoryList(s) {
+  const year = s.college.year;
+  return data.categories.map((cat) => {
+    const acts = data.activities.filter((a) => a.cat === cat.id);
+    const done = s.college.log.filter((e) => e.year === year && e.kind === 'activity' && e.act.cat === cat.id).length;
+    const closed = acts.every((a) => a.years && !a.years.includes(year)); // internships before Junior year
+    return { ...cat, done, closed, open: closed ? 0 : acts.filter((a) => college.activityStatus(s, a).ok).length };
+  });
+}
+
+// What it costs and what the roll is, as short pieces of text.
+function figures(act, st) {
+  const die = st.sides ? `d${st.sides}` : '';
+  return {
+    time: `${act.time}`,
+    money: act.pay ? `≤ ${signedMoney(Math.max(...Object.values(act.pay)))}` : st.money ? signedMoney(st.money) : '',
+    energy: act.energy ? signed(act.energy) : '',
+    difficulty: act.difficulty ? data.difficulty[act.difficulty].name : 'No roll',
+    die,
+    bonus: st.sides ? signed(st.bonus.total + (st.tired ? data.college.tiredRoll : 0)) : '',
+  };
+}
+
+// Why the roll gets its bonus, for a tooltip: "Knowledge +2 · Programming +1".
+export function bonusTip(act, st) {
+  if (!st.sides) return `${act.about} Nothing is rolled: it just happens.`;
+  const parts = [...st.bonus.parts];
+  if (st.tired) parts.push({ label: 'Too tired', amount: data.college.tiredRoll });
+  const uses = act.attrs?.length ? `Uses ${act.attrs.map((k) => statName(k)).join(' and ')}.` : '';
+  const sum = parts.length ? parts.map((p) => `${p.label} ${signed(p.amount)}`).join(' · ') : 'no bonus yet';
+  return `${act.about} ${data.difficulty[act.difficulty].name}: a d${st.sides}${st.twice ? ', rolled twice (personality), keep the better' : ''}. Your bonus: ${sum}. ${uses}`;
+}
+
+const NAMES = Object.fromEntries([...data.stats, data.maxEnergy, ...data.counters].map((x) => [x.key, x.label]));
+const statName = (key) => NAMES[key] ?? key;
+
+// What an activity needs, whether or not you have it: "Knowledge 5 · a finished Small Video Game".
+// `year`: leave out "Junior or Senior year" once you are there.
+export function needsText(act, year = 0) {
+  const parts = [];
+  if (act.years && !act.years.includes(year)) parts.push(`${act.years.map((y) => data.college.yearNames[y - 1]).join(' or ')} year`);
+  for (const id of act.after ?? []) parts.push(`after ${college.activityById(id).name}`);
+  for (const [key, n] of Object.entries(act.needs ?? {})) parts.push(key === 'gpa' ? `GPA ${n.toFixed(1)}` : `${key === 'projects' ? 'Portfolio' : statName(key)} ${n}`);
+  if (act.needsProject) parts.push(act.needsProjectText ?? `a finished ${act.needsProject.map((t) => byId(data.projects, t).name).join(' or ')}`);
+  return parts.join(' · ');
+}
 
 // Everything a layout needs to draw one activity.
 export function activityInfo(s, act) {
   const st = college.activityStatus(s, act);
   return {
     ...st,
-    color: ACT_COLOR[act.id] ?? 'var(--accent)',
-    gainText: gainText(act, st),
-    moneyText: st.money ? signedMoney(st.money) : '',
-    rollText: act.rolled ? (st.twice ? 'Roll 2 dice, keep the better' : 'Roll 1 die') : 'No roll',
+    color: catColor(act.cat),
+    fig: figures(act, st),
+    needs: needsText(act, s.college.year),
+    gains: gainList(visibleGain(act)),
+    tip: bonusTip(act, st),
   };
 }
 
-export function activityList(s) {
-  return data.activities.map((a) => activityInfo(s, a));
+export function activitiesIn(s, catId) {
+  return data.activities.filter((a) => a.cat === catId).map((a) => activityInfo(s, a));
 }
 
-// "Coursework +2, Knowledge +1". Money is shown on its own (moneyText), so a job's gain
-// reads "Money +$300" and an internship adds its offer: "Unpaid offer: Money -$300".
-function gainText(act, st) {
-  const parts = [formatEffect(act.gain)].filter(Boolean);
-  if (st.money) parts.push(`Money ${signedMoney(st.money)}`);
-  const text = parts.join(', ');
-  return st.offer?.offer ? `${st.offer.label}. ${text}` : text;
+// The gains shown on an activity: attributes and Max Energy. The hidden
+// counters (Clubs, Friends...) and any skill stay out of sight.
+function visibleGain(act) {
+  const shown = new Set([...data.attributes.map((a) => a.key), 'maxEnergy']);
+  return Object.fromEntries(Object.entries(act.gain ?? {}).filter(([k]) => shown.has(k)));
 }
 
-// Gray's three barrier numbers, as one tooltip for the internship card.
-export function internshipFactTip() {
-  const facts = byIds(['grayCourseLoad', 'grayCurrentJobs', 'grayUnpaid']);
-  return `Did you know? ${facts.map((f) => f.text).join(' ')} (Kevin Gray, NACE)`;
-}
-
-export function byIds(ids) {
-  return ids.map((id) => data.facts.find((f) => f.id === id)).filter(Boolean);
-}
+// ---------------------------------------------------------------- facts
 
 export function factWithSource(id) {
   const f = data.facts.find((x) => x.id === id);
@@ -66,139 +95,187 @@ export function factWithSource(id) {
   return { text: f.text, source: data.sources.find((x) => x.id === f.source)?.name ?? '' };
 }
 
-
-
 // ---------------------------------------------------------------- dice
 
 /*
-  A die drawn in CSS: a 3 x 3 grid of dots, and data-face picks which show.
-  data-final is the face it lands on; rollDice() spins through faces first.
-  state: '' | 'kept' | 'dropped'  (with two dice, the better one is kept)
+  A die of any size, with its number on it: a square d6, a diamond d8, a
+  pentagon d12, a hexagon d20 (shapes in college.css). data-final is the face it
+  lands on; rollDice() flicks through numbers first.
 */
-export function dieHtml(face, { state = '', size = '' } = {}) {
-  return `<span class="die ${size ? `die--${size}` : ''} ${state ? `is-${state}` : ''}" data-face="${face}" data-final="${face}">
-    ${'<i class="pip"></i>'.repeat(9)}</span>`;
+export function polyDie(sides, face, { state = '', size = '' } = {}) {
+  return `<span class="pdie pdie--d${sides} ${size ? `pdie--${size}` : ''} ${state ? `is-${state}` : ''}" data-sides="${sides}" data-final="${face}"><b>${face}</b><i>d${sides}</i></span>`;
 }
 
-// The dice for an activity result, with the kept one marked when there are two.
-export function diceHtml(result, size = '') {
-  if (!result?.dice?.length) return '';
-  if (result.dice.length === 1) return dieHtml(result.dice[0], { size });
-  const keptAt = result.dice.indexOf(result.kept);
-  return result.dice
-    .map((d, i) => dieHtml(d, { size, state: i === keptAt ? 'kept' : 'dropped' }))
-    .join('');
+// The dice of an activity result, with the kept one marked when there are two.
+export function diceHtml(r, size = '') {
+  if (!r?.dice?.length) return '';
+  if (r.dice.length === 1) return polyDie(r.sides, r.dice[0], { size });
+  const keptAt = r.dice.indexOf(r.kept);
+  return r.dice.map((d, i) => polyDie(r.sides, d, { size, state: i === keptAt ? 'kept' : 'dropped' })).join('');
 }
 
-// Spin every die inside `el` for a moment, then land on its real face.
+// Flick every die inside `el` for a moment, then land on its real face.
 // Calls done() when they have landed. Returns a function that stops it early.
-export function rollDice(el, done = () => {}, ms = 600) {
-  const dice = [...el.querySelectorAll('.die[data-final]')];
+export function rollDice(el, done = () => {}, ms = 550) {
+  const dice = [...el.querySelectorAll('.pdie[data-final]')];
   if (dice.length === 0) {
     done();
     return () => {};
   }
   el.classList.add('is-rolling');
   const timer = setInterval(() => {
-    for (const d of dice) d.dataset.face = 1 + Math.floor(Math.random() * 6);
-  }, 70);
+    for (const d of dice) d.firstElementChild.textContent = 1 + Math.floor(Math.random() * Number(d.dataset.sides));
+  }, 60);
   const end = setTimeout(stop, ms);
   function stop() {
     clearInterval(timer);
     clearTimeout(end);
-    for (const d of dice) d.dataset.face = d.dataset.final;
+    for (const d of dice) d.firstElementChild.textContent = d.dataset.final;
     el.classList.remove('is-rolling');
     done();
   }
   return stop;
 }
 
-// "Went great! Portfolio +3, Skill +1"
-export function resultTitle(r) {
-  if (!r) return '';
-  if (r.result) return `${r.result.label}${r.result.mainDelta > 0 ? '!' : '.'}`;
-  return 'Done.';
-}
-
-
-// A short sentence explaining the dice: "Rolled 2 and 6, kept the 6 (Introvert bonus)."
-export function diceSentence(r) {
-  if (!r?.dice?.length) return '';
-  if (r.dice.length === 1) return `Rolled a ${r.kept}.`;
-  return `Rolled ${r.dice[0]} and ${r.dice[1]}, kept the ${r.kept} (personality bonus).`;
-}
-
 // ---------------------------------------------------------------- stat chips
 
-// Short names for small spaces ("Users 0/1", "+1 Clubs").
 const SHORT = {
   charisma: 'Charisma', knowledge: 'Knowledge', experience: 'Experience', discipline: 'Discipline',
-  creativity: 'Creativity', adaptability: 'Adaptability', projects: 'Projects', grades: 'Coursework', money: 'Money',
-  maxEnergy: 'Max Energy', clubs: 'Clubs', users: 'Users', internships: 'Internships', aiShortcuts: 'AI shortcuts', aiLessons: 'AI lessons',
+  creativity: 'Creativity', adaptability: 'Adaptability', money: 'Money', energy: 'Energy', maxEnergy: 'Max Energy',
 };
-// Icon for each thing a gain can change. The hidden counters use the icon of
-// the skill they lead to (Clubs -> Teamwork, and so on).
 const GAIN_ICON = {
   charisma: 'charisma', knowledge: 'knowledge', experience: 'experience', discipline: 'discipline',
-  creativity: 'creativity', adaptability: 'adaptability', projects: 'projects', grades: 'grades', money: 'money',
-  maxEnergy: 'energy', clubs: 'users', users: 'messages-square', internships: 'briefcase', aiShortcuts: 'bot', aiLessons: 'bot',
+  creativity: 'creativity', adaptability: 'adaptability', money: 'money', energy: 'energy', maxEnergy: 'energy',
 };
 
-// An effect as a list: [{ key, amount, label, text: '+2', main }]
-export function gainList(effect, main = null) {
-  return Object.entries(effect)
-    .filter(([, amount]) => amount !== 0)
-    .map(([key, amount]) => ({ key, amount, label: key === 'money' ? '' : SHORT[key] ?? key, text: signedFor(key, amount), main: key === main }));
+// An effect as a list: [{ key, amount, label, text: '+2' }]. Only things the
+// player can see on the watch: the hidden counters are left out.
+export function gainList(effect) {
+  return Object.entries(effect ?? {})
+    .filter(([key, amount]) => amount !== 0 && key in SHORT)
+    .map(([key, amount]) => ({ key, amount, label: key === 'money' ? '' : SHORT[key], text: signedFor(key, amount) }));
 }
 
-// What an activity gives (with its money), from activityInfo().
-export function gainsOf(a) {
-  const list = gainList(a.act.gain, a.act.rolled ? a.act.main : null);
-  if (a.money) list.push({ key: 'money', amount: a.money, label: '', text: signedMoney(a.money), main: false });
-  return list;
-}
-
-// Small chips: [icon +2 Coursework]
+// Small chips: [icon +2 Knowledge]
 export function gainChips(list) {
   return list
     .map((g) => `<span class="gchip ${g.amount < 0 ? 'is-neg' : ''}">${icon(GAIN_ICON[g.key])}<b>${g.text}</b> ${g.label}</span>`)
     .join('');
 }
 
-// The latest activity result, ready to show. null before the first one of the year.
-export function resultInfo(last) {
-  if (!last) return null;
-  return {
-    r: last,
-    title: resultTitle(last),
-    gains: gainList(last.effect),
-    sentence: diceSentence(last),
-    fact: last.facts?.length ? factWithSource(last.facts[0]) : null,
-  };
-}
+// ---------------------------------------------------------------- the year at a glance
 
-// The current year at a glance.
+export const gpaText = (s) => (college.gpaOrNull(s) === null ? '-' : college.gpa(s).toFixed(2));
+
 export function yearInfo(s) {
-  const fin = college.finance(s);
+  const c = s.college;
+  const end = college.endYearStatus(s);
   return {
-    year: s.college.year,
+    year: c.year,
     years: data.college.years,
-    name: data.college.yearNames[s.college.year - 1],
-    left: s.college.timeLeft,
-    free: fin.freeTime,
-    total: fin.freeTime + (fin.lockedJob?.time ?? 0),
-    job: fin.lockedJob,
+    name: data.college.yearNames[c.year - 1],
+    left: c.timeLeft,
+    total: data.college.timePerYear,
+    held: college.heldTime(s),
+    gpa: gpaText(s),
+    standing: college.gpaOrNull(s) === null ? null : college.standing(s),
+    probation: college.gpaOrNull(s) !== null && college.gpa(s) < data.grades.probationBelow,
+    energy: s.stats.energy,
+    maxEnergy: s.stats.maxEnergy,
+    money: s.stats.money,
+    end,
+    borrow: college.borrowStatus(s),
   };
 }
 
-// ---------------------------------------------------------------- your skills
+// This year's 10 Time, one entry per slot: the activity that filled it, or null.
+export function timeSlots(s, year = s.college.year) {
+  const slots = [];
+  for (const e of s.college.log) {
+    if (e.year !== year || e.kind !== 'activity') continue;
+    for (let i = 0; i < e.time; i++) slots.push({ e, first: i === 0, span: e.time });
+  }
+  while (slots.length < data.college.timePerYear) slots.push(null);
+  return slots.slice(0, data.college.timePerYear);
+}
+
+// What a year's activities were, for the plan and the graduation summary.
+export function yearActs(s, year) {
+  return s.college.log.filter((e) => e.year === year && e.kind === 'activity');
+}
+
+// The small mark an activity leaves: its grade for a class, else its result.
+export function markOf(e) {
+  if (e.grade !== null && e.grade !== undefined) return college.gradeLetter(e.grade);
+  return e.outcome ? e.outcome.name : '';
+}
+
+// What the End year button has to warn about, as sentences ([] = nothing).
+export function endWarnings(s) {
+  const y = yearInfo(s);
+  const out = [];
+  if (y.left > 0) out.push(`${y.left} Time unused.`);
+  const e = y.end;
+  if (!e.canPay) {
+    if (e.endsRun) out.push(`Bills are ${moneyText(e.bill)} and you have ${moneyText(y.money)}. Nobody can cover it: your run ends here.`);
+    else out.push(`Bills are ${moneyText(e.bill)} and you have ${moneyText(y.money)}. Family will cover it${Number.isFinite(e.help) ? ` (${e.help} more time${e.help === 1 ? '' : 's'})` : ''}.`);
+  }
+  if (y.year === y.years && y.probation) out.push(`Your GPA is ${y.gpa}. Under 2.0 you do not graduate.`);
+  return out;
+}
+
+// What happened when the year began, as one line: "Summer: +20 Energy. Family sent +$100."
+export function newsText(news) {
+  return (news ?? []).map((n) => {
+    if (n.kind === 'summer') return `Summer: ${signed(n.energy)} Energy`;
+    if (n.kind === 'allowance') return `Family sent ${signedMoney(n.money)}`;
+    if (n.kind === 'repaid') return n.lost ? `You could only repay ${moneyText(n.paid)} of ${moneyText(n.amount)}` : `You repaid your friend ${moneyText(n.amount)}`;
+    if (n.kind === 'bill') return n.helped ? `Bills ${moneyText(n.amount)}: family covered what you couldn't` : `Bills paid: ${moneyText(-n.amount)}`;
+    return '';
+  }).filter(Boolean).join('. ');
+}
+
+// ---------------------------------------------------------------- the latest result
+
+// The latest activity result, ready to show. null before the first one of the year.
+export function resultInfo(r) {
+  if (!r) return null;
+  const rolled = r.dice.length > 0;
+  const lines = [];
+  if (r.grade !== null) lines.push(`Grade: ${college.gradeLetter(r.grade)} (${r.grade.toFixed(1)})${r.grade < data.grades.pass ? '. Failed: you can retake it another year.' : ''}`);
+  if (r.project) {
+    lines.push(`${byId(data.projects, r.project.type).name} (${data.qualityNames[r.project.quality]}) is in your Inventory${r.project.users ? ', and people are using it' : ''}.`);
+  } else if (r.act.cat === 'projects') lines.push('It never came together. Nothing to show for it.');
+  return {
+    r,
+    rolled,
+    title: rolled ? r.outcome.name : 'Done',
+    tone: rolled ? r.outcome.id : 'done',
+    math: rolled ? `${r.kept}${r.bonus ? ` ${r.bonus < 0 ? '-' : '+'} ${Math.abs(r.bonus)}` : ''} = ${r.final} on a d${r.sides}` : '',
+    mathTip: rolled ? (r.bonusParts.length ? r.bonusParts.map((p) => `${p.label} ${signed(p.amount)}`).join(' · ') : 'No bonus') : '',
+    gains: gainList(r.effect),
+    lines,
+    fact: r.facts?.length ? factWithSource(r.facts[r.year % r.facts.length]) : null, // a different one each year
+  };
+}
+
+// ---------------------------------------------------------------- your skills and projects
 
 // The skills earned so far, newest first (data entries from data/skills.js).
 export function skillList(s) {
   return heldSkills(s).reverse();
 }
 
-// True while the player would graduate with a Poor Academic Record.
-export function academicRisk(s) {
-  return college.academicRisk(s);
+// Finished projects, the same kind and quality stacked: [{ def, quality, count, key }].
+export function projectStacks(s) {
+  const out = [];
+  for (const p of s.projects) {
+    const key = college.projectKey(p);
+    const found = out.find((x) => x.key === key);
+    if (found) found.count += 1;
+    else out.push({ key, def: byId(data.projects, p.type), quality: p.quality, qualityName: data.qualityNames[p.quality], count: 1 });
+  }
+  return out;
 }
+
+export { escapeHtml };

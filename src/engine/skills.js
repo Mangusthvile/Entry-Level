@@ -25,7 +25,7 @@
 import { data, byId } from '../data/index.js';
 import { record } from './score.js';
 
-const valueOf = (s, key) => (key in s.counters ? s.counters[key] : s.stats[key]);
+import { valueOf, gpa } from './values.js';
 
 export const skillById = (id) => byId(data.skills, id);
 export const hasSkill = (s, id) => s.skills.includes(id);
@@ -35,12 +35,20 @@ export function heldSkills(s) {
   return s.skills.map(skillById);
 }
 
-// How many times a college activity was done. 'work' counts Part-time Jobs and
-// every year a job was locked in by your finances.
+/*
+  What you did in college, as a number. `key` is:
+    'work'      years in which you worked a job
+    'rest'      years in which you rested
+    'outreach'  times you met professional contacts (career fairs, networking events)
+    anything else: an activity id, counted every time
+*/
 export function timesDid(s, key) {
-  return (s.college?.log ?? []).filter((e) =>
-    key === 'work' ? e.id === 'partTimeJob' || e.kind === 'job' : e.kind === 'activity' && e.id === key,
-  ).length;
+  const acts = (s.college?.log ?? []).filter((e) => e.kind === 'activity');
+  const years = (test) => new Set(acts.filter(test).map((e) => e.year)).size;
+  if (key === 'work') return years((e) => e.act.tags?.includes('work'));
+  if (key === 'rest') return years((e) => e.act.cat === 'rest');
+  if (key === 'outreach') return acts.filter((e) => e.act.tags?.includes('outreach') && e.outcome?.id !== 'failure').length;
+  return acts.filter((e) => e.id === key).length;
 }
 
 // Everything a skill's rule looks at, as numbers: { projects: 2, 'did:rest': 1 }.
@@ -115,9 +123,11 @@ function syncHidden(s) {
   const ai = byId(data.hiddenConditions, 'aiDependency');
   const n = s.counters.aiShortcuts;
   setHidden(s, 'aiDependency', n >= ai.minShortcuts ? n : 0);
-  // Poor Academic Record: decided on graduation day (Coursework below 4).
+  // Poor Academic Record: decided on graduation day (Poor Standing: a GPA under 2.5).
+  // A run built without any classes (the simulator's exact stats) has no record at all.
   const graduated = s.phase !== 'creator' && s.phase !== 'college';
-  setHidden(s, 'poorAcademicRecord', graduated && s.counters.grades < data.college.probationBelowGrades ? 1 : 0);
+  const poor = graduated && s.college.classes.length > 0 && gpa(s) < data.grades.standings.find((st) => st.id === 'satisfactory').from;
+  setHidden(s, 'poorAcademicRecord', poor ? 1 : 0);
   // Outstanding Debt: while you owe a friend.
   setHidden(s, 'outstandingDebt', s.debt > 0 ? 1 : 0);
 }

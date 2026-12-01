@@ -7,12 +7,12 @@
     payment (tuition, rent, a debt) can't be paid. Then family covers it, a
     limited number of times by finances (data/creator.js familyHelp). When that
     help is gone, the run ends (s.brokeOut = true). The 1% never run out.
-    Nothing calls payRequired yet: tuition arrives in 1.3 and rent in 1.5.
+    College bills use payRequired (engine/college.js payBills); rent arrives in 1.5.
 
   Energy
     In a fight, 0 Energy loses (engine/battle.js). In college and prep, 0 Energy
-    means you have to rest before anything demanding (mustRest). College Energy
-    doesn't go down yet; that arrives with the new college in 1.3.
+    means you have to rest before anything demanding (mustRest). In college
+    activities cost Energy and Rest gives it back (Version 1.3).
 */
 
 import { data, byId } from '../data/index.js';

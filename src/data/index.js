@@ -13,15 +13,17 @@ import {
 } from './stats.js';
 import { SCORE_LINES } from './score.js';
 import { INTERESTS, FINANCE_TIERS, PERSONALITY_AXES, PERSONALITY_GROUPS, PERSONALITY_TYPES } from './creator.js';
-import { COLLEGE, DICE, ACTIVITIES, INTERNSHIP } from './college.js';
+import {
+  COLLEGE, CATEGORIES, DEPARTMENTS, DIFFICULTY, OUTCOMES, GRADES, ACTIVITIES, PROJECTS, PROJECT_POINTS, PROJECT_USERS_FROM, QUALITY_NAMES,
+} from './college.js';
 import { SKILLS } from './skills.js';
 import { HIDDEN_CONDITIONS } from './hidden.js';
 import { DICTIONARY } from './dictionary.js';
 import { PREP, PREP_ACTIONS, PREP_MAP, SHOP, ITEMS, FIGHT } from './career.js';
 import { SHARED_LADDER, BOSSES } from './bosses.js';
 import { SCENES } from './scenes.js';
-import { COLLEGE_EVENTS, CAREER_EVENTS } from './events.js';
-import { DEFEAT_ENDINGS, FINAL_ENDINGS, ENDING_FACTS, SALARY_JOKE, SALARY } from './endings.js';
+import { COLLEGE_EVENTS, ACTIVITY_EVENTS, CAREER_EVENTS } from './events.js';
+import { DEFEAT_ENDINGS, COLLEGE_ENDINGS, FINAL_ENDINGS, ENDING_FACTS, SALARY_JOKE, SALARY } from './endings.js';
 import { SOURCES, FACTS } from './facts.js';
 import { CREDITS } from './credits.js';
 
@@ -44,9 +46,16 @@ export const data = {
   personalityTypes: PERSONALITY_TYPES,
 
   college: COLLEGE,
-  dice: DICE,
+  categories: CATEGORIES, // the seven kinds of activity (Version 1.3)
+  departments: DEPARTMENTS, // the four groups of classes
+  difficulty: DIFFICULTY, // which die each difficulty rolls
+  outcomes: OUTCOMES, // Failure to Excellent
+  grades: GRADES, // class grades, the GPA and standing
   activities: ACTIVITIES,
-  internship: INTERNSHIP,
+  projects: PROJECTS, // what a finished project is (an Inventory object)
+  projectPoints: PROJECT_POINTS,
+  projectUsersFrom: PROJECT_USERS_FROM,
+  qualityNames: QUALITY_NAMES,
 
   skills: SKILLS, // Version 1.2: they replaced the 8 abilities
   hiddenConditions: HIDDEN_CONDITIONS,
@@ -63,10 +72,12 @@ export const data = {
   bosses: BOSSES,
   scenes: SCENES, // how each fight looks and talks (keyed by boss id)
 
-  collegeEvents: COLLEGE_EVENTS,
+  collegeEvents: COLLEGE_EVENTS, // end-of-year events
+  activityEvents: ACTIVITY_EVENTS, // events inside an activity
   careerEvents: CAREER_EVENTS,
 
   defeatEndings: DEFEAT_ENDINGS,
+  collegeEndings: COLLEGE_ENDINGS, // failing out of college (Version 1.3)
   finalEndings: FINAL_ENDINGS,
   endingFacts: ENDING_FACTS,
   salaryJoke: SALARY_JOKE,

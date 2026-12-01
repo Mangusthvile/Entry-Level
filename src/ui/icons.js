@@ -56,10 +56,6 @@ import info from 'lucide-static/icons/info.svg?url';
 import alert from 'lucide-static/icons/triangle-alert.svg?url';
 import arrowRight from 'lucide-static/icons/arrow-right.svg?url';
 import play from 'lucide-static/icons/play.svg?url';
-import terminal from 'lucide-static/icons/square-terminal.svg?url';
-import fileCode from 'lucide-static/icons/file-code.svg?url';
-import folderOpen from 'lucide-static/icons/folder-open.svg?url';
-import calendar from 'lucide-static/icons/calendar-days.svg?url';
 import dices from 'lucide-static/icons/dices.svg?url';
 import shieldCheck from 'lucide-static/icons/shield-check.svg?url';
 
@@ -115,7 +111,18 @@ import chevronRight from 'lucide-static/icons/chevron-right.svg?url';
 import search from 'lucide-static/icons/search.svg?url';
 import bell from 'lucide-static/icons/bell.svg?url';
 
+// Version 1.3: the college categories, projects and two skills.
+import partyPopper from 'lucide-static/icons/party-popper.svg?url';
+import globe from 'lucide-static/icons/globe.svg?url';
+import cog from 'lucide-static/icons/cog.svg?url';
+import smartphone from 'lucide-static/icons/smartphone.svg?url';
+import gitPullRequest from 'lucide-static/icons/git-pull-request.svg?url';
+import layers from 'lucide-static/icons/layers.svg?url';
+import mic from 'lucide-static/icons/mic.svg?url';
+
 const ICONS = {
+  'party-popper': partyPopper, globe, cog, smartphone, 'git-pull-request': gitPullRequest, layers, mic,
+  'gamepad-2': games, swords: boss,
   award, 'badge-dollar-sign': badgeDollar, tags, tag, sparkles, backpack, 'book-a': bookA,
   'scroll-text': scrollText, gauge, settings, 'log-out': logOut, 'chevron-left': chevronLeft,
   'chevron-right': chevronRight, search, bell, gem: onePercent,
@@ -127,8 +134,7 @@ const ICONS = {
   briefcase: workingClass,
   'code-xml': codeXml, presentation, users, handshake, 'messages-square': messagesSquare,
   'book-open': bookOpen, 'graduation-cap': grades,
-  lock, info, alert, 'arrow-right': arrowRight, play, terminal, 'file-code': fileCode,
-  'folder-open': folderOpen, calendar, dices, 'shield-check': shieldCheck,
+  lock, info, alert, 'arrow-right': arrowRight, play, dices, 'shield-check': shieldCheck,
   coffee, 'calendar-off': calendarOff, bird, 'phone-call': phoneCall, 'fast-forward': fastForward,
   'skip-forward': skipForward, star, skull, trophy, hourglass, heart,
   'circle-check': circleCheck, circle, 'message-square': messageSquare,

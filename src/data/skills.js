@@ -29,12 +29,17 @@
                      and ONE rule the engine checks:
                      start     everyone has it from the start
                      finance   the finance tier that starts with it
-                     requires  minimum stats or counters, e.g. { projects: 1 }
-                     did       college activities done, e.g. { rest: 3 }
-                               ('work' counts Part-time Jobs and years with a locked job)
+                     requires  minimum values, e.g. { projects: 1 } or { gpa: 3.5 }
+                               (stats, counters, gpa, classesPassed: engine/values.js)
+                     did       things done in college, e.g. { rest: 3 }: an activity
+                               id, or 'work' / 'rest' (years you did it), or
+                               'outreach' (engine/skills.js timesDid)
                      at        'graduation': requires is only checked on graduation day
-                     manual    handed out by a rule somewhere else (an event
-                               reply, a fight result)
+                     manual    handed out by a rule somewhere else: an event reply,
+                               a fight result, or a college activity done well
+                               (`award` in data/college.js)
+    college          true = it adds +1 to the roll of every college activity that
+                     lists it (`skills` in data/college.js)
     loss             null (can't be lost), or { text, note }: text is the rule (Dictionary),
                      note is what the watch says when it happens
     limits           any restriction, in words
@@ -59,7 +64,7 @@ export const SKILLS = [
     type: 'passive',
     tags: { classification: ['Technical'], function: ['Offensive'], association: ['Knowledge'], scaling: 'attribute' },
     general: ['Gives you your basic action in every challenge.', 'Gets stronger as your Knowledge grows.'],
-    exact: ['Battle Action "Write Code": 3 + 1.2 x Knowledge.', 'It is the action you take whenever nothing stronger is ready.'],
+    exact: ['Battle Action "Write Code": 3 + 1.2 x Knowledge.', 'It is the action you take whenever nothing stronger is ready.', 'In college: +1 to the roll of programming classes and projects.'],
     scaling: 'Attribute: Knowledge.',
     acquisition: { start: true, text: 'Everyone starts with it.', hint: 'everyone has it' },
     loss: null,
@@ -78,7 +83,8 @@ export const SKILLS = [
     tags: { classification: ['Creative', 'Technical'], function: ['Offensive'], association: ['Projects', 'Creativity'], scaling: 'accomplishment' },
     general: ['Adds an action that shows off your projects.', 'Grows with every project you finish.', 'Counts most while you are trying to get hired.'],
     exact: [
-      'Battle Action "Show Portfolio": 4 + 1.6 x Projects + 0.5 x Creativity.',
+      'Battle Action "Show Portfolio": 4 + 1.6 x Portfolio strength + 0.5 x Creativity.',
+      'Every finished project adds to its strength: 1 to 6, more for a harder project and a better result.',
       'Used on every third action, when it would add more than Write Code.',
       'The Job Hunt and The Pitch Meeting count it x1.5.',
     ],
@@ -105,7 +111,7 @@ export const SKILLS = [
       'The Deadline counts the Teammate x1.5.',
     ],
     scaling: 'Attribute: Charisma.',
-    acquisition: { requires: { clubs: 2 }, text: 'Join clubs twice.', hint: 'joining clubs' },
+    acquisition: { requires: { clubs: 2 }, text: 'Take part in clubs twice (any club, any year).', hint: 'joining clubs' },
     loss: null,
     limits: "The Teammate's actions are not yours: they don't count toward Show Portfolio or User Feedback.",
     battle: {
@@ -164,7 +170,7 @@ export const SKILLS = [
     general: ['Your work gets better the longer a challenge goes on.', 'People who make things for real users are harder to stump.'],
     exact: ['Each action of yours adds +1 to the ones after it, up to +8.', '"Is It Fun?" costs half as much Energy.'],
     scaling: 'Accomplishment: grows during each challenge.',
-    acquisition: { requires: { users: 1 }, text: 'Get a real user for one of your projects.', hint: 'shipping a project to real users' },
+    acquisition: { requires: { users: 1 }, text: 'Finish a project with a Good or Excellent result (it finds real users), or fix a user\'s bug in an event.', hint: 'a project good enough that people use it' },
     loss: null,
     limits: 'Starts again from +0 in every challenge.',
     battle: {
@@ -179,11 +185,11 @@ export const SKILLS = [
     icon: 'book-open',
     description: 'You know why it works, not just that it works.',
     type: 'passive',
-    tags: { classification: ['Academic', 'Technical'], function: ['Defensive'], association: ['Coursework'], scaling: 'static' },
+    tags: { classification: ['Academic', 'Technical'], function: ['Defensive'], association: ['Classes'], scaling: 'static' },
     general: ['Technical questions shake you less.'],
     exact: ['Technical attacks cost 25% less Energy (Whiteboard Problem, Undocumented Function, "What\'s the Root Cause?").'],
     scaling: 'Static.',
-    acquisition: { requires: { grades: 6 }, text: 'Reach Coursework 6.', hint: 'keeping up with your classes' },
+    acquisition: { requires: { classesPassed: 5 }, text: 'Pass five classes.', hint: 'keeping up with your classes' },
     loss: null,
     limits: 'Technical attacks only.',
     battle: {
@@ -206,7 +212,7 @@ export const SKILLS = [
     scaling: 'Accomplishment: times you have used AI.',
     acquisition: {
       requires: { aiShortcuts: 1 },
-      text: 'Use AI to learn something (an event reply), or use AI for the first time.',
+      text: 'Use AI to learn something (an event reply), or let AI do your work for the first time.',
       hint: 'using AI to learn, not to skip the work',
     },
     loss: null,
@@ -246,11 +252,12 @@ export const SKILLS = [
     exact: [
       'Once per Round, at the Café: borrow $200, plus $100 for every 3 Charisma (at most $500). It does not use a prep action.',
       'It comes straight back out of your paycheck after the next challenge.',
+      'In college: once a year, from the Socialize list. It comes due when the next year starts.',
       'While you owe, you carry the hidden condition Outstanding Debt and cannot borrow again.',
     ],
     scaling: 'Attribute: Charisma.',
-    acquisition: { requires: { clubs: 1, charisma: 3 }, text: 'Make a friend (join a club) and reach Charisma 3.', hint: 'making friends' },
-    loss: { text: 'Lost if you cannot repay in full when it is due. Making a new friend (joining another club) brings it back.', note: "You couldn't pay your friend back in full." },
+    acquisition: { requires: { friends: 1, charisma: 3 }, text: 'Make a friend (Hang Out, Dinner, a Party, a Study Group or a Gaming Night) and reach Charisma 3.', hint: 'making friends' },
+    loss: { text: 'Lost if you cannot repay in full when it is due. Making a new friend brings it back.', note: "You couldn't pay your friend back in full." },
     limits: 'Once per Round. Not while you still owe.',
     battle: null,
     effect: { base: 2, perCharisma: 3, max: 5 },
@@ -265,7 +272,7 @@ export const SKILLS = [
     general: ['When you are preparing, you can pick up paid work.', 'The more disciplined you are, the more it pays.'],
     exact: ['Once per Round, at your Apartment: spend one prep action for $200, plus $100 for every 2 Discipline (at most $600).'],
     scaling: 'Attribute: Discipline.',
-    acquisition: { did: { work: 2 }, text: 'Work through two years of college (a Part-time Job, or the job your finances lock you into).', hint: 'working through college' },
+    acquisition: { did: { work: 2 }, text: 'Work a job in two different years of college.', hint: 'working through college' },
     loss: null,
     limits: 'Once per Round. Uses a prep action.',
     battle: null,
@@ -296,14 +303,14 @@ export const SKILLS = [
     description: 'You write to strangers, and some of them write back.',
     type: 'passive',
     tags: { classification: ['Social', 'Professional'], function: ['Opportunity'], association: ['Charisma'], scaling: 'static' },
-    general: ['Internship offers come a little easier.'],
-    exact: ['Counts as +1 toward internship offers (Projects + Charisma + 1).'],
+    general: ['Internships and professional events go a little better.'],
+    exact: ['+1 to the roll of every internship and of the Networking Event.'],
     scaling: 'Static.',
-    acquisition: { did: { reachOut: 2 }, text: 'Reach Out twice.', hint: 'reaching out to people' },
+    acquisition: { did: { outreach: 2 }, text: 'Go to a Career Fair or a Networking Event twice, without it going badly.', hint: 'reaching out to people' },
     loss: null,
     limits: 'College only.',
     battle: null,
-    effect: { internshipScore: 1 },
+    college: true,
     facts: ['ryanReachOut'],
   },
   {
@@ -329,11 +336,11 @@ export const SKILLS = [
     icon: 'award',
     description: 'You graduated near the top of your class, and it says so on the paper.',
     type: 'passive',
-    tags: { classification: ['Academic', 'Professional'], function: ['Opportunity'], association: ['Coursework'], scaling: 'static' },
+    tags: { classification: ['Academic', 'Professional'], function: ['Opportunity'], association: ['GPA'], scaling: 'static' },
     general: ['Your degree opens the first door a little wider.'],
     exact: ['The Job Hunt starts with a meter 10% shorter.'],
     scaling: 'Static.',
-    acquisition: { requires: { grades: 9 }, at: 'graduation', text: 'Graduate with Coursework 9 or more.', hint: 'graduating with top marks' },
+    acquisition: { requires: { gpa: 3.5 }, at: 'graduation', text: 'Graduate with a GPA of 3.5 or more (Academic Excellence).', hint: 'graduating with top marks' },
     loss: null,
     limits: 'The Job Hunt only.',
     battle: {
@@ -357,5 +364,40 @@ export const SKILLS = [
     limits: 'None.',
     battle: null,
     effect: { paycheckBonus: 1 },
+  },
+
+  // ------------------------------------------------ earned by doing a class well (Version 1.3)
+  {
+    id: 'publicSpeaking',
+    name: 'Public Speaking',
+    icon: 'mic',
+    description: 'You can stand in front of a room and say what you mean.',
+    type: 'passive',
+    tags: { classification: ['Social', 'Academic'], function: ['Opportunity'], association: ['Charisma'], scaling: 'static' },
+    general: ['Anything where you have to talk to a room goes a little better.'],
+    exact: ['In college: +1 to the roll of Debate Club, Entrepreneurship Club, Student Government, a Party, a Career Fair, a Networking Event and the Independent Startup.'],
+    scaling: 'Static.',
+    acquisition: { manual: true, text: 'Get a Good or Excellent result (a B or better) in Public Speaking.', hint: 'doing well in a speaking class' },
+    loss: null,
+    limits: 'College only, for now.',
+    battle: null,
+    college: true,
+  },
+  {
+    id: 'gameDesign',
+    name: 'Game Design',
+    icon: 'dices',
+    description: 'You know why a game is fun, which is harder than knowing that it is.',
+    type: 'passive',
+    tags: { classification: ['Creative', 'Academic'], function: ['Opportunity'], association: ['Creativity'], scaling: 'static' },
+    general: ['Anything to do with making games goes a little better.'],
+    exact: ['In college: +1 to the roll of the Small Video Game, the Multiplayer Game, the Game Development Club and both game internships.'],
+    scaling: 'Static.',
+    acquisition: { manual: true, text: 'Get a Good or Excellent result (a B or better) in Game Design.', hint: 'doing well in a game design class' },
+    loss: null,
+    limits: 'College only, for now.',
+    battle: null,
+    college: true,
+    facts: ['ghagProducts'],
   },
 ];

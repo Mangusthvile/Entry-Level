@@ -15,6 +15,7 @@ import { data } from '../src/data/index.js';
 import { createState, personalityCode, personalityType, lettersFromCode } from '../src/state.js';
 import { byId } from '../src/data/index.js';
 import * as college from '../src/engine/college.js';
+import { autoYear, CAREFUL_PLAN } from '../src/engine/collegeAuto.js';
 import * as battle from '../src/engine/battle.js';
 import * as career from '../src/engine/career.js';
 import { makeRng } from '../src/engine/rng.js';
@@ -48,9 +49,16 @@ const ids = (list) => new Set(list.map((x) => x.id));
 const statKeys = new Set([...data.stats.map((s) => s.key), data.maxEnergy.key]);
 const counterKeys = new Set(data.counters.map((c) => c.key));
 const effectKeys = new Set([...statKeys, ...counterKeys]);
-const requireKeys = new Set([...statKeys, ...counterKeys]);
+// A requirement can also ask for the two worked-out values: the GPA and classes passed (engine/values.js).
+const requireKeys = new Set([...statKeys, ...counterKeys, 'gpa', 'classesPassed']);
 
 const activityIds = ids(data.activities);
+const categoryIds = ids(data.categories);
+const departmentIds = ids(data.departments);
+const projectIds = ids(data.projects);
+const outcomeIds = ids(data.outcomes);
+const hiddenIds = ids(data.hiddenConditions);
+const classIds = ids(data.activities.filter((a) => a.cat === 'classes'));
 const skillIds = ids(data.skills);
 const bossIds = ids(data.bosses);
 const factIds = ids(data.facts);
@@ -83,6 +91,39 @@ function useFacts(list, where, problems) {
   }
 }
 
+/*
+  Helpers for the rule checks further down.
+
+  loaded(sides, ...faces)  "loaded dice": an rng that makes a die with that many
+                           sides show these faces in order, then start over.
+                           loaded(8, 6) always rolls a 6 on a d8.
+  classRecords(gpa, n)     class records that give this GPA with n classes, for a
+                           character built by hand instead of played. The GPA is
+                           the average of the grades, so every record gets the
+                           GPA as its grade.
+  shuffled(list, rng)      the list in a random order (a random college plan).
+*/
+const loaded = (sides, ...faces) => {
+  let i = 0;
+  return () => (faces[i++ % faces.length] - 0.5) / sides;
+};
+function classRecords(gpaWanted = 3, count = 1) {
+  const classes = data.activities.filter((a) => a.cat === 'classes');
+  const out = [];
+  for (let i = 0; i < Math.max(1, count); i++) {
+    out.push({ id: classes[i % classes.length].id, grade: gpaWanted, year: 1 + (i % data.college.years), passed: gpaWanted >= data.grades.pass });
+  }
+  return out;
+}
+function shuffled(list, rng) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 console.log('\nEntry Level: data check\n');
 
 // ---------------------------------------------------------------- browser code
@@ -111,13 +152,17 @@ console.log('\nEntry Level: data check\n');
 check('Every id is unique within its list', [
   ...duplicates(data.interests, 'interests'),
   ...duplicates(data.financeTiers, 'financeTiers'),
+  ...duplicates(data.categories, 'categories'),
+  ...duplicates(data.departments, 'departments'),
   ...duplicates(data.activities, 'activities'),
+  ...duplicates(data.projects, 'projects'),
+  ...duplicates(data.outcomes, 'outcomes'),
   ...duplicates(data.skills, 'skills'),
   ...duplicates(data.hiddenConditions, 'hidden conditions'),
   ...duplicates(data.prepActions, 'prepActions'),
   ...duplicates(data.items, 'items'),
   ...duplicates(data.bosses, 'bosses'),
-  ...duplicates([...data.collegeEvents, ...data.careerEvents], 'events'),
+  ...duplicates([...data.collegeEvents, ...data.activityEvents, ...data.careerEvents], 'events'),
   ...duplicates(data.facts, 'facts'),
   ...duplicates(data.sources, 'sources'),
 ]);
@@ -129,12 +174,23 @@ check('Every id is unique within its list', [
     p.push(...badKeys(i.startBonus, effectKeys, `interest ${i.id} startBonus`));
     if (!bossIds.has(i.finalBoss)) p.push(`interest ${i.id}: final boss "${i.finalBoss}" doesn't exist`);
   }
+  // "Roll twice" names an activity ('introProgramming') or a whole category ('cat:clubs'),
+  // and only helps on something that is rolled.
+  const rollTwiceProblems = (list, where) => {
+    const out = [];
+    for (const a of list ?? []) {
+      if (a.startsWith('cat:')) {
+        if (!categoryIds.has(a.slice(4))) out.push(`${where}: category "${a}" doesn't exist`);
+        else if (!data.activities.some((x) => x.cat === a.slice(4) && x.difficulty)) out.push(`${where}: nothing in "${a}" is rolled`);
+      } else if (!activityIds.has(a)) out.push(`${where}: activity "${a}" doesn't exist`);
+      else if (!byId(data.activities, a).difficulty) out.push(`${where}: activity "${a}" isn't rolled`);
+    }
+    return out;
+  };
   for (const axis of data.personalityAxes) {
     if (axis.letters.length !== 2) p.push(`personality ${axis.id}: needs exactly 2 letters`);
     for (const l of axis.letters) {
-      for (const a of l.bonus.rollTwice ?? []) {
-        if (!activityIds.has(a)) p.push(`letter ${l.letter}: activity "${a}" doesn't exist`);
-      }
+      p.push(...rollTwiceProblems(l.bonus.rollTwice, `letter ${l.letter}`));
       for (const b of l.bonus.bosses ?? []) {
         if (!bossIds.has(b)) p.push(`letter ${l.letter}: boss "${b}" doesn't exist`);
       }
@@ -142,11 +198,16 @@ check('Every id is unique within its list', [
   }
   if (data.personalityAxes.length !== 4) p.push('personality needs 4 toggles');
 
-  // Finance tiers: every year has the same 6 time in total (free time + job time),
-  // and nothing the player reads says "easy" or "hard".
+  // Finance tiers: each says what you start with, what family sends, what a year
+  // costs and how family helps. Nothing the player reads says "easy" or "hard".
   for (const t of data.financeTiers) {
-    const total = t.freeTime + (t.lockedJob?.time ?? 0);
-    if (total !== 6) p.push(`finance ${t.id}: free time + job time is ${total}, expected 6`);
+    for (const key of ['startMoney', 'moneyPerYear', 'bill']) {
+      if (!(Number.isInteger(t[key]) && t[key] >= 0)) p.push(`finance ${t.id}: ${key} must be a whole number, 0 or more`);
+    }
+    if (!(t.bill > 0)) p.push(`finance ${t.id}: college should cost something (bill)`);
+    const help = t.familyHelp;
+    if (!help) p.push(`finance ${t.id}: no familyHelp`);
+    else if (!(help.unlimited || Number.isInteger(help.times)) || !(help.amount >= 0)) p.push(`finance ${t.id}: familyHelp needs times (or unlimited) and amount`);
     if (!t.description) p.push(`finance ${t.id}: needs a description`);
     if (/(easy|hard|difficult)/i.test(`${t.name} ${t.description}`)) p.push(`finance ${t.id}: says easy or hard on screen`);
   }
@@ -170,9 +231,7 @@ check('Every id is unique within its list', [
     if (!t.bonuses?.length) p.push(`type ${t.code}: has no bonuses`);
     for (const { text, bonus } of t.bonuses ?? []) {
       if (!text) p.push(`type ${t.code}: a bonus has no text`);
-      for (const a of bonus?.rollTwice ?? []) {
-        if (!activityIds.has(a)) p.push(`type ${t.code}: activity "${a}" doesn't exist`);
-      }
+      p.push(...rollTwiceProblems(bonus?.rollTwice, `type ${t.code}`));
       for (const b of bonus?.bosses ?? []) {
         if (!bossIds.has(b)) p.push(`type ${t.code}: boss "${b}" doesn't exist`);
       }
@@ -184,14 +243,182 @@ check('Every id is unique within its list', [
 // ---------------------------------------------------------------- college
 {
   const p = [];
-  for (const a of data.activities) {
-    p.push(...badKeys(a.gain, effectKeys, `activity ${a.id} gain`));
-    p.push(...badKeys(a.needs, requireKeys, `activity ${a.id} needs`));
-    if (a.rolled && !(a.main in a.gain)) p.push(`activity ${a.id}: rolled, but main "${a.main}" isn't in gain`);
-    useFacts(a.facts, `activity: ${a.name}`, p);
+  const C = data.college;
+  const attributeKeys = new Set(data.attributes.map((a) => a.key));
+  const TAGS = new Set(['work', 'outreach', 'friends']);
+  const QUALITIES = ['poor', 'satisfactory', 'good', 'excellent']; // every result but a Failure
+
+  // The numbers everything else leans on.
+  if (C.years !== 4 || C.yearNames.length !== C.years) p.push('college should have 4 named years');
+  // 8 Time a year, one for each month from September to April.
+  if (C.timePerYear !== 8) p.push(`expected 8 Time a year, found ${C.timePerYear}`);
+  if (C.months?.length !== C.timePerYear) p.push(`expected one month name for each Time (${C.timePerYear}), found ${C.months?.length}`);
+  // A class takes Time by how hard it is: a number for every difficulty, never less for a harder one.
+  const difficulties = Object.keys(data.difficulty);
+  for (const d of difficulties) {
+    if (!(Number.isInteger(C.classTime?.[d]) && C.classTime[d] > 0 && C.classTime[d] <= C.timePerYear)) p.push(`classTime: needs a whole number of Time for "${d}"`);
   }
-  if (data.activities.length !== 10) p.push(`expected 10 activities, found ${data.activities.length}`);
-  check('College: 10 activities, effects and requirements use real stat names', p);
+  p.push(...badKeys(C.classTime, new Set(difficulties), 'classTime'));
+  if (difficulties.some((d, i) => i > 0 && C.classTime?.[d] < C.classTime?.[difficulties[i - 1]])) p.push('classTime: a harder class should not take less Time than an easier one');
+  if (!(C.attrsPerBonus > 0)) p.push('attrsPerBonus must be above 0');
+  if (C.maxEventsPerYear < C.eventsPerYear) p.push('maxEventsPerYear is below eventsPerYear');
+  if (!(C.activityEventChance >= 0 && C.activityEventChance <= 1)) p.push('activityEventChance must be from 0 to 1');
+  if (!(C.tiredRoll < 0)) p.push('tiredRoll should be below 0');
+
+  // Dice, results and grades.
+  for (const [id, d] of Object.entries(data.difficulty)) if (!d.name || !(d.sides > 1)) p.push(`difficulty ${id}: needs a name and a die`);
+  if (data.outcomes.map((o) => o.id).join(',') !== 'failure,poor,satisfactory,good,excellent') p.push('expected the five results: failure, poor, satisfactory, good, excellent');
+  if (data.outcomes.some((o, i) => i > 0 && !(o.from > data.outcomes[i - 1].from)) || data.outcomes[0].from !== 0) p.push('results must start at 0 and go up');
+  const fromTheTop = (list, what) => {
+    if (list.some((x, i) => i > 0 && !(x.from < list[i - 1].from)) || list.at(-1).from !== 0) p.push(`${what} must go from the highest down to 0`);
+  };
+  fromTheTop(data.grades.outcomes, 'grades.outcomes');
+  fromTheTop(data.grades.letters, 'grades.letters');
+  fromTheTop(data.grades.standings, 'grades.standings');
+  for (const o of data.grades.outcomes) if (!outcomeIds.has(o.outcome)) p.push(`grades.outcomes: result "${o.outcome}" doesn't exist`);
+  for (const id of ['excellence', 'good', 'satisfactory', 'poor', 'probation']) {
+    if (!data.grades.standings.some((st) => st.id === id)) p.push(`grades.standings: no "${id}" standing (the rules look for it)`);
+  }
+  if (data.grades.standings.find((st) => st.id === 'poor')?.from !== data.grades.probationBelow) p.push('Poor Standing should start where Academic Probation ends (probationBelow)');
+
+  // What a project is worth: every difficulty, every result that leaves a project.
+  for (const d of Object.keys(data.difficulty)) {
+    for (const q of QUALITIES) if (!(data.projectPoints[d]?.[q] > 0)) p.push(`projectPoints: nothing for ${d} / ${q}`);
+  }
+  for (const q of QUALITIES) if (!data.qualityNames[q]) p.push(`qualityNames: no name for ${q}`);
+  if (!outcomeIds.has(data.projectUsersFrom)) p.push('projectUsersFrom is not a result');
+
+  for (const cat of data.categories) for (const field of ['name', 'icon', 'color', 'about']) if (!cat[field]) p.push(`category ${cat.id}: no ${field}`);
+
+  // Every activity.
+  const collegeSkillsUsed = new Set();
+  for (const a of data.activities) {
+    const at = `activity ${a.id}`;
+    for (const field of ['name', 'icon', 'about']) if (!a[field]) p.push(`${at}: no ${field}`);
+    if (!categoryIds.has(a.cat)) p.push(`${at}: category "${a.cat}" doesn't exist`);
+    if (!(Number.isInteger(a.time) && a.time > 0 && a.time <= C.timePerYear)) p.push(`${at}: time must be 1 to ${C.timePerYear}`);
+    for (const key of ['money', 'energy']) if (a[key] !== undefined && !Number.isInteger(a[key])) p.push(`${at}: ${key} must be a whole number`);
+    if (a.difficulty && !data.difficulty[a.difficulty]) p.push(`${at}: difficulty "${a.difficulty}" doesn't exist`);
+    if (a.difficulty && !a.attrs?.length) p.push(`${at}: rolled, but no attributes help the roll (attrs)`);
+    if (!a.difficulty && (a.attrs || a.skills)) p.push(`${at}: has attrs or skills but isn't rolled`);
+    for (const key of a.attrs ?? []) if (!attributeKeys.has(key)) p.push(`${at}: "${key}" isn't an attribute`);
+    for (const id of a.skills ?? []) {
+      // A listed skill adds +1 to the roll. It should say so (college: true),
+      // unless it is a fight skill that helps here as well (Programming, Teamwork...).
+      if (!skillIds.has(id)) p.push(`${at}: skill "${id}" doesn't exist`);
+      else if (byId(data.skills, id).college) collegeSkillsUsed.add(id);
+      else if (!byId(data.skills, id).battle) p.push(`${at}: lists the skill "${id}", which has no college: true (data/skills.js)`);
+    }
+    if (!a.gain) p.push(`${at}: no gain (use {} for none)`);
+    p.push(...badKeys(a.gain, effectKeys, `${at} gain`));
+    p.push(...badKeys(a.needs, requireKeys, `${at} needs`));
+    for (const id of a.after ?? []) if (!classIds.has(id)) p.push(`${at}: after "${id}" isn't a class`);
+    if (a.after && a.cat !== 'classes') p.push(`${at}: only classes can have "after"`);
+    for (const id of a.needsProject ?? []) if (!projectIds.has(id)) p.push(`${at}: needsProject "${id}" isn't a project (PROJECTS)`);
+    if (a.makes && !projectIds.has(a.makes)) p.push(`${at}: makes "${a.makes}", which isn't a project (PROJECTS)`);
+    if (a.makes && !a.difficulty) p.push(`${at}: makes a project but isn't rolled (a project needs a result)`);
+    for (const y of a.years ?? []) if (!(Number.isInteger(y) && y >= 1 && y <= C.years)) p.push(`${at}: year ${y} is not 1 to ${C.years}`);
+    if (a.years && !a.years.length) p.push(`${at}: years is empty, so it can never be taken`);
+    for (const tag of a.tags ?? []) if (!TAGS.has(tag)) p.push(`${at}: unknown tag "${tag}"`);
+    if (a.award) {
+      if (!skillIds.has(a.award.skill)) p.push(`${at}: award skill "${a.award.skill}" doesn't exist`);
+      else if (!byId(data.skills, a.award.skill).acquisition.manual) p.push(`${at}: award skill "${a.award.skill}" should be manual (data/skills.js)`);
+      if (!outcomeIds.has(a.award.atLeast)) p.push(`${at}: award atLeast "${a.award.atLeast}" isn't a result`);
+      if (!a.difficulty) p.push(`${at}: has an award but isn't rolled`);
+    }
+    if (a.pay) {
+      if (!a.difficulty) p.push(`${at}: paid by result but isn't rolled`);
+      for (const o of data.outcomes) if (!(a.pay[o.id] >= 0)) p.push(`${at}: pay has nothing for "${o.id}"`);
+      p.push(...badKeys(a.pay, outcomeIds, `${at} pay`));
+    }
+    useFacts(a.facts, `activity: ${a.name}`, p);
+
+    // Rules for one category.
+    if (a.cat === 'classes') {
+      if (!a.difficulty) p.push(`${at}: a class must be rolled (it needs a grade)`);
+      else if (a.time !== C.classTime[a.difficulty]) p.push(`${at}: a ${a.difficulty} class takes ${C.classTime[a.difficulty]} Time, this one takes ${a.time}`);
+      if (!departmentIds.has(a.dept)) p.push(`${at}: department "${a.dept}" doesn't exist (DEPARTMENTS)`);
+      if (!/^[A-Z]{2,4} \d{3}$/.test(a.code ?? '')) p.push(`${at}: needs a course code like "CSE 101" (it has "${a.code}")`);
+      if (a.after?.includes(a.id)) p.push(`${at}: comes after itself`);
+    } else if (a.dept || a.code) p.push(`${at}: only classes have a dept and a code`);
+    if (a.cat === 'projects') {
+      if (!projectIds.has(a.id)) p.push(`${at}: no project with this id in PROJECTS`);
+      if (!a.difficulty) p.push(`${at}: a project must be rolled`);
+    }
+    if (a.cat === 'internships') {
+      if (!a.years || a.years.some((y) => y !== 3 && y !== 4)) p.push(`${at}: internships are for years 3 and 4 only`);
+      if (!(a.gain?.internships > 0)) p.push(`${at}: an internship should count (gain internships)`);
+    }
+    if (a.cat === 'clubs' && !(a.gain?.clubs > 0)) p.push(`${at}: a club should count (gain clubs)`);
+    if (a.cat === 'employment' && !a.tags?.includes('work')) p.push(`${at}: a job needs the 'work' tag`);
+    if (a.cat === 'employment' && !a.pay && !(a.money > 0)) p.push(`${at}: a job should pay`);
+    if (a.cat === 'rest' && (a.difficulty || !(a.energy > 0))) p.push(`${at}: rest isn't rolled and gives Energy back`);
+    if (a.tags?.includes('friends') && !(a.gain?.friends > 0)) p.push(`${at}: tagged 'friends' but gives no friend`);
+  }
+
+  // How many of each.
+  const EXPECTED = { classes: 24, clubs: 9, projects: 9, internships: 8, socialize: 8, employment: 8, rest: 6 };
+  if (data.categories.length !== 7) p.push(`expected 7 categories, found ${data.categories.length}`);
+  for (const [cat, n] of Object.entries(EXPECTED)) {
+    const found = data.activities.filter((a) => a.cat === cat).length;
+    if (found !== n) p.push(`expected ${n} activities in "${cat}", found ${found}`);
+  }
+
+  // The classes: four departments of six, no two with the same course code,
+  // and no circle of prerequisites (A after B after A could never be taken).
+  const classes = data.activities.filter((a) => a.cat === 'classes');
+  if (data.departments.length !== 4) p.push(`expected 4 departments, found ${data.departments.length}`);
+  for (const d of data.departments) {
+    if (!d.name) p.push(`department ${d.id}: no name`);
+    const found = classes.filter((a) => a.dept === d.id).length;
+    if (found !== 6) p.push(`expected 6 classes in the "${d.id}" department, found ${found}`);
+  }
+  const codes = classes.map((a) => a.code);
+  for (const code of new Set(codes)) if (codes.filter((x) => x === code).length > 1) p.push(`course code "${code}" is used twice`);
+  // reach(id): every class that has to be passed before this one, however far back.
+  const reach = (id, seen = new Set()) => {
+    for (const before of classes.find((a) => a.id === id)?.after ?? []) {
+      if (!seen.has(before)) {
+        seen.add(before);
+        reach(before, seen);
+      }
+    }
+    return seen;
+  };
+  for (const a of classes) {
+    const before = reach(a.id);
+    if (before.has(a.id)) p.push(`activity ${a.id}: its prerequisites go in a circle`);
+    // A class can't need one that only opens after it has closed.
+    for (const id of before) {
+      const first = Math.min(...(classes.find((x) => x.id === id)?.years ?? [1]));
+      if (a.years && Math.max(...a.years) < first) p.push(`activity ${a.id}: needs ${id}, which only opens in year ${first}`);
+    }
+  }
+  // The required class: in year 1 there must be one anyone can take, and the
+  // shortest of them is what the rules hold Time for (engine/college.js heldTime).
+  const openToAll = classes.filter((a) => !a.after && !a.needs && !a.years);
+  if (!openToAll.some((a) => a.time === Math.min(...Object.values(C.classTime)))) p.push('no class of the shortest length that anyone can take in year 1');
+
+  // Projects made somewhere else than a project activity say how hard they were.
+  for (const pr of data.projects) {
+    for (const field of ['name', 'icon', 'art']) if (!pr[field]) p.push(`project ${pr.id}: no ${field}`);
+    if (pr.difficulty && !data.difficulty[pr.difficulty]) p.push(`project ${pr.id}: difficulty "${pr.difficulty}" doesn't exist`);
+    const hasActivity = data.activities.some((a) => a.cat === 'projects' && a.id === pr.id);
+    if (!hasActivity && !pr.difficulty) p.push(`project ${pr.id}: not made by a project activity, so it needs a difficulty`);
+  }
+
+  // A skill that says it helps in college must help somewhere.
+  for (const k of data.skills) if (k.college && !collegeSkillsUsed.has(k.id)) p.push(`skill ${k.id}: college: true, but no activity lists it`);
+
+  // Things the rules can't do without: a class and a rest anyone can take in year 1,
+  // and a job with no requirements (a Poor student has to be able to pay the bills).
+  const free = (a) => !a.needs && !a.after && !a.needsProject && !a.years && !(a.money < 0);
+  if (!data.activities.some((a) => a.cat === 'classes' && free(a))) p.push('no class that anyone can take in year 1');
+  if (!data.activities.some((a) => a.cat === 'rest' && free(a))) p.push('no rest that is free');
+  if (!data.activities.some((a) => a.cat === 'employment' && free(a) && !a.pay)) p.push('no job that anyone can take');
+  for (const tag of TAGS) if (!data.activities.some((a) => a.tags?.includes(tag))) p.push(`no activity has the '${tag}' tag (skills are earned from it)`);
+
+  check(`College: 7 categories and ${data.activities.length} activities; costs, dice, requirements, projects and skills all point at real things`, p);
 }
 
 // ---------------------------------------------------------------- skills and hidden conditions
@@ -199,7 +426,8 @@ check('Every id is unique within its list', [
   const p = [];
   const TYPES = ['passive', 'conditional'];
   const SCALING = ['static', 'attribute', 'accomplishment'];
-  const activityIds = new Set([...data.activities.map((a) => a.id), 'work']);
+  // What a skill's "did" rule can count: an activity, or one of three words (engine/skills.js timesDid).
+  const didKeys = new Set([...data.activities.map((a) => a.id), 'work', 'rest', 'outreach']);
   for (const k of data.skills) {
     const at = `skill ${k.id}`;
     for (const field of ['name', 'icon', 'description', 'scaling', 'limits']) if (!k[field]) p.push(`${at}: no ${field}`);
@@ -216,10 +444,20 @@ check('Every id is unique within its list', [
     if (!a.text || !a.hint) p.push(`${at}: acquisition needs text and hint`);
     if (!(a.start || a.finance || a.requires || a.did || a.manual)) p.push(`${at}: acquisition has no rule`);
     p.push(...badKeys(a.requires, requireKeys, `${at} requires`));
-    for (const id of Object.keys(a.did ?? {})) if (!activityIds.has(id)) p.push(`${at}: did "${id}" isn't an activity`);
+    for (const id of Object.keys(a.did ?? {})) if (!didKeys.has(id)) p.push(`${at}: did "${id}" isn't an activity, 'work', 'rest' or 'outreach'`);
+    if (a.at && a.at !== 'graduation') p.push(`${at}: acquisition.at can only be 'graduation'`);
+    if (k.college !== undefined && k.college !== true) p.push(`${at}: college must be true or left out`);
+    // A manual skill needs something that hands it out: an activity's award, an
+    // event reply, or the rule in engine/career.js (Employer Recognition, 3 stars).
+    if (a.manual && k.id !== 'employerRecognition') {
+      const awarded = data.activities.some((x) => x.award?.skill === k.id);
+      const fromEvent = [...data.collegeEvents, ...data.activityEvents, ...data.careerEvents].some((e) => e.choices.some((c) => c.skill === k.id));
+      if (!awarded && !fromEvent) p.push(`${at}: manual, but no activity award or event reply hands it out`);
+    }
     if (a.finance && !data.financeTiers.some((t) => t.id === a.finance)) p.push(`${at}: finance "${a.finance}" doesn't exist`);
     if (k.loss !== null && !(k.loss?.text && k.loss?.note)) p.push(`${at}: loss must be null or have text and note`);
-    if (!k.battle && !k.effect) p.push(`${at}: does nothing (no battle and no effect)`);
+    // A skill has to do something: in a fight (battle), outside one (effect), or on college rolls (college: true).
+    if (!k.battle && !k.effect && !k.college) p.push(`${at}: does nothing (no battle, no effect and no college: true)`);
     const d = k.battle?.action?.damage;
     if (d && !requireKeys.has(d.stat)) p.push(`${at}: damage stat "${d.stat}" isn't a stat or counter`);
     for (const key of Object.keys(d?.plus ?? {})) if (!statKeys.has(key)) p.push(`${at}: damage plus "${key}" isn't a stat`);
@@ -230,9 +468,9 @@ check('Every id is unique within its list', [
     for (const field of ['name', 'description', 'cause', 'consequence', 'clears']) if (!h[field]) p.push(`hidden ${h.id}: no ${field}`);
     for (const b of h.battle?.bosses ?? []) if (!bossIds.has(b)) p.push(`hidden ${h.id}: boss "${b}" doesn't exist`);
   }
-  for (const ev of [...data.collegeEvents, ...data.careerEvents]) {
+  for (const ev of [...data.collegeEvents, ...data.activityEvents, ...data.careerEvents]) {
     for (const c of ev.choices) {
-      for (const id of [c.skill, c.loseSkill].filter(Boolean)) if (!skillIds.has(id)) p.push(`event ${ev.id}: skill "${id}" doesn't exist`);
+      for (const id of [c.skill, c.loseSkill, c.needsSkill].filter(Boolean)) if (!skillIds.has(id)) p.push(`event ${ev.id}: skill "${id}" doesn't exist`);
       if (c.loseSkill && !byId(data.skills, c.loseSkill).loss) p.push(`event ${ev.id}: ${c.loseSkill} can't be lost`);
     }
   }
@@ -291,32 +529,102 @@ check('Every id is unique within its list', [
   expect('One AI shortcut: AI Literacy, no dependency', `${skills.hasSkill(s, 'aiLiteracy')},${skills.hasHidden(s, 'aiDependency')}`, 'true,false');
   college.applyEffect(s, { aiShortcuts: 2 });
   expect('Three AI shortcuts: AI Dependency x3', skills.hiddenStacks(s, 'aiDependency'), 3);
+  // The GPA decides two things on graduation day, and nothing before it.
+  // seniorWith(gpa): a student at the end of Senior year with that GPA.
+  const seniorWith = (gpaWanted) => {
+    const x = fresh();
+    x.college.year = data.college.years;
+    x.college.classes = classRecords(gpaWanted, 4);
+    college.applyEffect(x, {}); // lets the rules look at the new record
+    return x;
+  };
+  s = seniorWith(2.2);
   expect('No Poor Academic Record during college', skills.hasHidden(s, 'poorAcademicRecord'), false);
-  s.college.year = data.college.years;
-  s.counters.grades = 3;
   college.finishYear(s);
-  expect('Poor Academic Record on graduation day', skills.hasHidden(s, 'poorAcademicRecord'), true);
-  s = fresh();
-  s.college.year = data.college.years;
-  s.counters.grades = 9;
+  expect('GPA 2.2: Poor Academic Record on graduation day', skills.hasHidden(s, 'poorAcademicRecord'), true);
+  expect('GPA 2.2: no Academic Honors', skills.hasSkill(s, 'academicHonors'), false);
+  s = seniorWith(3.6);
+  expect('No Academic Honors before graduation', skills.hasSkill(s, 'academicHonors'), false);
   college.finishYear(s);
-  expect('Academic Honors on graduation day', skills.hasSkill(s, 'academicHonors'), true);
+  expect('GPA 3.6: Academic Honors on graduation day', skills.hasSkill(s, 'academicHonors'), true);
+  expect('GPA 3.6: no Poor Academic Record', skills.hasHidden(s, 'poorAcademicRecord'), false);
+  s = seniorWith(2.7);
+  college.finishYear(s);
+  expect('GPA 2.7: neither', `${skills.hasSkill(s, 'academicHonors')},${skills.hasHidden(s, 'poorAcademicRecord')}`, 'false,false');
 
-  // Skills from what you did: two years of work earn Side Hustle.
-  s = fresh({ finance: 'poor' }); // year 1's locked job is one
+  // Fundamentals: pass five classes (failed ones don't count).
+  s = fresh();
+  s.college.classes = [...classRecords(3, 4), { id: 'discreteMath', grade: 0.5, year: 1, passed: false }];
+  college.applyEffect(s, {});
+  expect('Four classes passed and one failed: no Fundamentals', skills.hasSkill(s, 'fundamentals'), false);
+  s.college.classes = classRecords(3, 5);
+  college.applyEffect(s, {});
+  expect('Five classes passed: Fundamentals', skills.hasSkill(s, 'fundamentals'), true);
+
+  // Borrow Money: a friend AND Charisma 3.
+  s = fresh();
+  college.applyEffect(s, { friends: 1 });
+  expect('A friend but Charisma under 3: no Borrow Money', skills.hasSkill(s, 'borrowMoney'), false);
+  college.applyEffect(s, { charisma: 3 });
+  expect('A friend and Charisma 3: Borrow Money', skills.hasSkill(s, 'borrowMoney'), true);
+
+  // Skills from what you did (engine/skills.js timesDid). nextYear skips the
+  // bills and events: these checks are only about what was done in which year.
+  const nextYear = (x) => college.finishYear(x);
+  // Side Hustle: a job in two different years.
+  s = fresh();
+  college.doActivity(s, 'libraryAssistant');
+  college.doActivity(s, 'diningHall');
+  expect('Two jobs in one year count as one year of work', skills.timesDid(s, 'work'), 1);
   expect('One year of work: no Side Hustle yet', skills.hasSkill(s, 'sideHustle'), false);
-  college.doActivity(s, 'partTimeJob');
+  nextYear(s);
+  college.doActivity(s, 'libraryAssistant');
+  expect('Two years of work', skills.timesDid(s, 'work'), 2);
   expect('Two: Side Hustle', skills.hasSkill(s, 'sideHustle'), true);
+  // Healthy Routine: rest in three different years.
+  s = fresh();
+  for (let year = 1; year <= 3; year++) {
+    expect(`Healthy Routine before the rest of year ${year}`, skills.hasSkill(s, 'healthyRoutine'), false);
+    college.doActivity(s, 'sleep');
+    college.doActivity(s, 'hobby');
+    expect(`Years rested after year ${year}`, skills.timesDid(s, 'rest'), year);
+    if (year < 3) nextYear(s);
+  }
+  expect('Three years of rest: Healthy Routine', skills.hasSkill(s, 'healthyRoutine'), true);
+  // Networking: two career fairs or networking events that didn't go badly.
+  // (Charisma 0 and no skills: the roll is the die alone. A 1 on a d8 is a Failure.)
+  s = fresh();
+  college.doActivity(s, 'careerFair', loaded(8, 1));
+  expect('A career fair that failed is not outreach', skills.timesDid(s, 'outreach'), 0);
+  nextYear(s);
+  college.doActivity(s, 'careerFair', loaded(8, 4));
+  expect('One good career fair: no Networking yet', `${skills.timesDid(s, 'outreach')},${skills.hasSkill(s, 'networking')}`, '1,false');
+  college.doActivity(s, 'networkingEvent', loaded(12, 6));
+  expect('Two: Networking', `${skills.timesDid(s, 'outreach')},${skills.hasSkill(s, 'networking')}`, '2,true');
+  expect('Any other activity is counted every time', skills.timesDid(s, 'careerFair'), 2);
+
+  // Skills that help in college add +1 to the roll of the activities that list them.
+  s = fresh();
+  const bonusOf = (id) => college.rollBonus(s, byId(data.activities, id)).total;
+  let before = bonusOf('itSupportIntern');
+  s.skills.push('networking');
+  expect('Networking: +1 to an internship roll', bonusOf('itSupportIntern'), before + 1);
+  before = bonusOf('debateClub');
+  s.skills.push('publicSpeaking');
+  expect('Public Speaking: +1 to the Debate Club roll', bonusOf('debateClub'), before + 1);
+  before = bonusOf('smallGame');
+  s.skills.push('gameDesign');
+  expect('Game Design: +1 to the Small Video Game roll', bonusOf('smallGame'), before + 1);
+  expect('...and nothing where it is not listed', bonusOf('introProgramming'), 1); // Programming only
 
   // Conditional skills in prep: Borrow Money and Side Hustle, once per Round.
   const grad = (stats) => {
     const g = createState();
     for (const [k, v] of Object.entries(stats)) (k in g.counters ? g.counters : g.stats)[k] = v;
-    g.counters.grades = 5;
     career.startCareer(g);
     return g;
   };
-  s = grad({ clubs: 1, charisma: 6, money: 0, knowledge: 40, maxEnergy: 200 });
+  s = grad({ friends: 1, charisma: 6, money: 0, knowledge: 40, maxEnergy: 200 });
   s.stats.energy = 200;
   expect('Borrow Money: $200 + $100 per 3 Charisma', career.borrowStatus(s).amount, 4);
   career.borrow(s);
@@ -357,10 +665,6 @@ check('Every id is unique within its list', [
   career.buyItem(s, 'coffee');
   career.buyItem(s, 'coffee');
   expect('Two Coffees: one new kind of item', JSON.stringify(s.unreadItems), '["coffee"]');
-  s = fresh();
-  const before = college.internshipOffer(s).score;
-  s.skills.push('networking');
-  expect('Networking: +1 toward internship offers', college.internshipOffer(s).score, before + 1);
   s = grad({});
   s.skills.push('academicHonors');
   expect('Job Hunt with Academic Honors', battle.createFight(s, 'jobHunt').foe.health, 765);
@@ -422,17 +726,83 @@ check('Every id is unique within its list', [
   const p = [];
   const all = [
     ...data.collegeEvents.map((e) => ['college', e]),
+    ...data.activityEvents.map((e) => ['activity', e]),
     ...data.careerEvents.map((e) => ['career', e]),
   ];
+  // Every part a `when` rule can have (src/engine/events.js), and the rest of an event.
+  const WHEN_KEYS = new Set(['needs', 'below', 'years', 'probation', 'hasSkill', 'lacksSkill', 'hasHidden', 'didThisYear', 'category', 'activities', 'type', 'weight']);
+  const EVENT_KEYS = new Set(['id', 'name', 'sender', 'lead', 'when', 'needs', 'choices', 'fact']);
+  const CHOICE_KEYS = new Set(['label', 'effect', 'roll', 'skill', 'loseSkill', 'project', 'gradeBoost', 'needsSkill', 'blockedBy', 'time', 'rollBonus']);
+  const list = (x) => (x === undefined ? [] : Array.isArray(x) ? x : [x]);
+  const QUALITIES = ['poor', 'satisfactory', 'good', 'excellent'];
+
   for (const [kind, e] of all) {
+    for (const field of ['name', 'sender', 'lead']) if (!e[field]) p.push(`${e.id}: no ${field}`);
+    p.push(...badKeys(e, EVENT_KEYS, e.id));
     if (e.choices.length !== 2) p.push(`${e.id}: needs exactly 2 choices`);
-    for (const c of e.choices) p.push(...badKeys(c.effect, effectKeys, `${e.id} "${c.label}"`));
+
+    // The `when` rule.
+    const w = e.when ?? {};
+    p.push(...badKeys(w, WHEN_KEYS, `${e.id} when`));
+    p.push(...badKeys(w.needs, requireKeys, `${e.id} when.needs`));
+    p.push(...badKeys(w.below, requireKeys, `${e.id} when.below`));
+    for (const y of w.years ?? []) if (!(y >= 1 && y <= data.college.years)) p.push(`${e.id} when: year ${y} is not 1 to ${data.college.years}`);
+    for (const id of [...list(w.hasSkill), ...list(w.lacksSkill)]) if (!skillIds.has(id)) p.push(`${e.id} when: skill "${id}" doesn't exist`);
+    if (w.hasHidden && !hiddenIds.has(w.hasHidden)) p.push(`${e.id} when: hidden condition "${w.hasHidden}" doesn't exist`);
+    for (const x of list(w.didThisYear)) {
+      const real = x.startsWith('cat:') ? categoryIds.has(x.slice(4)) : activityIds.has(x);
+      if (!real) p.push(`${e.id} when: didThisYear "${x}" isn't an activity or 'cat:<category>'`);
+    }
+    if (w.category && !categoryIds.has(w.category)) p.push(`${e.id} when: category "${w.category}" doesn't exist`);
+    for (const id of w.activities ?? []) if (!activityIds.has(id)) p.push(`${e.id} when: activity "${id}" doesn't exist`);
+    if (w.type && !['consequence', 'random'].includes(w.type)) p.push(`${e.id} when: type must be 'consequence' or 'random'`);
+    if (w.weight !== undefined && !(w.weight > 0)) p.push(`${e.id} when: weight must be above 0`);
+    if (w.type === 'consequence' && Object.keys(w).length === 1) p.push(`${e.id}: a consequence with no rule would always happen`);
+    if (kind === 'activity' && !w.category && !w.activities) p.push(`${e.id}: an activity event should say which category or activities it belongs to`);
+    if (kind !== 'activity' && (w.category || w.activities)) p.push(`${e.id}: only activity events can use category or activities`);
+    if (kind === 'activity' && w.type === 'consequence') p.push(`${e.id}: activity events are always random`);
+    if (kind === 'career' && e.when) p.push(`${e.id}: career events don't read "when" yet (engine/career.js uses "needs")`);
+    if (kind !== 'career' && e.needs) p.push(`${e.id}: college events put their requirements in when.needs`);
     p.push(...badKeys(e.needs, requireKeys, `${e.id} needs`));
+
+    // The replies.
+    for (const c of e.choices) {
+      const at = `${e.id} "${c.label}"`;
+      if (!c.label) p.push(`${e.id}: a reply has no label`);
+      if (!c.effect) p.push(`${at}: no effect (use {} for none)`);
+      p.push(...badKeys(c, CHOICE_KEYS, at));
+      p.push(...badKeys(c.effect, effectKeys, at));
+      if (c.roll && !(c.roll.atLeast >= 2 && c.roll.atLeast <= 6 && c.roll.win && c.roll.lose)) p.push(`${at}: roll needs atLeast (2 to 6), win and lose`);
+      if (c.project) {
+        if (!projectIds.has(c.project.type)) p.push(`${at}: project type "${c.project.type}" isn't in PROJECTS`);
+        if (!QUALITIES.includes(c.project.quality)) p.push(`${at}: project quality "${c.project.quality}" must be one of ${QUALITIES.join(', ')}`);
+      }
+      if (c.gradeBoost !== undefined && !(c.gradeBoost > 0)) p.push(`${at}: gradeBoost must be above 0`);
+      if (c.blockedBy && !hiddenIds.has(c.blockedBy)) p.push(`${at}: blockedBy "${c.blockedBy}" isn't a hidden condition`);
+      if (kind !== 'activity' && (c.time !== undefined || c.rollBonus !== undefined)) p.push(`${at}: only a reply inside an activity can cost Time or change the roll`);
+      if (c.time !== undefined && !(Number.isInteger(c.time) && c.time > 0)) p.push(`${at}: time must be a whole number above 0`);
+      // Extra Time is only safe inside a class. Inside anything else it could eat the Time
+      // held for this year's class (college.js eventChoiceStatus doesn't look at heldTime).
+      if (c.time && !(w.category === 'classes' || w.activities?.every((id) => classIds.has(id)))) p.push(`${at}: a reply that costs Time is only allowed inside a class`);
+      if (c.rollBonus !== undefined && !Number.isInteger(c.rollBonus)) p.push(`${at}: rollBonus must be a whole number`);
+    }
+    // A player with no money, no Time left and no special skill must still be able to answer.
+    const alwaysOpen = (c) => !(c.effect?.money < 0) && !c.time && !c.needsSkill && !c.blockedBy;
+    if (!e.choices.some(alwaysOpen)) p.push(`${e.id}: every reply costs money or Time, or can be locked. One reply must always be open.`);
     useFacts(e.fact ? [e.fact] : [], `${kind} event: ${e.name}`, p);
   }
-  if (data.collegeEvents.length < data.college.years) p.push('fewer college events than years');
+
+  // Enough end-of-year events for a whole run. Each happens once, and the random
+  // ones that can turn up in any year have to fill the usual number every year.
+  const anyYear = data.collegeEvents.filter((e) => e.when?.type !== 'consequence' && !e.when?.years && !e.when?.needs && !e.when?.below && !e.when?.hasSkill && !e.when?.didThisYear && !e.when?.hasHidden);
+  const wanted = data.college.eventsPerYear * data.college.years;
+  if (anyYear.length < wanted) p.push(`only ${anyYear.length} college events can happen in any year; ${wanted} are needed (${data.college.eventsPerYear} a year for ${data.college.years} years)`);
   if (data.careerEvents.length < data.prep.eventBeforeBosses.length) p.push('fewer career events than needed');
-  check(`Events: ${data.collegeEvents.length} college + ${data.careerEvents.length} career, 2 choices each`, p);
+  check(`Events: ${data.collegeEvents.length} college + ${data.activityEvents.length} inside activities + ${data.careerEvents.length} career, 2 choices each, rules use real names`, p);
+  warn(
+    'Categories with no event inside their activities yet',
+    data.categories.filter((cat) => !data.activityEvents.some((e) => e.when?.category === cat.id || e.when?.activities?.some((id) => byId(data.activities, id).cat === cat.id))).map((cat) => cat.name),
+  );
   warn(
     'Events with no fact yet',
     all.filter(([, e]) => !e.fact).map(([, e]) => e.name),
@@ -478,7 +848,11 @@ check('Every id is unique within its list', [
       const s = createState({ interest: interest.id, finance: tier.id });
       if (s.stats.money !== tier.startMoney) p.push(`${interest.id}/${tier.id}: money ${s.stats.money}`);
       if (s.stats.energy !== s.stats.maxEnergy) p.push(`${interest.id}/${tier.id}: energy not full`);
-      if (s.college.timeLeft !== tier.freeTime) p.push(`${interest.id}/${tier.id}: time ${s.college.timeLeft}`);
+      if (s.college.timeLeft !== data.college.timePerYear) p.push(`${interest.id}/${tier.id}: time ${s.college.timeLeft}`);
+      if (s.college.year !== 1 || s.college.classes.length || s.college.failed !== null || s.projects.length) p.push(`${interest.id}/${tier.id}: college should start in year 1 with no classes, no projects and nothing failed`);
+      if (college.gpaOrNull(s) !== null || college.gpa(s) !== 0) p.push(`${interest.id}/${tier.id}: no GPA before the first class`);
+      const expectSkills = tier.id === 'onePercent' ? 'programming,financialFreedom' : 'programming';
+      if (s.skills.join(',') !== expectSkills) p.push(`${interest.id}/${tier.id}: starts with skills ${s.skills.join(',')}`);
       if (s.career.ladder.length !== 5) p.push(`${interest.id}: ladder should have 5 bosses`);
       if (s.career.ladder.at(-1) !== interest.finalBoss) p.push(`${interest.id}: wrong final boss`);
     }
@@ -489,7 +863,8 @@ check('Every id is unique within its list', [
   if (software.stats.creativity !== 0 || software.stats.knowledge !== 2) p.push('Software should start Knowledge 2, Creativity 0');
   for (const r of [games, software]) {
     for (const a of data.attributes) if (!(a.key in r.stats)) p.push(`a new run has no ${a.label}`);
-    if (r.counters.grades !== 1 || r.counters.projects !== 0) p.push('a new run should start with Coursework 1 and Projects 0');
+    for (const c of data.counters) if (r.counters[c.key] !== (data.startingCounters[c.key] ?? 0)) p.push(`a new run should start with ${c.label} ${data.startingCounters[c.key] ?? 0}`);
+    if ('grades' in r.counters) p.push('the old Coursework counter (grades) is back: the GPA replaced it');
     if (!Array.isArray(r.score) || r.score.length) p.push('a new run should start with an empty score ledger');
   }
   const code = personalityCode(createState({ personality: { EI: 'E', SN: 'S', TF: 'F', JP: 'P' } }));
@@ -502,85 +877,843 @@ check('Every id is unique within its list', [
 }
 
 // ---------------------------------------------------------------- college rules
-// Plays college in Node with "loaded dice" (src/engine/college.js).
+// Plays college in Node with "loaded dice" (src/engine/college.js), one group of
+// rules at a time. Numbers in the comments are worked out by hand from
+// data/college.js: if you change the data, a check here may need its number changed.
 {
-  const p = [];
-  // An rng that makes rollDie give these faces in order, then repeats them.
-  const loaded = (...faces) => {
-    let i = 0;
-    return () => (faces[i++ % faces.length] - 1) / 6 + 0.01;
-  };
+  // A student at the start of year 1. Middle Class and INTJ unless told otherwise.
   const start = (choices) => {
     const s = createState(choices);
     s.phase = 'college';
     college.startYear(s);
     return s;
   };
+  const act = (id) => byId(data.activities, id);
+  const status = (s, id) => college.activityStatus(s, act(id));
+  const type = (code) => ({ personality: lettersFromCode(code) });
+  // The end of a year without bills or events, for checks that are about something else.
+  const nextYear = (s) => college.finishYear(s);
+  // A class record written by hand.
+  const took = (id, grade, year = 1) => ({ id, grade, year, passed: grade >= data.grades.pass });
+  // A student at the end of Senior year with this GPA.
+  const seniorWith = (gpaWanted, choices) => {
+    const s = start(choices);
+    s.college.year = data.college.years;
+    s.college.classes = classRecords(gpaWanted, 4);
+    return s;
+  };
 
-  // Poor: starts with 2 money; the job takes 2 time and pays 4 at the start of year 1.
-  const poor = start({ finance: 'poor', personality: lettersFromCode('ISTJ') });
-  if (poor.stats.money !== 6) p.push(`Poor should have 6 money in year 1, has ${poor.stats.money}`);
-  if (poor.college.timeLeft !== 4) p.push(`Poor should have 4 free time, has ${poor.college.timeLeft}`);
-  college.startYear(poor);
-  if (poor.stats.money !== 6) p.push('startYear paid the job twice in one year');
-
-  // A flop takes 1 off the main gain. ISTJ rolls twice on Classes and keeps the better.
-  const r1 = college.doActivity(poor, 'classes', loaded(1, 1));
-  if (r1.dice.length !== 2) p.push('ISTJ should roll two dice on Classes');
-  if (poor.counters.grades !== 2) p.push(`Classes with a flop should give Coursework +1 (it is ${poor.counters.grades})`);
-  if (poor.stats.knowledge !== 2) p.push(`Classes should give Knowledge +1 (it is ${poor.stats.knowledge})`);
-  if (!poor.score.some((l) => l.id === 'activityDone') || !poor.score.some((l) => l.id === 'attributeUp')) p.push('Classes should write activity and attribute lines to the score ledger');
-  if (college.activityStatus(poor, byId(data.activities, 'classes')).ok) p.push('Classes could be taken twice in one year');
-  if (college.activityStatus(poor, byId(data.activities, 'internship')).ok) p.push('Internship was open in year 1');
-
-  // Ship It opens in the same year once a Personal Project that went great brings Projects to 3.
-  const games = start({ interest: 'games', personality: lettersFromCode('ENFP') });
-  const ship = byId(data.activities, 'shipIt');
-  if (college.activityStatus(games, ship).ok) p.push('Ship It was open with Projects 0');
-  college.doActivity(games, 'personalProject', loaded(6));
-  if (!college.activityStatus(games, ship).ok) p.push('Ship It stayed locked at Projects 3');
-  const shipped = college.doActivity(games, 'shipIt', loaded(1, 1));
-  if (shipped.effect.projects !== 0) p.push('a flop on Ship It should give Projects +0, not below');
-  if (shipped.effect.users !== 1) p.push('Ship It always gives Users +1 (the dice change Projects)');
-  if (!games.score.some((l) => l.id === 'projectShipped')) p.push('Ship It should write projectShipped to the score ledger');
-
-  // P types ignore the bad side of events.
-  const laptop = byId(data.collegeEvents, 'laptopDies');
-  const pay = college.eventChoiceStatus(games, laptop, 0);
-  if (pay.effect.money !== undefined || pay.ignored.money !== -2) p.push('ENFP should ignore the -2 money of Laptop Dies');
-
-  // Every college event has a reply that costs no money, so a broke player can always answer.
-  for (const e of data.collegeEvents) {
-    if (!e.choices.some((c) => !(c.effect.money < 0))) p.push(`${e.id}: every reply costs money`);
-  }
-
-  // 2000 random runs on every tier: nothing goes below 0, every run graduates.
-  let runs = 0;
-  for (const tier of data.financeTiers) {
-    for (let n = 0; n < 400; n++) {
-      const code = data.personalityTypes[n % 16].code;
-      const s = start({ finance: tier.id, interest: n % 2 ? 'games' : 'software', personality: lettersFromCode(code) });
-      for (let guard = 0; s.phase === 'college' && guard < 10; guard++) {
-        for (;;) {
-          const open = data.activities.filter((a) => college.activityStatus(s, a).ok);
-          if (open.length === 0 || Math.random() < 0.1) break;
-          college.doActivity(s, open[Math.floor(Math.random() * open.length)].id);
-        }
-        if (s.college.timeLeft < 0) p.push(`${tier.id}: time went below 0`);
-        if (s.stats.money < 0) p.push(`${tier.id}: money went below 0`);
-        const ev = college.drawEvent(s);
-        if (!ev) { p.push(`${tier.id}: ran out of events in year ${s.college.year}`); break; }
-        const choices = [0, 1].filter((i) => college.eventChoiceStatus(s, ev, i).ok);
-        college.chooseEvent(s, ev, choices[Math.floor(Math.random() * choices.length)]);
-        college.finishYear(s);
-      }
-      if (s.phase !== 'graduation') p.push(`${tier.id}: a run never graduated`);
-      if (new Set(s.eventsSeen).size !== 4) p.push(`${tier.id}: events repeated`);
-      if (s.stats.energy !== s.stats.maxEnergy) p.push(`${tier.id}: energy wasn't full at graduation`);
-      runs++;
+  // One group of checks. `expect` compares two values; `p` is the list of problems.
+  // If the rules throw an error halfway, that is a problem too (and the other groups still run).
+  const group = (label, body) => {
+    const p = [];
+    const expect = (what, got, want) => {
+      if (got !== want) p.push(`${what}: got ${got}, expected ${want}`);
+    };
+    try {
+      body(expect, p);
+    } catch (e) {
+      p.push(`stopped with an error: ${e.message}`);
     }
+    check(label, p);
+  };
+  const throws = (fn) => {
+    try { fn(); } catch { return true; }
+    return false;
+  };
+
+  // ------------------------------------------------ dice, results and grades
+  group('College rules: dice, the five results, roll bonuses, grades and the GPA', (expect) => {
+    expect('Loaded dice: a 6 on a d8', college.rollDie(loaded(8, 6), 8), 6);
+    expect('Loaded dice: a 20 on a d20', college.rollDie(loaded(20, 20), 20), 20);
+    expect('Loaded dice: a 1 on a d6', college.rollDie(loaded(6, 1), 6), 1);
+    expect('The dice: d6, d8, d12, d20', ['easy', 'moderate', 'hard', 'veryHard'].map((d) => data.difficulty[d].sides).join(','), '6,8,12,20');
+
+    // The design document's example: a d12, a roll of 7, a bonus of 2. 9 / 12 x 4 = 3.0.
+    expect('Grade for 7 + 2 on a d12', college.gradeFor(9, 12), 3);
+    expect('A grade never goes above 4', college.gradeFor(15, 12), 4);
+    expect('...or below 0', college.gradeFor(0, 6), 0);
+    expect('Grades round to the nearest half', college.gradeFor(4, 6), 2.5); // 2.67
+    expect('Letters', [4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map(college.gradeLetter).join(' '), 'A A- B C+ C D+ D F');
+
+    // The five results on a d8, with a Career Fair (Charisma 0 and no skills, so
+    // the roll is the die alone). Its gain is Charisma +1.
+    for (const [roll, want, charisma] of [[1, 'failure', 0], [2, 'poor', 1], [3, 'poor', 1], [4, 'satisfactory', 1], [5, 'satisfactory', 1], [6, 'good', 1], [7, 'good', 1], [8, 'excellent', 2]]) {
+      const s = start();
+      const done = college.doActivity(s, 'careerFair', loaded(8, roll));
+      expect(`A ${roll} on a d8`, done.outcome.id, want);
+      expect(`Charisma from a ${want} Career Fair`, s.stats.charisma, charisma);
+    }
+
+    // What each result gives. Failure: nothing. Poor: half, the first gain at least 1.
+    // Excellent: +1 on the first gain. Counters (Clubs) stay whole unless it failed.
+    const gain = (id, outcome) => JSON.stringify(college.gainFor(act(id), outcome));
+    expect('Discrete Mathematics (Knowledge 2), Failure', gain('discreteMath', 'failure'), '{}');
+    expect('...Poor', gain('discreteMath', 'poor'), '{"knowledge":1}');
+    expect('...Satisfactory', gain('discreteMath', 'satisfactory'), '{"knowledge":2}');
+    expect('...Good', gain('discreteMath', 'good'), '{"knowledge":2}');
+    expect('...Excellent', gain('discreteMath', 'excellent'), '{"knowledge":3}');
+    expect('Algorithms (Knowledge 1, Discipline 1), Poor', gain('algorithms', 'poor'), '{"knowledge":1}');
+    expect('...Excellent', gain('algorithms', 'excellent'), '{"knowledge":2,"discipline":1}');
+    expect('A club, Poor: the club still counts', gain('softwareClub', 'poor'), '{"experience":1,"clubs":1}');
+    expect('A club, Failure', gain('softwareClub', 'failure'), '{}');
+    expect('Something that is not rolled gives everything', gain('sleep', null), '{"maxEnergy":3}');
+
+    // The roll bonus: half the average attribute (rounded down), +1 per listed skill you have.
+    // Algorithms uses Knowledge and Discipline, and lists Programming and Fundamentals.
+    let s = start();
+    s.stats.knowledge = 5;
+    s.stats.discipline = 2; // average 3.5, half is 1.75 -> 1
+    expect('Bonus: attributes 1 + Programming 1', college.rollBonus(s, act('algorithms')).total, 2);
+    s.skills.push('fundamentals');
+    expect('Bonus: + Fundamentals', college.rollBonus(s, act('algorithms')).total, 3);
+    s.stats.knowledge = 3;
+    s.stats.discipline = 0; // average 1.5, half is 0.75 -> 0
+    expect('Bonus: a low average adds nothing', college.rollBonus(s, act('algorithms')).total, 2);
+    expect('Bonus: nothing for something not rolled', status(s, 'sleep').bonus.total, 0);
+
+    // Roll twice, keep the better (personality letters, data/creator.js).
+    let done = college.doActivity(start(type('ISTJ')), 'introProgramming', loaded(6, 2, 5));
+    expect('S rolls two dice in an easy class', done.dice.join(','), '2,5');
+    expect('...and keeps the better', done.kept, 5);
+    done = college.doActivity(start(type('INTJ')), 'introProgramming', loaded(6, 2, 5));
+    expect('N rolls one die in an easy class', done.dice.join(','), '2');
+    expect('N rolls two dice in a hard class', college.doActivity(start(type('INTJ')), 'discreteMath', loaded(12, 3, 9)).kept, 9);
+    expect('E rolls two dice in a club', college.doActivity(start(type('ENTJ')), 'softwareClub', loaded(6, 1, 4)).dice.length, 2);
+    expect('I rolls one die in a club', college.doActivity(start(type('INTJ')), 'softwareClub', loaded(6, 1, 4)).dice.length, 1);
+    expect('I rolls two dice on a project', college.doActivity(start(type('INTJ')), 'personalWebsite', loaded(6, 1, 4)).dice.length, 2);
+    expect('F rolls two dice at a party', college.doActivity(start(type('ENFP')), 'party', loaded(6, 1, 4)).dice.length, 2);
+    expect('Nobody rolls for sleep', college.doActivity(start(type('ENFP')), 'sleep').dice.length, 0);
+
+    // A class: the grade is recorded, and the GPA is the average, failed classes included.
+    // Introduction to Programming: d6, Knowledge 1 adds 0, Programming adds 1.
+    // A roll of 3 is 4 / 6 x 4 = 2.67 -> 2.5 (a C+).
+    s = start();
+    done = college.doActivity(s, 'introProgramming', loaded(6, 3));
+    expect('The bonus used in the roll', `${done.bonus},${done.final}`, '1,4');
+    expect('The grade', done.grade, 2.5);
+    expect('A 2.5 counts as Satisfactory', done.outcome.id, 'satisfactory');
+    expect('The class record', JSON.stringify(s.college.classes), '[{"id":"introProgramming","grade":2.5,"year":1,"passed":true}]');
+    expect('Knowledge +1', s.stats.knowledge, 2);
+    expect('GPA after one class', college.gpa(s), 2.5);
+    expect('The score ledger has the activity and the attribute', `${s.score.some((l) => l.id === 'activityDone')},${s.score.some((l) => l.id === 'attributeUp')}`, 'true,true');
+    // Tools, Teamwork and Time: d6, no bonus. A roll of 1 is 0.67 -> 0.5: failed.
+    done = college.doActivity(s, 'toolsTeamwork', loaded(6, 1));
+    expect('A failed class: the grade', done.grade, 0.5);
+    expect('...is recorded as not passed', s.college.classes[1].passed, false);
+    expect('...gives nothing', s.stats.discipline, 0);
+    expect('...and counts in the GPA', college.gpa(s), 1.5);
+    expect('Classes passed', college.valueOf(s, 'classesPassed'), 1);
+    expect('The score ledger has the failed class', s.score.some((l) => l.id === 'classFailed'), true);
+    expect('A failed class is closed for the rest of the year', status(s, 'toolsTeamwork').kind, 'done');
+    expect('A passed class is closed for good', status(s, 'introProgramming').kind, 'passed');
+    nextYear(s);
+    expect('Under 2.0 when the year ends: Academic Probation', s.college.probation, true);
+    expect('...and college goes on', `${s.phase},${s.college.year}`, 'college,2');
+    expect('Next year the failed class can be retaken', status(s, 'toolsTeamwork').ok, true);
+    expect('...and the passed one cannot', status(s, 'introProgramming').kind, 'passed');
+    done = college.doActivity(s, 'toolsTeamwork', loaded(6, 6));
+    expect('Retaken with a 6: an A', done.grade, 4);
+    expect('An Excellent class gives +1 extra', s.stats.discipline, 2);
+    expect('Both tries stay on the record', s.college.classes.length, 3);
+    expect('GPA: (2.5 + 0.5 + 4) / 3', college.gpa(s).toFixed(2), '2.33');
+    expect('The score ledger has the excellent class', s.score.some((l) => l.id === 'classExcellent'), true);
+    nextYear(s);
+    expect('Back over 2.0: probation is lifted', s.college.probation, false);
+    // A higher attribute shows up in the grade: Knowledge 6 adds 2 (a third of it).
+    // With Programming's +1: 2 + 3 = 5 on a d6 -> 3.33 -> 3.5.
+    s = start();
+    s.stats.knowledge = 6;
+    expect('Knowledge 6, a roll of 2', college.doActivity(s, 'introProgramming', loaded(6, 2)).grade, 3.5);
+  });
+
+  // ------------------------------------------------ Time, the required class, requirements, Energy
+  group('College rules: 8 Time a year, one class required (Time is held for the shortest one), internship years, prerequisites, Energy and rest', (expect) => {
+    for (const tier of data.financeTiers) expect(`${tier.name}: Time in year 1`, start({ finance: tier.id }).college.timeLeft, 8);
+    expect('A class takes Time by how hard it is: easy, moderate, hard, very hard', ['introProgramming', 'publicSpeaking', 'discreteMath', 'seniorCapstone'].map((id) => act(id).time).join(','), '2,2,3,4');
+
+    // At least one class a year. Until you take one, the Time the shortest class
+    // you could still take needs is held back. A new student can take easy and
+    // moderate classes (2 Time), so 2 are held.
+    let s = start();
+    expect('Time held for a class in year 1', college.heldTime(s), 2);
+    s.college.timeLeft = 3;
+    expect('A 2-Time project that would leave 1 Time is refused', status(s, 'personalWebsite').kind, 'class');
+    expect('...and it says how much to keep', status(s, 'personalWebsite').why, "Keep 2 Time for this year's class");
+    expect('A 1-Time activity that leaves 2 is fine', status(s, 'hangOut').ok, true);
+    expect('A class may use the held Time', status(s, 'introProgramming').ok, true);
+    expect('The year cannot end without a class', college.endYearStatus(s).ok, false);
+    expect('Doing a refused activity is an error', throws(() => college.doActivity(s, 'personalWebsite')), true);
+    college.doActivity(s, 'introProgramming', loaded(6, 3));
+    expect('After a class nothing is held', college.heldTime(s), 0);
+    expect('...and the year can end', college.endYearStatus(s).ok, true);
+    expect('1 Time left: a 2-Time project needs more Time', status(s, 'personalWebsite').kind, 'time');
+    college.doActivity(s, 'hangOut');
+    expect('Time never goes below 0', s.college.timeLeft, 0);
+    expect('Each activity once a year', status(s, 'hangOut').kind, 'done');
+    nextYear(s);
+    expect('A new year: 8 Time again', s.college.timeLeft, 8);
+    expect('...and the activity is open again', status(s, 'hangOut').ok, true);
+    // A failed class still counts as this year's class.
+    s = start();
+    college.doActivity(s, 'toolsTeamwork', loaded(6, 1)); // 1 on a d6, no bonus: an F
+    expect('A failed class is still this year\'s class', `${s.college.classes[0].passed},${college.heldTime(s)},${college.endYearStatus(s).ok}`, 'false,0,true');
+
+    // Only hard classes left to take (3 Time each): the hold is 3.
+    // passedAll(test): a student who has passed every class the test picks.
+    const allClasses = data.activities.filter((a) => a.cat === 'classes');
+    const passedAll = (test) => {
+      const x = start();
+      x.college.classes = allClasses.filter(test).map((a) => took(a.id, 3));
+      return x;
+    };
+    s = passedAll((a) => a.time === 2); // every easy and moderate class
+    expect('Every 2-Time class passed: 3 Time are held', college.heldTime(s), 3);
+    s.college.timeLeft = 4;
+    expect('A 2-Time project that would leave 2 is refused', status(s, 'personalWebsite').kind, 'class');
+    expect('...and it says to keep 3', status(s, 'personalWebsite').why, "Keep 3 Time for this year's class");
+    expect('A 1-Time activity that leaves 3 is fine', status(s, 'hangOut').ok, true);
+    expect('A hard class may use the held Time', status(s, 'discreteMath').ok, true);
+    college.doActivity(s, 'hangOut');
+    expect('With exactly 3 left, only the class fits', `${status(s, 'sleep').kind},${status(s, 'discreteMath').ok}`, 'class,true');
+    college.doActivity(s, 'discreteMath', loaded(12, 6));
+    expect('The hard class took 3 Time, and nothing is held any more', `${s.college.timeLeft},${college.heldTime(s)}`, '0,0');
+    // Only very hard classes left (4 Time): Machine Learning in year 3, and the Capstone too in year 4.
+    s = passedAll((a) => a.difficulty !== 'veryHard');
+    s.college.year = 3;
+    expect('Only Machine Learning left: 4 Time are held', college.heldTime(s), 4);
+    s.college.timeLeft = 5;
+    expect('...so a 2-Time project is refused with 5 left', status(s, 'personalWebsite').kind, 'class');
+    // Nothing left to take: nothing is held, and the year can end without a class.
+    s = passedAll(() => true);
+    expect('Every class passed: nothing held', `${college.heldTime(s)},${college.endYearStatus(s).ok}`, '0,true');
+    // The Capstone is the only class left, but it is not open before year 4: no class can be asked for.
+    s = passedAll((a) => a.id !== 'seniorCapstone');
+    expect('Only the Capstone left, in year 1: nothing held', college.heldTime(s), 0);
+    s.college.year = 4;
+    expect('...and in year 4: its 4 Time are held', college.heldTime(s), 4);
+    // Whatever is held, the hold never asks for more Time than a fresh year has.
+    expect('The longest class fits in a year', Math.max(...allClasses.map((a) => a.time)) <= data.college.timePerYear, true);
+
+    // Internships: Junior and Senior year only.
+    s = start();
+    expect('Internship in year 1', status(s, 'itSupportIntern').kind, 'year');
+    s.college.year = 2;
+    expect('Internship in year 2', status(s, 'itSupportIntern').kind, 'year');
+    s.college.year = 3;
+    expect('Internship in year 3', status(s, 'itSupportIntern').ok, true);
+    expect('QA Intern needs Knowledge 3', status(s, 'qaIntern').kind, 'needs');
+    s.stats.knowledge = 3;
+    expect('...and opens with it', status(s, 'qaIntern').ok, true);
+    // A requirement on the GPA: Software Engineering Intern needs Knowledge 6, GPA 3.0, Projects 4.
+    s.stats.knowledge = 6;
+    s.counters.projects = 4;
+    s.college.classes = classRecords(2.9, 2);
+    expect('Software Intern with GPA 2.9', status(s, 'softwareIntern').kind, 'needs');
+    s.college.classes = classRecords(3, 2);
+    expect('Software Intern with GPA 3.0', status(s, 'softwareIntern').ok, true);
+    s.college.year = 4;
+    expect('Internship in year 4', status(s, 'softwareIntern').ok, true);
+    const intern = college.doActivity(s, 'softwareIntern', loaded(12, 6));
+    expect('An internship counts', s.counters.internships, 1);
+    expect('...earns Real Experience', skills.hasSkill(s, 'realExperience'), true);
+    expect('...and a paid one pays', intern.effect.money, act('softwareIntern').money);
+
+    // Prerequisites: classes that come after another class.
+    s = start();
+    expect('Intermediate Programming before the introduction', status(s, 'intermediateProgramming').kind, 'needs');
+    s.college.classes = [took('introProgramming', 0.5)];
+    expect('...a failed introduction does not count', status(s, 'intermediateProgramming').kind, 'needs');
+    s.college.classes = [took('introProgramming', 0.5), took('introProgramming', 2, 2)];
+    expect('...a passed one does', status(s, 'intermediateProgramming').ok, true);
+    expect('Senior Capstone is for year 4', status(s, 'seniorCapstone').kind, 'year');
+
+    // A project that needs another project first.
+    s = start();
+    s.stats.knowledge = 5;
+    expect('Multiplayer Game without a Small Video Game', status(s, 'multiplayerGame').kind, 'needs');
+    s.projects.push({ type: 'smallGame', quality: 'poor', year: 1, points: 1, users: 0 });
+    expect('...and with one', status(s, 'multiplayerGame').ok, true);
+    s.stats.money = 0;
+    expect('It costs money you do not have', status(s, 'multiplayerGame').kind, 'money');
+
+    // Energy: activities cost it.
+    s = start();
+    college.doActivity(s, 'introProgramming', loaded(6, 3));
+    expect('A class costs Energy', s.stats.energy, 60 + act('introProgramming').energy);
+    expect('Enough Energy: not tired', status(s, 'toolsTeamwork').tired, false);
+    // Low on Energy (but not out): you can still do it, tired.
+    s.stats.energy = 1;
+    expect('1 Energy: a project is allowed', status(s, 'personalWebsite').ok, true);
+    expect('...but you are tired', status(s, 'personalWebsite').tired, true);
+    // Out of Energy: rest before anything demanding. A class can always be attended.
+    s.stats.energy = 0;
+    expect('0 Energy: a project is refused', status(s, 'personalWebsite').kind, 'rest');
+    expect('0 Energy: a job is refused', status(s, 'libraryAssistant').kind, 'rest');
+    expect('0 Energy: a class is allowed', status(s, 'toolsTeamwork').ok, true);
+    expect('0 Energy: Sleep is allowed', status(s, 'sleep').ok, true);
+    expect('0 Energy: seeing friends is allowed (it gives Energy)', status(s, 'hangOut').ok, true);
+    // A tired roll gets -2. Tools, Teamwork and Time has no bonus: 3 - 2 = 1 -> a 0.5.
+    const tired = college.doActivity(s, 'toolsTeamwork', loaded(6, 3));
+    expect('A tired class: marked tired', tired.tired, true);
+    expect('...the roll gets -2', tired.bonus, -2);
+    expect('...and the grade suffers', tired.grade, 0.5);
+    expect('...the log says why', tired.bonusParts.some((part) => part.amount === data.college.tiredRoll), true);
+    expect('Energy never goes below 0', s.stats.energy, 0);
+
+    // Rest gives Energy back, never above Max Energy. Sleep: Energy +18, Max Energy +4.
+    s = start();
+    s.stats.energy = 10;
+    college.doActivity(s, 'sleep');
+    expect('Sleep from 10 Energy: Max Energy', s.stats.maxEnergy, 63);
+    expect('Sleep from 10 Energy: Energy', s.stats.energy, 31); // 10 + 3 (the new room) + 18
+    for (const rest of data.activities.filter((a) => a.cat === 'rest')) {
+      s = start();
+      s.stats.energy = 55;
+      s.stats.money = 5;
+      college.doActivity(s, rest.id);
+      expect(`${rest.name} from 55 Energy: more Energy`, s.stats.energy > 55, true);
+      expect(`${rest.name}: never above Max Energy`, s.stats.energy <= s.stats.maxEnergy, true);
+      expect(`${rest.name}: Max Energy grows`, s.stats.maxEnergy, 60 + rest.gain.maxEnergy);
+    }
+    // The summer gives some back too, at the start of years 2 to 4.
+    s = start();
+    s.stats.energy = 10;
+    const news = nextYear(s).news;
+    expect('Summer: Energy back', s.stats.energy, 10 + data.college.summerEnergy);
+    expect('...and the news says so', news.some((n) => n.kind === 'summer'), true);
+    s.stats.energy = 55;
+    nextYear(s);
+    expect('Summer never fills past Max Energy', s.stats.energy, 60);
+
+    // Money from family arrives at the start of years 2 to 4 (not in year 1, and only once).
+    for (const tier of data.financeTiers) {
+      s = start({ finance: tier.id });
+      expect(`${tier.name}: money in year 1`, s.stats.money, tier.startMoney);
+      nextYear(s);
+      expect(`${tier.name}: money in year 2`, s.stats.money, tier.startMoney + tier.moneyPerYear);
+      college.startYear(s);
+      expect(`${tier.name}: starting the same year twice changes nothing`, s.stats.money, tier.startMoney + tier.moneyPerYear);
+    }
+  });
+
+  // ------------------------------------------------ bills, graduation, failing college
+  group('College rules: bills and family help, graduating, and the two ways college can fail', (expect) => {
+    // Every tier pays its own bill at the end of the year, once.
+    for (const tier of data.financeTiers) {
+      const s = start({ finance: tier.id });
+      s.stats.money = 20;
+      expect(`${tier.name}: the bill`, college.billStatus(s).bill, tier.bill);
+      const out = college.payBills(s);
+      expect(`${tier.name}: paid`, `${out.paid},${s.stats.money}`, `true,${20 - tier.bill}`);
+      college.payBills(s);
+      expect(`${tier.name}: not charged twice`, s.stats.money, 20 - tier.bill);
+      expect(`${tier.name}: the log has the bill`, s.college.log.filter((e) => e.kind === 'bill').length, 1);
+    }
+
+    // Middle Class, short on money: family covers it (the $200 missing plus $200 more), twice.
+    let s = start();
+    s.stats.money = 0;
+    expect('Middle Class and broke: family can still help', `${college.billStatus(s).short},${college.billStatus(s).endsRun}`, '2,false');
+    let out = college.payBills(s);
+    expect('Family help, first time', `${out.paid},${out.helped},${s.stats.money}`, 'true,4,2');
+    expect('...college goes on', `${s.phase},${s.college.failed}`, 'college,null');
+    nextYear(s);
+    s.stats.money = 0;
+    out = college.payBills(s);
+    expect('Family help, second time', `${out.paid},${s.familyHelpUsed}`, 'true,2');
+    nextYear(s);
+    s.stats.money = 0;
+    expect('The third time nobody can help', college.billStatus(s).endsRun, true);
+    out = college.payBills(s);
+    expect('...the bill is not paid', out.paid, false);
+    expect('...and college is over', `${s.college.failed},${s.phase}`, 'money,ending');
+    expect('...with a line in the score ledger', s.score.some((l) => l.id === 'failedCollege'), true);
+
+    // Poor: no family help at all.
+    s = start({ finance: 'poor' });
+    s.stats.money = 4; // the bill is 5
+    expect('Poor and $100 short: this would end the run', college.billStatus(s).endsRun, true);
+    college.payBills(s);
+    expect('Poor, short on money: failed college', `${s.college.failed},${s.phase}`, 'money,ending');
+    s = start({ finance: 'poor' });
+    s.stats.money = 5;
+    college.payBills(s);
+    expect('Poor with exactly enough: paid', `${s.college.failed},${s.phase},${s.stats.money}`, 'null,college,0');
+    // The 1% never run out.
+    s = start({ finance: 'onePercent' });
+    for (let year = 1; year <= 4; year++) {
+      s.stats.money = 0;
+      college.payBills(s);
+      if (year < 4) nextYear(s);
+    }
+    expect('The 1% can always pay', `${s.college.failed},${s.phase}`, 'null,college');
+
+    // After Senior year: the GPA decides.
+    const finish = (gpaWanted) => {
+      const x = seniorWith(gpaWanted);
+      const result = college.finishYear(x);
+      return { x, result, lines: x.score.map((l) => l.id) };
+    };
+    let f = finish(1.9);
+    expect('GPA 1.9: failed college', `${f.x.college.failed},${f.x.phase},${f.result.graduated},${f.result.failed}`, 'gpa,ending,false,gpa');
+    expect('GPA 1.9: score ledger', `${f.lines.includes('failedCollege')},${f.lines.includes('graduated')}`, 'true,false');
+    f = finish(2);
+    expect('GPA 2.0: graduates', `${f.x.college.failed},${f.x.phase},${f.result.graduated}`, 'null,graduation,true');
+    expect('GPA 2.0: Poor Academic Record (hidden)', skills.hasHidden(f.x, 'poorAcademicRecord'), true);
+    expect('GPA 2.0: score ledger', `${f.lines.includes('graduated')},${f.lines.includes('graduatedPoorStanding')}`, 'true,true');
+    f = finish(2.49);
+    expect('GPA 2.49: graduates with a Poor Academic Record', `${f.x.phase},${skills.hasHidden(f.x, 'poorAcademicRecord')}`, 'graduation,true');
+    f = finish(2.5);
+    expect('GPA 2.5: graduates, nothing special', `${f.x.phase},${skills.hasHidden(f.x, 'poorAcademicRecord')},${skills.hasSkill(f.x, 'academicHonors')}`, 'graduation,false,false');
+    f = finish(3);
+    expect('GPA 3.0: good standing in the score ledger', f.lines.includes('graduatedGoodStanding'), true);
+    f = finish(3.49);
+    expect('GPA 3.49: no honors', skills.hasSkill(f.x, 'academicHonors'), false);
+    f = finish(3.5);
+    expect('GPA 3.5: Academic Honors', `${f.x.phase},${skills.hasSkill(f.x, 'academicHonors')},${f.lines.includes('graduatedHonors')}`, 'graduation,true,true');
+    expect('Standings', [4, 3.5, 3.49, 3, 2.5, 2, 1.99, 0].map((v) => college.standingFor(v).id).join(','), 'excellence,excellence,good,good,satisfactory,poor,probation,probation');
+
+    // Academic Probation: set when a year ends under 2.0, lifted when one ends above it.
+    s = start();
+    s.college.classes = classRecords(1.5, 1);
+    nextYear(s);
+    expect('Year 1 ends at 1.5: probation, and on to year 2', `${s.college.probation},${s.phase},${s.college.year}`, 'true,college,2');
+    s.college.classes = classRecords(2, 2);
+    nextYear(s);
+    expect('Year 2 ends at 2.0: probation lifted', s.college.probation, false);
+  });
+
+  // ------------------------------------------------ projects, and skills handed out by a result
+  group('College rules: finished projects (Inventory, Portfolio, users), awards for a good result, jobs paid by result', (expect) => {
+    // Mobile Application: a moderate project (d8). Knowledge 1 and Experience 0 add 0,
+    // Programming adds 1. A roll of 5 is 6 / 8 = Good.
+    let s = start();
+    let done = college.doActivity(s, 'mobileApp', loaded(8, 5));
+    const good = data.projectPoints.moderate.good;
+    expect('A Good project', done.outcome.id, 'good');
+    expect('...lands in the Inventory', JSON.stringify(s.projects), `[{"type":"mobileApp","quality":"good","year":1,"points":${good},"users":1}]`);
+    expect('...adds to the Portfolio strength', s.counters.projects, good);
+    expect('...is new on the watch', s.unreadItems.includes('project:mobileApp:good'), true);
+    expect('...and the key matches', college.projectKey(s.projects[0]), 'project:mobileApp:good');
+    expect('...finds a user', s.counters.users, 1);
+    expect('...which earns User Feedback', skills.hasSkill(s, 'userFeedback'), true);
+    expect('The first project earns Portfolio', skills.hasSkill(s, 'portfolio'), true);
+    expect('The result says what it added', `${done.effect.projects},${done.effect.users},${done.project.type}`, `${good},1,mobileApp`);
+    expect('The score ledger', `${s.score.some((l) => l.id === 'projectDone')},${s.score.some((l) => l.id === 'projectShipped')}`, 'true,true');
+    expect('hasProject', `${college.hasProject(s, 'mobileApp')},${college.hasProject(s, 'smallGame')}`, 'true,false');
+
+    // Personal Website: easy (d6), bonus 1. A roll of 2 is 3 / 6 = Satisfactory: no users.
+    s = start();
+    done = college.doActivity(s, 'personalWebsite', loaded(6, 2));
+    expect('A Satisfactory project', `${done.outcome.id},${s.projects.length},${s.counters.projects}`, `satisfactory,1,${data.projectPoints.easy.satisfactory}`);
+    expect('...finds no users', `${s.counters.users},${skills.hasSkill(s, 'userFeedback')}`, '0,false');
+    expect('...but still earns Portfolio', skills.hasSkill(s, 'portfolio'), true);
+    expect('...and no "shipped" line in the score ledger', s.score.some((l) => l.id === 'projectShipped'), false);
+    // The same project again next year stacks up.
+    nextYear(s);
+    college.doActivity(s, 'personalWebsite', loaded(6, 5));
+    expect('A second project adds to the first', `${s.projects.length},${s.counters.projects}`, `2,${data.projectPoints.easy.satisfactory + data.projectPoints.easy.excellent}`);
+
+    // A failed project is abandoned. Tired (1 Energy): 1 + 1 - 2 = 0 on a d6.
+    s = start();
+    s.stats.energy = 1;
+    done = college.doActivity(s, 'personalWebsite', loaded(6, 1));
+    expect('A failed project', done.outcome.id, 'failure');
+    expect('...leaves nothing', `${s.projects.length},${s.counters.projects},${s.unreadItems.length},${done.project}`, '0,0,0,null');
+    expect('...earns nothing', skills.hasSkill(s, 'portfolio'), false);
+    expect('...but the Time is gone', s.college.timeLeft, 8 - act('personalWebsite').time);
+
+    // Hackathon Club makes a project when it goes at least Satisfactory (d8, bonus 1).
+    s = start();
+    done = college.doActivity(s, 'hackathonClub', loaded(8, 4));
+    expect('A Satisfactory hackathon makes a project', `${done.outcome.id},${s.projects[0]?.type},${s.projects[0]?.points}`, `satisfactory,hackathonProject,${data.projectPoints.easy.satisfactory}`);
+    s = start();
+    done = college.doActivity(s, 'hackathonClub', loaded(8, 1));
+    expect('A Poor hackathon makes none', `${done.outcome.id},${s.projects.length}`, 'poor,0');
+    expect('...but the club still counts', s.counters.clubs, 1);
+
+    // Senior Capstone (d20, no bonus here): any passing grade leaves a Capstone Project.
+    const senior = () => {
+      const x = start();
+      x.college.year = 4;
+      x.college.classes = [took('softwareEngineering', 3, 3)];
+      return x;
+    };
+    s = senior();
+    done = college.doActivity(s, 'seniorCapstone', loaded(20, 10));
+    expect('Capstone with a 10: a C', done.grade, 2);
+    expect('...leaves a Capstone Project', `${s.projects[0]?.type},${s.projects[0]?.quality},${s.projects[0]?.points}`, `capstoneProject,satisfactory,${data.projectPoints.hard.satisfactory}`);
+    s = senior();
+    done = college.doActivity(s, 'seniorCapstone', loaded(20, 2));
+    expect('A failed Capstone leaves nothing', `${done.grade},${s.projects.length}`, '0.5,0');
+
+    // `award`: a skill for doing a class well. Public Speaking: d8, Charisma 0, no bonus.
+    s = start();
+    done = college.doActivity(s, 'publicSpeaking', loaded(8, 6)); // 6 / 8 x 4 = 3.0, Good
+    expect('A B in Public Speaking earns the skill', `${done.grade},${done.awarded},${skills.hasSkill(s, 'publicSpeaking')}`, '3,publicSpeaking,true');
+    s = start();
+    done = college.doActivity(s, 'publicSpeaking', loaded(8, 3)); // 1.5, Poor
+    expect('A D+ does not', `${done.grade},${done.awarded},${skills.hasSkill(s, 'publicSpeaking')}`, '1.5,null,false');
+    s = start();
+    done = college.doActivity(s, 'publicSpeaking', loaded(8, 5)); // 2.5, Satisfactory
+    expect('A C+ does not either', `${done.grade},${skills.hasSkill(s, 'publicSpeaking')}`, '2.5,false');
+    s = start();
+    college.doActivity(s, 'gameDesign', loaded(8, 7));
+    expect('A good Game Design class earns Game Design', skills.hasSkill(s, 'gameDesign'), true);
+
+    // A job paid by how it goes: Freelance Developer (d12, needs Projects 3).
+    // Programming and Portfolio add 1 each; Experience 0 and Knowledge 1 add 0.
+    const pay = act('freelanceDeveloper').pay;
+    expect('Freelance Developer is locked without projects', status(start(), 'freelanceDeveloper').kind, 'needs');
+    for (const [roll, energy, want] of [[1, 1, 'failure'], [1, 60, 'poor'], [4, 60, 'satisfactory'], [7, 60, 'good'], [10, 60, 'excellent']]) {
+      s = start();
+      college.applyEffect(s, { projects: 3 }); // also earns Portfolio
+      s.stats.energy = energy; // 1 Energy = tired, -2
+      const money = s.stats.money;
+      done = college.doActivity(s, 'freelanceDeveloper', loaded(12, roll));
+      expect(`Freelance, a ${roll}${energy === 1 ? ' and tired' : ''}`, done.outcome.id, want);
+      expect(`...pays for a ${want} result`, s.stats.money - money, pay[want]);
+    }
+    // An ordinary job pays its money and counts as work.
+    s = start();
+    done = college.doActivity(s, 'diningHall');
+    expect('Dining Hall pays', `${done.effect.money},${done.effect.discipline}`, `${act('diningHall').money},1`);
+  });
+
+  // ------------------------------------------------ events
+  group('College rules: events at the end of the year and inside activities, replies, grade boosts, projects from a reply', (expect, p) => {
+    const event = (id) => byId([...data.collegeEvents, ...data.activityEvents], id);
+    const laptop = event('laptopDies');
+
+    // P types ignore the bad side of events.
+    let s = start(type('ENFP'));
+    let st = college.eventChoiceStatus(s, laptop, 0);
+    expect('ENFP ignores the -2 money of Laptop Dies', `${st.effect.money},${st.ignored.money}`, 'undefined,-2');
+    s = start(type('ENFJ'));
+    st = college.eventChoiceStatus(s, laptop, 0);
+    expect('ENFJ pays it', `${st.effect.money},${st.ignored.money}`, '-2,undefined');
+    // A reply that costs money you don't have is shown but can't be chosen.
+    s.stats.money = 1;
+    st = college.eventChoiceStatus(s, laptop, 0);
+    expect('Not enough money for a reply', `${st.shown},${st.ok}`, 'true,false');
+    expect('...the other reply is open', college.eventChoiceStatus(s, laptop, 1).ok, true);
+    expect('...and choosing the closed one is an error', throws(() => college.chooseEvent(s, laptop, 0)), true);
+    // Replies can be unlocked by a skill, or blocked by a hidden condition.
+    // (No event uses these yet, so this one is made up for the check.)
+    const made = { id: 'madeUp', name: 'Made Up', choices: [{ label: 'Give a speech', effect: {}, needsSkill: 'publicSpeaking' }, { label: 'Ask a friend', effect: {}, blockedBy: 'outstandingDebt' }] };
+    s = start();
+    expect('A reply that needs a skill is not shown without it', college.eventChoiceStatus(s, made, 0).shown, false);
+    s.skills.push('publicSpeaking');
+    expect('...and is shown and open with it', `${college.eventChoiceStatus(s, made, 0).shown},${college.eventChoiceStatus(s, made, 0).ok}`, 'true,true');
+    expect('A reply is open without the hidden condition', college.eventChoiceStatus(s, made, 1).ok, true);
+    skills.setHidden(s, 'outstandingDebt', 1);
+    expect('...and shown but blocked with it', `${college.eventChoiceStatus(s, made, 1).shown},${college.eventChoiceStatus(s, made, 1).ok}`, 'true,false');
+
+    // A reply: the effect is added, it is logged and scored.
+    s = start();
+    let out = college.chooseEvent(s, event('groupProject'), 1);
+    expect('A reply adds its effect', `${s.stats.charisma},${out.effect.charisma}`, '1,1');
+    expect('...is in the log as an event', `${s.college.log.at(-1).kind},${s.college.log.at(-1).event.id}`, 'event,groupProject');
+    expect('...and in the score ledger', s.score.some((l) => l.id === 'eventAnswered'), true);
+    // A reply with a roll (a d6): Cold Email needs 3 or more.
+    s = start();
+    out = college.chooseEvent(s, event('coldEmail'), 0, loaded(6, 3));
+    expect('Cold Email with a 3: they wrote back', `${out.die},${out.success},${s.stats.charisma}`, '3,true,2');
+    s = start();
+    out = college.chooseEvent(s, event('coldEmail'), 0, loaded(6, 2));
+    expect('Cold Email with a 2: no reply', `${out.success},${s.stats.charisma}`, 'false,0');
+
+    // gradeBoost raises your lowest grade.
+    s = start();
+    s.college.classes = [took('introProgramming', 1.5), took('toolsTeamwork', 0.5), took('publicSpeaking', 3)];
+    out = college.chooseEvent(s, event('midtermMeltdown'), 0);
+    expect('All-nighters: the lowest grade goes up by 0.5', `${out.boosted.id},${s.college.classes[1].grade}`, 'toolsTeamwork,1');
+    expect('...which can turn a failed class into a passed one', s.college.classes[1].passed, true);
+    expect('...the others stay', `${s.college.classes[0].grade},${s.college.classes[2].grade}`, '1.5,3');
+    expect('...and the GPA follows', college.gpa(s).toFixed(2), '1.83');
+    out = college.chooseEvent(s, event('probationMeeting'), 0);
+    expect('Tutoring: the lowest grade goes up by 1', s.college.classes[1].grade, 2);
+    s = start();
+    s.college.classes = [took('introProgramming', 4)];
+    out = college.chooseEvent(s, event('midtermMeltdown'), 0);
+    expect('A 4.0 cannot go higher', `${out.boosted},${s.college.classes[0].grade}`, 'null,4');
+    s = start();
+    expect('No classes yet: nothing to boost, and no error', college.chooseEvent(s, event('midtermMeltdown'), 0).boosted, null);
+
+    // A reply can hand you a finished project.
+    s = start();
+    out = college.chooseEvent(s, event('exposureGig'), 0);
+    expect("A Friend's App from a reply", JSON.stringify(s.projects), `[{"type":"friendsApp","quality":"satisfactory","year":1,"points":${data.projectPoints.easy.satisfactory},"users":0}]`);
+    expect('...adds to the Portfolio strength and earns Portfolio', `${s.counters.projects},${skills.hasSkill(s, 'portfolio')}`, `${data.projectPoints.easy.satisfactory},true`);
+    expect('...is new on the watch', s.unreadItems.includes('project:friendsApp:satisfactory'), true);
+    expect('...and costs what it says', s.stats.money, 2);
+
+    // Events at the end of the year: two normally, none of them a consequence.
+    s = start();
+    let got = college.yearEndEvents(s, makeRng(3));
+    expect('Two events at the end of a normal year', got.length, data.college.eventsPerYear);
+    expect('...neither is a consequence', got.some((e) => e.when?.type === 'consequence'), false);
+    expect('...and both are remembered', got.every((e) => s.eventsSeen.includes(e.id)), true);
+    // Never the same event twice in a run, on many different dice.
+    let repeats = 0;
+    let wrongCount = 0;
+    let tooEarly = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const rng = makeRng(seed);
+      const x = start();
+      const seen = [];
+      for (let year = 1; year <= 4; year++) {
+        x.college.year = year;
+        const list = college.yearEndEvents(x, rng);
+        if (list.length !== data.college.eventsPerYear) wrongCount++;
+        if (list.some((e) => e.when?.years && !e.when.years.includes(year))) tooEarly++;
+        seen.push(...list.map((e) => e.id));
+      }
+      if (new Set(seen).size !== seen.length) repeats++;
+    }
+    expect('200 runs of four years: an event repeated', repeats, 0);
+    expect('200 runs of four years: a year without exactly two events', wrongCount, 0);
+    expect('200 runs of four years: an event in a year it is not for', tooEarly, 0);
+    // Rules: Your App Has a User needs Projects 2.
+    s = start();
+    expect('An event whose rule is not met never comes', Array.from({ length: 4 }, () => college.yearEndEvents(s, makeRng(8))).flat().some((e) => e.id === 'appHasUser'), false);
+
+    // Consequences arrive because of what you did.
+    s = start();
+    s.college.classes = classRecords(1.5, 1); // a GPA under 2.0 right now is probation
+    got = college.yearEndEvents(s, makeRng(3));
+    expect('On probation: the advisor writes first', got[0].id, 'probationMeeting');
+    expect('...never more than the most a year allows', got.length <= data.college.maxEventsPerYear, true);
+    got = college.yearEndEvents(s, makeRng(4));
+    expect('...and only once in a run', got.some((e) => e.id === 'probationMeeting'), false);
+    s = start();
+    s.stats.energy = 5;
+    expect('Nearly out of Energy at the end of the year: Running on Empty', college.yearEndEvents(s, makeRng(3)).some((e) => e.id === 'burnout'), true);
+    // Two at once: no Energy and a 3.6 GPA (two consequences, and nothing random on top).
+    for (let seed = 1; seed <= 50; seed++) {
+      s = start();
+      s.stats.energy = 0;
+      s.college.classes = classRecords(3.6, 3);
+      got = college.yearEndEvents(s, makeRng(seed));
+      if (got.length > data.college.maxEventsPerYear) p.push(`${got.length} events in one year: the most is ${data.college.maxEventsPerYear}`);
+      if (got.length !== 2 || !['burnout', 'scholarship'].every((id) => got.some((e) => e.id === id))) p.push(`two consequences were due, but the events were ${got.map((e) => e.id).join(', ')}`);
+    }
+
+    // An event inside an activity: after you pick it, before its roll.
+    const intro = act('introProgramming');
+    const exam = event('upcomingExam');
+    s = start();
+    expect('High dice: no event', college.activityEvent(s, intro, () => 0.99), null);
+    expect('Nothing happens inside Sleep', college.activityEvent(s, act('sleep'), () => 0), null);
+    let ev = college.activityEvent(s, intro, () => 0);
+    expect('Low dice in a class: the first class event', ev?.id, 'upcomingExam');
+    expect('...is remembered', `${s.eventsSeen.includes('upcomingExam')},${s.college.activityEvents}`, 'true,1');
+    expect('...and there is only one a year', college.activityEvent(s, intro, () => 0), null);
+    // Reply 0, "Study for the examination": 1 more Time, +1 on the roll.
+    st = college.eventChoiceStatus(s, exam, 0, intro);
+    expect('Studying is open with Time to spare', st.ok, true);
+    out = college.chooseActivityEvent(s, exam, 0, intro);
+    expect('The reply changes the roll and the Time', `${out.mods.rollBonus},${out.mods.time}`, '1,1');
+    expect('...and is logged inside the activity', `${s.college.log.at(-1).kind},${s.college.log.at(-1).inside}`, 'event,introProgramming');
+    let done = college.doActivity(s, 'introProgramming', loaded(6, 3), out.mods);
+    expect('The class took 3 Time (2 + 1 for studying) of the 8', `${done.time},${s.college.timeLeft}`, '3,5');
+    expect('The roll got +1 more', `${done.bonus},${done.final},${done.grade}`, '2,5,3.5'); // 5 / 6 x 4 = 3.33 -> 3.5
+    expect('...and the log names the event', done.bonusParts.some((part) => part.label === exam.name && part.amount === 1), true);
+    // Without the extra Time for it, that reply is closed.
+    s = start();
+    s.college.timeLeft = 2;
+    expect('Studying is closed with only 2 Time left', college.eventChoiceStatus(s, exam, 0, intro).ok, false);
+    expect('...the other reply is open', college.eventChoiceStatus(s, exam, 1, intro).ok, true);
+    expect('...and choosing the closed one is an error', throws(() => college.chooseActivityEvent(s, exam, 0, intro)), true);
+    s.college.timeLeft = 3;
+    expect('With 3 Time left it is open', college.eventChoiceStatus(s, exam, 0, intro).ok, true);
+    out = college.chooseActivityEvent(s, exam, 1, intro);
+    done = college.doActivity(s, 'introProgramming', loaded(6, 3), out.mods);
+    expect('Not studying: 2 Time and the usual roll', `${done.time},${done.bonus}`, '2,1');
+    // The next year can have another one, a different one.
+    nextYear(s);
+    s.eventsSeen.push('upcomingExam'); // (this student got it by hand above, so mark it as seen)
+    ev = college.activityEvent(s, act('toolsTeamwork'), () => 0);
+    expect('Next year: a different class event', ev?.id, 'aiAssignment');
+    out = college.chooseActivityEvent(s, ev, 0, act('toolsTeamwork'));
+    expect('Letting AI do it: +2 on the roll, one AI shortcut', `${out.mods.rollBonus},${s.counters.aiShortcuts}`, '2,1');
+    // An event only comes inside its own kind of activity.
+    s = start();
+    expect('A club event inside a club', college.activityEvent(s, act('softwareClub'), () => 0)?.id, 'clubNeedsYou');
+    // A reply that costs Energy can leave you at 0: you are already there, so the activity still happens.
+    s = start();
+    s.stats.energy = 3;
+    out = college.chooseActivityEvent(s, event('clubNeedsYou'), 0, act('softwareClub'));
+    expect('Raising your hand at 3 Energy leaves 0', s.stats.energy, 0);
+    expect('...the club would now be refused', status(s, 'softwareClub').kind, 'rest');
+    done = college.doActivity(s, 'softwareClub', loaded(6, 3), out.mods);
+    expect('...but you were already committed', done.id, 'softwareClub');
+  });
+
+  // ------------------------------------------------ borrowing from a friend
+  group('College rules: Borrow Money once a year, repaid at the start of the next, lost if it cannot be repaid', (expect) => {
+    let s = start();
+    expect('No skill, no loan', `${college.borrowStatus(s).has},${college.borrowStatus(s).ok}`, 'false,false');
+    expect('...and trying is an error', throws(() => college.borrow(s)), true);
+    college.applyEffect(s, { friends: 1, charisma: 3 }); // earns Borrow Money
+    expect('Borrow Money: $200 + $100 per 3 Charisma', `${college.borrowStatus(s).ok},${college.borrowStatus(s).amount}`, 'true,3');
+    college.borrow(s);
+    expect('The money arrives', `${s.stats.money},${s.debt}`, '6,3'); // Middle Class starts with 3
+    expect('Outstanding Debt (hidden)', skills.hasHidden(s, 'outstandingDebt'), true);
+    expect('No second loan while you owe', college.borrowStatus(s).ok, false);
+    expect('The log has the loan', s.college.log.at(-1).kind, 'borrowed');
+    // The next year starts: the loan is repaid before anything else.
+    let news = nextYear(s).news;
+    const repaid = news.find((n) => n.kind === 'repaid');
+    expect('Repaid at the start of year 2', `${repaid?.amount},${repaid?.paid},${repaid?.lost}`, '3,3,false');
+    expect('Money: 6 - 3, then +1 from family', `${s.stats.money},${s.debt}`, '4,0');
+    expect('Debt cleared', skills.hasHidden(s, 'outstandingDebt'), false);
+    expect('Still friends', skills.hasSkill(s, 'borrowMoney'), true);
+    expect('A new year: can borrow again', college.borrowStatus(s).ok, true);
+    college.borrow(s);
+    s.debt = 0; // as if it had been paid back early
+    expect('Once a year, even with nothing owed', `${college.borrowStatus(s).ok},${college.borrowStatus(s).why}`, 'false,Once a year');
+
+    // Not able to repay in full: the friendship (and the skill) is gone.
+    s = start();
+    college.applyEffect(s, { friends: 1, charisma: 3 });
+    college.borrow(s);
+    s.stats.money = 1; // spent nearly all of it
+    news = nextYear(s).news;
+    const short = news.find((n) => n.kind === 'repaid');
+    expect('Could not repay in full', `${short?.paid},${short?.lost}`, '1,true');
+    expect('Borrow Money is lost', skills.hasSkill(s, 'borrowMoney'), false);
+    expect('The debt is over either way', `${s.debt},${skills.hasHidden(s, 'outstandingDebt')}`, '0,false');
+    expect('Money never goes below 0 (then family sends 1)', s.stats.money, 1);
+    college.applyEffect(s, { knowledge: 1 });
+    expect('It does not come back by itself', skills.hasSkill(s, 'borrowMoney'), false);
+    college.applyEffect(s, { friends: 1 });
+    expect('A new friend brings it back', skills.hasSkill(s, 'borrowMoney'), true);
+  });
+
+  // ------------------------------------------------ whole colleges, played by the autoplayer
+  // Random four-year runs on every finance tier, through the shared autoplayer
+  // (src/engine/collegeAuto.js) with random plans and random replies. Nothing may
+  // break, whatever a player does. A run may fail college: that is counted and
+  // printed below, it is not a problem.
+  {
+    const p = [];
+    const RUNS_PER_TIER = 400;
+    const everything = data.activities.map((a) => a.id);
+    const words = ['class', 'project', 'internship', 'club', 'job', 'rest', 'friend', 'outreach'];
+    const failedNotes = [];
+    let runs = 0;
+    let fights = 0;
+
+    data.financeTiers.forEach((tier, tierIndex) => {
+      const failed = { gpa: 0, money: 0 };
+      for (let n = 0; n < RUNS_PER_TIER; n++) {
+        const who = `${tier.id} run ${n}`;
+        const rng = makeRng(1300 + tierIndex * 1000 + n);
+        const code = data.personalityTypes[n % 16].code;
+        const s = createState({ finance: tier.id, interest: n % 2 ? 'games' : 'software', personality: lettersFromCode(code) });
+        s.phase = 'college';
+
+        // Looked at every time the dice are rolled, and after every year.
+        const look = () => {
+          const c = s.college;
+          if (!(c.timeLeft >= 0 && c.timeLeft <= data.college.timePerYear)) p.push(`${tier.id}: Time went to ${c.timeLeft}`);
+          if (!(s.stats.energy >= 0 && s.stats.energy <= s.stats.maxEnergy)) p.push(`${tier.id}: Energy went to ${s.stats.energy} of ${s.stats.maxEnergy}`);
+          if (!(s.stats.money >= 0)) p.push(`${tier.id}: money went to ${s.stats.money}`);
+          for (const [key, v] of [...Object.entries(s.stats), ...Object.entries(s.counters)]) {
+            if (!(v >= 0)) p.push(`${tier.id}: ${key} went to ${v}`);
+          }
+        };
+        const dice = () => {
+          look();
+          return rng();
+        };
+        // Three kinds of player: one who tries everything in a random order, one with a
+        // short random plan (so the autoplayer has to add the class), and the careful plan.
+        const planFor = (year) => {
+          if (n % 8 === 5) return CAREFUL_PLAN[year - 1];
+          if (n % 2) return shuffled([...everything, ...words], rng).slice(0, 1 + Math.floor(rng() * 8));
+          return shuffled(everything, rng);
+        };
+        // Every fourth player never works for the bills, to see what happens then.
+        const opts = { reply: (ev, open) => open[Math.floor(rng() * open.length)], payBills: n % 4 !== 3 };
+
+        try {
+          for (let guard = 0; s.phase === 'college'; guard++) {
+            if (guard >= data.college.years) { p.push(`${who}: college never ended`); break; }
+            autoYear(s, planFor(s.college.year), dice, opts);
+            look();
+          }
+        } catch (e) {
+          p.push(`${who} (${code}): stopped with an error: ${e.message}`);
+          continue;
+        }
+        runs++;
+
+        // How it ended.
+        const c = s.college;
+        const acts = c.log.filter((e) => e.kind === 'activity');
+        if (s.phase === 'graduation') {
+          if (c.failed !== null) p.push(`${who}: graduated but college.failed is ${c.failed}`);
+          if (c.year !== data.college.years) p.push(`${who}: graduated in year ${c.year}`);
+          if (college.gpa(s) < data.grades.probationBelow) p.push(`${who}: graduated with a GPA of ${college.gpa(s).toFixed(2)}`);
+          for (let year = 1; year <= data.college.years; year++) {
+            // One class a year is required (unless every class was already passed).
+            const passedBefore = c.classes.filter((k) => k.passed && k.year < year).length;
+            if (passedBefore < classIds.size && !acts.some((e) => e.year === year && e.act.cat === 'classes')) p.push(`${who}: no class in year ${year}`);
+            if (!c.log.some((e) => e.year === year && e.kind === 'bill' && e.paid)) p.push(`${who}: year ${year}'s bills were never paid`);
+          }
+        } else if (s.phase === 'ending') {
+          if (c.failed === 'gpa') {
+            failed.gpa++;
+            if (c.year !== data.college.years || !(college.gpa(s) < data.grades.probationBelow)) p.push(`${who}: failed on GPA in year ${c.year} with ${college.gpa(s).toFixed(2)}`);
+          } else if (c.failed === 'money') {
+            failed.money++;
+            if (!s.brokeOut) p.push(`${who}: failed on money but brokeOut is not set`);
+            if (tier.familyHelp.unlimited) p.push(`${who}: the 1% ran out of money`);
+          } else p.push(`${who}: ended without graduating, and college.failed is ${c.failed}`);
+        } else p.push(`${who}: college ended in phase "${s.phase}"`);
+
+        // Year by year: Time, once-a-year, and how many events.
+        if (new Set(s.eventsSeen).size !== s.eventsSeen.length) p.push(`${tier.id}: an event repeated`);
+        for (let year = 1; year <= c.year; year++) {
+          const mine = acts.filter((e) => e.year === year);
+          const time = mine.reduce((sum, e) => sum + e.time, 0);
+          if (time > data.college.timePerYear) p.push(`${tier.id}: ${time} Time spent in one year`);
+          if (new Set(mine.map((e) => e.id)).size !== mine.length) p.push(`${tier.id}: an activity was done twice in one year`);
+          const events = c.log.filter((e) => e.year === year && e.kind === 'event');
+          if (events.filter((e) => !e.inside).length > data.college.maxEventsPerYear) p.push(`${tier.id}: too many events at the end of a year`);
+          if (events.filter((e) => e.inside).length > data.college.activityEventsPerYear) p.push(`${tier.id}: too many events inside activities in a year`);
+        }
+        for (const e of acts) {
+          if (e.sides && !(e.kept >= 1 && e.kept <= e.sides)) p.push(`${tier.id}: a d${e.sides} showed ${e.kept}`);
+          if (e.grade !== null && !(e.grade >= 0 && e.grade <= 4)) p.push(`${tier.id}: a grade of ${e.grade}`);
+          if (e.act.cat === 'internships' && e.year < 3) p.push(`${tier.id}: an internship in year ${e.year}`);
+        }
+        if (s.projects.some((pr) => !(pr.points > 0))) p.push(`${tier.id}: a project worth nothing`);
+
+        // A graduate's first fight and its "why" card, which reads the college log
+        // (activities with `act` and `effect`, events with `event`).
+        if (s.phase === 'graduation' && n % 2 === 0) {
+          try {
+            career.startCareer(s);
+            const fight = battle.createFight(s, career.currentBoss(s), { rng });
+            battle.runToEnd(fight);
+            const why = JSON.stringify(whyFor(s, fight, { rng }));
+            if (why.includes('undefined') || why.includes('NaN')) p.push(`${tier.id}: a graduate's "why" card has a broken sentence`);
+            fights++;
+          } catch (e) {
+            p.push(`${who}: the first fight or its "why" card stopped with an error: ${e.message}`);
+          }
+        }
+      }
+      const pct = (count) => `${Math.round((100 * count) / RUNS_PER_TIER)}%`;
+      failedNotes.push(`${tier.name.padEnd(13)} failed college ${pct(failed.gpa + failed.money).padStart(4)}   (GPA under ${data.grades.probationBelow.toFixed(1)}: ${failed.gpa}, could not pay the bills: ${failed.money}, of ${RUNS_PER_TIER})`);
+    });
+    check(`College runs: ${runs} random four-year colleges through the autoplayer on all ${data.financeTiers.length} finance tiers, and ${fights} graduates' first fights with their "why" cards`, [...new Set(p)]);
+    warn('How many of those random players failed college (they play badly on purpose; every fourth one never takes a job for the bills)', failedNotes);
   }
-  check(`College rules: scripted dice checks, plus ${runs} random four-year runs`, [...new Set(p)]);
 }
 
 // ---------------------------------------------------------------- fights
@@ -590,13 +1723,16 @@ check('Every id is unique within its list', [
   const expect = (what, got, want) => {
     if (got !== want) p.push(`${what}: got ${got}, expected ${want}`);
   };
-  // A character with exactly these stats, ready to fight. Coursework 5 so there is
-  // no Academic Probation unless a check asks for it. ISFP: no Thinking bonus,
+  // A character with exactly these stats, ready to fight. No class record at all,
+  // so there is no Poor Academic Record, Academic Honors or Fundamentals unless a
+  // check asks for them with `gpa` or `classesPassed` (they are not stats: the
+  // hero gets class records that give those numbers). ISFP: no Thinking bonus,
   // no Judging bonus, so the plain numbers show.
   const hero = (stats = {}, type = 'ISFP', items = []) => {
     const s = createState({ personality: lettersFromCode(type) });
-    s.counters.grades = 5;
-    for (const [k, v] of Object.entries(stats)) (k in s.counters ? s.counters : s.stats)[k] = v;
+    const { gpa, classesPassed, ...rest } = stats;
+    if (gpa !== undefined || classesPassed !== undefined) s.college.classes = classRecords(gpa, classesPassed);
+    for (const [k, v] of Object.entries(rest)) (k in s.counters ? s.counters : s.stats)[k] = v;
     s.stats.energy = s.stats.maxEnergy;
     s.career.items = items;
     career.startCareer(s);
@@ -628,11 +1764,15 @@ check('Every id is unique within its list', [
   battle.advance(f, 22);
   expect('User Feedback hits 1, 2, 10, 11', playerLines(f).filter((_, i) => [0, 1, 9, 10].includes(i)).map((l) => l.amount).join(','), '3,4,11,11');
 
-  // Boss health: Referral -25%, Probation +30%, both add up to +5%.
+  // Boss health: Referral -25%, a Poor Academic Record (graduated with a GPA under 2.5) +30%,
+  // both add up to +5%. Academic Honors (3.5 or more) -10%.
   expect('Job Hunt base health', battle.createFight(hero(), 'jobHunt').foe.health, 850);
   expect('Job Hunt with Referral', battle.createFight(hero({ charisma: 6 }), 'jobHunt').foe.health, 638);
-  expect('Job Hunt on Probation', battle.createFight(hero({ grades: 3 }), 'jobHunt').foe.health, 1105);
-  expect('Job Hunt with both', battle.createFight(hero({ charisma: 6, grades: 3 }), 'jobHunt').foe.health, 893);
+  expect('Job Hunt with a Poor Academic Record (GPA 2.2)', battle.createFight(hero({ gpa: 2.2 }), 'jobHunt').foe.health, 1105);
+  expect('Job Hunt with both', battle.createFight(hero({ charisma: 6, gpa: 2.2 }), 'jobHunt').foe.health, 893);
+  expect('Job Hunt with an ordinary record (GPA 3.0)', battle.createFight(hero({ gpa: 3 }), 'jobHunt').foe.health, 850);
+  expect('Job Hunt with Academic Honors (GPA 3.6)', battle.createFight(hero({ gpa: 3.6 }), 'jobHunt').foe.health, 765);
+  expect('A Poor Academic Record does not touch boss 2', battle.createFight(hero({ gpa: 2.2 }), 'techInterview').foe.health, battle.createFight(hero(), 'techInterview').foe.health);
   expect('Referral does not touch boss 3', battle.createFight(hero({ charisma: 6 }), 'legacyCodebase').foe.health, 1060);
 
   // The new attributes in a fight (TEMPORARY until 1.6). Show Portfolio adds 0.5 x Creativity:
@@ -666,7 +1806,10 @@ check('Every id is unique within its list', [
   expect('Write Code after AI Literacy is off', battle.previewPlayerHit(f).damage, 11); // 9 x 1.25 = 11.25
 
   // Fundamentals: Whiteboard 9 x 0.75 = 6.75 -> 7. Halving: Entry Level 8 / 2 = 4.
-  f = battle.createFight(hero({ grades: 6 }), 'techInterview');
+  // (Fundamentals comes from five passed classes.)
+  f = battle.createFight(hero({ classesPassed: 4 }), 'techInterview');
+  expect('Whiteboard with four classes passed (no Fundamentals)', battle.previewBossHit(f, f.boss.attacks[0]).damage, 9);
+  f = battle.createFight(hero({ classesPassed: 5 }), 'techInterview');
   expect('Whiteboard with Fundamentals', battle.previewBossHit(f, f.boss.attacks[0]).damage, 7);
   f = battle.createFight(hero({ internships: 1 }), 'jobHunt');
   expect('Entry Level halved by Real Experience', battle.previewBossHit(f, f.boss.attacks[1]).damage, 4);
@@ -745,7 +1888,7 @@ check('Every id is unique within its list', [
   for (let n = 0; n < 2000; n++) {
     const r = (max) => Math.floor(rng() * (max + 1));
     const h = hero(
-      { knowledge: r(12), projects: r(10), charisma: r(10), grades: r(10), experience: r(8), discipline: r(8), creativity: r(8), adaptability: r(8), maxEnergy: 50 + r(40), clubs: r(3), internships: r(1), users: r(2), aiShortcuts: r(4) },
+      { knowledge: r(12), projects: r(10), charisma: r(10), gpa: [2, 2.2, 2.5, 3, 3.5, 4][r(5)], classesPassed: r(10), friends: r(2), experience: r(8), discipline: r(8), creativity: r(8), adaptability: r(8), maxEnergy: 50 + r(40), clubs: r(3), internships: r(1), users: r(2), aiShortcuts: r(4) },
       data.personalityTypes[n % 16].code,
       ['coffee', 'rubberDuck', 'mentorCall'].slice(0, r(3)),
     );

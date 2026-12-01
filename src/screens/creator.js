@@ -226,12 +226,12 @@ const PAGES = {
           <span class="cr__nums">
             <span><b>${moneyText(f.startMoney)}</b>money now</span>
             <span><b>${signedMoney(f.moneyPerYear)}</b>a year</span>
-            <span><b>${f.freeTime}</b>free time</span>
+            <span><b>${moneyText(f.bill)}</b>bills a year</span>
           </span>
-          <span class="cr__job">${jobNote(f) || 'No job needed.'}</span>
+          <span class="cr__job">${jobNote(f)}</span>
         </button>`).join('')}
     </div>
-    <p class="cr__hint">Free time is what you spend on classes, projects, clubs and rest each college year.</p>`,
+    <p class="cr__hint">Everyone gets the same 10 Time a year. Bills are due at the end of each year; a job pays them with Time.</p>`,
 
   type: (d, hover) => `
     <h2 class="cr__q">Which one sounds most like you?</h2>

@@ -90,31 +90,32 @@ export function statRows(d, stats = previewStats(d)) {
   });
 }
 
-// Free time and money each college year.
+// Time and money each college year.
 export function yearRows(d) {
   const f = financeOf(d);
   if (!f) {
     return [
-      { key: 'time', label: 'Free time', value: '?', why: 'pick finances' },
-      { key: 'money', label: 'Money', value: '?', why: 'pick finances' },
+      { key: 'time', label: 'Time', value: '?', why: 'pick finances' },
+      { key: 'money', label: 'Bills', value: '?', why: 'pick finances' },
     ];
   }
-  const job = f.lockedJob;
   return [
-    { key: 'time', label: 'Free time', value: f.freeTime, why: job ? `${job.time} more go to your job` : 'all yours' },
+    { key: 'time', label: 'Time', value: data.college.timePerYear, why: 'the same for everyone' },
     {
       key: 'money',
-      label: 'Money',
-      value: signedMoney(f.moneyPerYear + (job?.money ?? 0)),
-      why: job ? `${signedMoney(f.moneyPerYear)}, plus ${signedMoney(job.money)} from your job` : 'from family or savings',
+      label: 'Bills',
+      value: moneyText(f.bill),
+      why: f.moneyPerYear ? `due each year; family sends ${signedMoney(f.moneyPerYear)}` : 'due each year; nothing from family',
     },
   ];
 }
 
-// The finance card's job line, or '' for tiers without a job.
+// The finance card's last line: how the bills get paid.
 export function jobNote(tier) {
-  const job = tier.lockedJob;
-  return job ? `You also work a job. It takes ${job.time} more time each year and pays ${signedMoney(job.money)}.` : '';
+  const net = tier.moneyPerYear - tier.bill;
+  if (net >= 0) return 'Family covers the bills.';
+  if (tier.moneyPerYear > 0) return 'Family covers part of the bills.';
+  return `You pay the bills yourself: about ${Math.ceil(tier.bill / 2)} Time of work a year.`;
 }
 
 // The five boss slots. Boss 5 is a list of both options until an interest is picked.
