@@ -17,7 +17,7 @@ export const ATTRIBUTES = [
   {
     key: 'charisma',
     label: 'Charisma',
-    tip: 'Communicating, persuading and working with others. Powers your Teammate and Referral.',
+    tip: 'Communicating, persuading and working with others. People help people they like.',
   },
   {
     key: 'knowledge',
@@ -77,8 +77,8 @@ export const STATS = [
 // Extra key that effects can change. Shown as "Max Energy".
 export const MAX_ENERGY = { key: 'maxEnergy', label: 'Max Energy' };
 
-// Hidden counters. Not shown on the watch, but they unlock abilities and change
-// some boss attacks.
+// Hidden counters. Not shown on the watch, but skills are earned from them
+// (data/skills.js) and they change some boss attacks.
 //   projects  TEMPORARY: what used to be the Portfolio stat. Version 1.2 turns it
 //             into the Portfolio skill (its power grows with completed projects).
 //   grades    TEMPORARY: the old Grades stat, kept as an academic record until
@@ -90,6 +90,8 @@ export const COUNTERS = [
   { key: 'clubs', label: 'Clubs joined', short: 'Clubs' },
   { key: 'users', label: 'Users (shipped projects)', short: 'Users' },
   { key: 'aiShortcuts', label: 'AI shortcuts taken', short: 'AI shortcuts' },
+  // Version 1.2: times you used AI to learn instead of to skip the work (AI Literacy counts both).
+  { key: 'aiLessons', label: 'Things learned with AI', short: 'AI lessons' },
 ];
 
 // Starting values before the creator adds interest and finance bonuses.
@@ -116,7 +118,7 @@ export const STARTING_COUNTERS = {
     experience    +1.5% to everything your side adds (cap +30%)
     discipline    -1.5% Energy lost to every attack (cap -30%)
     adaptability  the other side's bar fills 1.5% more slowly (cap 30%)
-  Knowledge, Creativity and Charisma work through the abilities (abilities.js).
+  Knowledge, Creativity and Charisma work through skills (skills.js).
   (Tried at 2% first: every build came out 5 to 10 points stronger than before 1.1.)
 */
 export const ATTRIBUTE_BATTLE = {

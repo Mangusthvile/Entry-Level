@@ -17,6 +17,7 @@ export const SCORE_LINES = [
   { id: 'projectShipped', label: 'Shipped a project to real users', example: 5000 },
   { id: 'internshipDone', label: 'Did an internship', example: 10000 },
   { id: 'eventAnswered', label: 'Answered an event', example: 2000 },
+  { id: 'skillGained', label: 'Earned a skill', example: 3000 },
   { id: 'graduated', label: 'Graduated', example: 25000 },
   { id: 'graduatedPoorStanding', label: 'Graduated on Academic Probation', example: -10000 },
   { id: 'prepAction', label: 'Prepared for a challenge', example: 0 },

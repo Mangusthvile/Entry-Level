@@ -1,0 +1,143 @@
+/*
+  The Game Dictionary's own text (Version 1.2; design document, Idea 2).
+
+  The Dictionary has five sections. Two are written here (Rulebook and
+  Terminology) and so are the tag definitions. The other two are built from the
+  data the game really uses, so they can never disagree with it:
+    Statistics  from stats.js (ATTRIBUTES, RESOURCES)
+    Skills      from skills.js (every skill, with exact effects, also the ones
+                the player hasn't found; that is the point of the Dictionary)
+  Hidden conditions are explained as an idea (Terminology) but never listed.
+
+  ALL DRAFT wording: rewrite freely. Keep entries short: every Dictionary page
+  has to fit one screen without scrolling.
+*/
+
+export const SECTIONS = [
+  { id: 'rulebook', name: 'Rulebook', icon: 'scroll-text', about: 'How the game works.' },
+  { id: 'statistics', name: 'Statistics', icon: 'gauge', about: 'Attributes and resources.' },
+  { id: 'skills', name: 'Skills', icon: 'sparkles', about: 'Every skill, with exact effects.' },
+  { id: 'tags', name: 'Tags', icon: 'tag', about: 'The labels on skills.' },
+  { id: 'terms', name: 'Terminology', icon: 'book-a', about: 'Words the game uses.' },
+];
+
+export const RULEBOOK = [
+  {
+    id: 'goal',
+    name: 'The goal',
+    text: [
+      'Get through four years of college, then overcome five career challenges in a row.',
+      'What you do in college decides what you bring to your career. A degree alone is not enough.',
+      'Lose one challenge and the run ends. There is no retry: start again and choose differently.',
+    ],
+  },
+  {
+    id: 'college',
+    name: 'College',
+    text: [
+      'Four years. Each year you have 6 Time; some finances lock part of it into a job.',
+      'Spend Time on activities. Each one can be done once a year, and leftover Time is lost.',
+      'Rolled activities roll one die: 1 flops (the main gain drops by 1), 6 goes great (+1).',
+      'One event arrives at the end of each year, on your watch.',
+    ],
+  },
+  {
+    id: 'rounds',
+    name: 'Rounds',
+    text: [
+      'After graduation the game is played in Rounds. A Round is two phases: Preparation, then the Challenge.',
+      'A new Round begins when you enter the next Preparation. Anything limited to "once per Round" covers both phases.',
+      'College years are not Rounds.',
+    ],
+  },
+  {
+    id: 'prep',
+    name: 'Preparation',
+    text: [
+      'Before each challenge you get 2 actions on the map: Practice, Polish Portfolio, Coffee Chat or Rest.',
+      'The shop is free to visit. You can carry 3 items; they are the only things you can use during a challenge.',
+      'Some skills add a choice at a place (Borrow Money at the Café, Side Hustle at your Apartment).',
+      'From the second Round on, an event arrives first.',
+    ],
+  },
+  {
+    id: 'challenge',
+    name: 'Challenges',
+    text: [
+      'A challenge plays by itself. Your bar fills every 2 seconds and you act; the other side acts every 4.',
+      'Your actions fill the meter. Their actions cost you Energy. Fill the meter to win; reach 0 Energy and you lose.',
+      'Each challenge counts one kind of action extra. The other side picks each attack at random.',
+      'Stars come from Energy left: 45% or more is 3 stars, 20% or more is 2, otherwise 1.',
+      'After a win you get 40% of your max Energy back and a $300 paycheck.',
+    ],
+  },
+  {
+    id: 'skills',
+    name: 'Skills',
+    text: [
+      'Skills are good things you earn: capabilities, habits, relationships, accomplishments. They never hurt you.',
+      'You are not told how to earn one until you have it. Your watch buzzes when you do.',
+      'Passive skills always work. Conditional skills give you an extra choice, usually once per Round.',
+      'Skills you learned are yours for good. Skills that stand for a thing or a person can be lost, and earned back.',
+    ],
+  },
+  {
+    id: 'money',
+    name: 'Money',
+    text: [
+      'Spending down to $0 is fine. Trouble only comes from a required payment you cannot make.',
+      'Then family covers it, a limited number of times by your finances: Poor never, Working Class once, Middle Class twice, Upper Class three times, the 1% always.',
+      'When that help is gone, the run ends.',
+    ],
+  },
+  {
+    id: 'watch',
+    name: 'Your watch',
+    text: [
+      'Point at the watch to see your statistics. Click it to open its apps.',
+      'It opens by itself when a number changes, and buzzes when you earn or lose a skill.',
+      'Events arrive on it as messages. Your reply is your choice.',
+    ],
+  },
+];
+
+// Tag definitions. `category` is one of the four in the design document.
+export const TAGS = [
+  { category: 'Classification', name: 'Technical', text: 'About building software: code, tools, systems.' },
+  { category: 'Classification', name: 'Social', text: 'About other people: friends, teammates, contacts.' },
+  { category: 'Classification', name: 'Academic', text: 'From classes and study.' },
+  { category: 'Classification', name: 'Financial', text: 'About money: earning it, borrowing it, keeping it.' },
+  { category: 'Classification', name: 'Creative', text: 'About making original things.' },
+  { category: 'Classification', name: 'Professional', text: 'From real work, and how employers see you.' },
+  { category: 'Classification', name: 'Wellbeing', text: 'About rest, health and staying able to work.' },
+  { category: 'Function', name: 'Offensive', text: 'Fills the challenge meter faster.' },
+  { category: 'Function', name: 'Defensive', text: 'Makes attacks cost you less Energy.' },
+  { category: 'Function', name: 'Recovery', text: 'Gives Energy back.' },
+  { category: 'Function', name: 'Economy', text: 'Earns or saves Money.' },
+  { category: 'Function', name: 'Opportunity', text: 'Opens a door: an offer, a shorter meter, an extra choice.' },
+  { category: 'Association', name: 'Association', text: 'What feeds the skill: an attribute (Knowledge, Charisma...) or something you did (Projects, Internships, Clubs...).' },
+  { category: 'Scaling', name: 'Static', text: 'A fixed effect. It does not grow.' },
+  { category: 'Scaling', name: 'Attribute', text: 'Grows with one of your attributes.' },
+  { category: 'Scaling', name: 'Accomplishment', text: 'Grows with things you have done: projects finished, users reached.' },
+];
+
+export const TERMS = [
+  { name: 'Attribute', text: 'One of six numbers for what you can do: Charisma, Knowledge, Experience, Discipline, Creativity, Adaptability. Never below 0.' },
+  { name: 'Resource', text: 'Something you spend: Energy, Money and Time.' },
+  { name: 'Round', text: 'One Preparation plus the Challenge after it.' },
+  { name: 'Challenge', text: 'One of the five career hurdles (the Job Hunt, the Technical Interview...). It plays by itself.' },
+  { name: 'Meter', text: 'What your actions fill during a challenge: Job search, Impression, Project... Full means you won.' },
+  { name: 'Battle Action', text: 'Something your side does in a challenge when its bar fills, such as Write Code. Actions come from skills.' },
+  { name: 'Weak spot', text: 'The one kind of action a challenge counts extra.' },
+  { name: 'Technical attack', text: 'An attack that tests what you understand. The Fundamentals skill softens these.' },
+  { name: 'Passive skill', text: 'A skill that is always working.' },
+  { name: 'Conditional skill', text: 'A skill that gives you an extra choice when the moment is right, usually once per Round.' },
+  { name: 'Hidden Condition', text: 'Something bad that builds up from your choices, such as leaning on AI. You are never shown a list. You find out when it costs you: the "why" card names it.' },
+  { name: 'Projects', text: 'How much finished work you have. Not on the watch; it powers the Portfolio skill.' },
+  { name: 'Coursework', text: 'Your academic record. Too low at graduation and the job hunt gets longer.' },
+  { name: 'The "why" card', text: 'Shown after every challenge: what carried you, what hurt you, and what would have helped.' },
+  { name: 'Stars', text: '1 to 3 per challenge won, from the Energy you had left. Total stars decide the ending.' },
+  { name: 'Finances', text: 'Your family background. It sets your starting Money, your Time, and how often family can cover a bill.' },
+];
+
+export const DICTIONARY = { sections: SECTIONS, rulebook: RULEBOOK, tags: TAGS, terms: TERMS };

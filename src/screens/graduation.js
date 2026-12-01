@@ -11,8 +11,9 @@ import { icon } from '../ui/icons.js';
 import { escapeHtml, formatEffect, moneyText } from '../ui/format.js';
 import { bossList } from '../ui/ladder.js';
 import { beginCareer } from '../ui/careerController.js';
-import { buildList, probation, ACT_COLOR } from '../ui/collegeParts.js';
+import { skillList, academicRisk, ACT_COLOR } from '../ui/collegeParts.js';
 import { state } from '../state.js';
+import { showSkillNotes } from '../ui/skillNotes.js';
 import { data } from '../data/index.js';
 
 export const graduationScreen = {
@@ -25,10 +26,8 @@ export const graduationScreen = {
     // Quiet: this screen lists the final stats itself, so the watch doesn't pop open.
     renderWatch(s.stats, { name: s.character.name, avatar: s.character.avatar }, { quiet: true });
 
-    const build = buildList(s);
-    const on = build.filter((b) => b.unlocked);
-    const off = build.filter((b) => !b.unlocked);
-    const prob = probation(s);
+    const skills = skillList(s).reverse(); // in the order they were earned
+    const risk = academicRisk(s);
 
     root.innerHTML = `
       <div class="grad">
@@ -56,19 +55,18 @@ export const graduationScreen = {
             <div class="grad__counters">
               ${data.counters.map((k) => `<span class="chip" data-tip="${k.label}">${k.short} <b>${s.counters[k.key]}</b></span>`).join('')}
             </div>
-            ${prob.active
-              ? `<div class="grad__prob">${icon('alert')} <span><b>Academic Probation.</b> Coursework ${prob.have}, under ${prob.need}. The Job Hunt starts with 30% more health.</span></div>`
-              : `<div class="grad__ok">${icon('check')} Coursework ${prob.have}: no probation.</div>`}
+            ${risk
+              ? `<div class="grad__prob">${icon('alert')} <span><b>A poor academic record.</b> Coursework ${s.counters.grades}, under ${data.college.probationBelowGrades}. The Job Hunt will take 30% longer.</span></div>`
+              : `<div class="grad__ok">${icon('check')} Coursework ${s.counters.grades}: a clean record.</div>`}
           </section>
           </div>
 
           <section class="panel panel--tight grad__build">
-            <h3 class="panel__title">your build: ${on.length} of ${build.length} unlocked</h3>
+            <h3 class="panel__title">skills you leave with: ${skills.length}</h3>
             <div class="grad__abs">
-              ${on.map((b) => `
-                <div class="grad__ab is-on" data-tip="${b.ability.text}">${icon(b.ability.icon)}<span><b>${b.ability.name}</b><small>${unlockedBy(b)}</small></span></div>`).join('')}
-              ${off.map((b) => `
-                <div class="grad__ab" data-tip="${b.ability.text}">${icon('lock')}<span><b>${b.ability.name}</b><small>Needed ${b.needText}</small></span></div>`).join('')}
+              ${skills.slice(0, skills.length > 8 ? 7 : 8).map((k) => `
+                <div class="grad__ab is-on" data-tip="${escapeHtml(k.description)}">${icon(k.icon)}<span><b>${k.name}</b><small>${k.general[0]}</small></span></div>`).join('')}
+              ${skills.length > 8 ? `<div class="grad__ab grad__ab--more">${icon('sparkles')}<span><small>and ${skills.length - 7} more. Click your watch to read them all.</small></span></div>` : ''}
             </div>
           </section>
 
@@ -91,29 +89,13 @@ export const graduationScreen = {
     // Still: this screen lists the final stats, so the watch doesn't grow here.
     dockWatch(root.querySelector('[data-watch-slot]'), { expand: false });
 
+    showSkillNotes(s); // graduation-day skills (Academic Honors)
+
     root.querySelector('[data-action="title"]').addEventListener('click', () => showScreen('title'));
     root.querySelector('[data-action="new"]').addEventListener('click', () => showScreen('creator'));
     root.querySelector('[data-action="career"]').addEventListener('click', () => beginCareer(s));
   },
 };
-
-// "From: Personal Project x2" (which activities raised what this ability needed).
-function unlockedBy(b) {
-  if (!b.progress.length) return 'Always yours';
-  const keys = b.progress.map((p) => p.key);
-  const counts = {};
-  for (const e of state.college.log) {
-    if (e.kind !== 'activity' && e.kind !== 'event') continue;
-    if (!keys.some((k) => (e.effect?.[k] ?? 0) > 0)) continue;
-    const name = e.kind === 'activity' ? e.act.name : e.event.name;
-    counts[name] = (counts[name] ?? 0) + 1;
-  }
-  const list = Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 2)
-    .map(([n, k]) => (k > 1 ? `${n} x${k}` : n));
-  return list.length ? `From ${list.join(', ')}` : b.needText;
-}
 
 function yearRow(s, year) {
   const entries = s.college.log.filter((e) => e.year === year);

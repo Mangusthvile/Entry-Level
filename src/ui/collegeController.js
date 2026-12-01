@@ -22,6 +22,7 @@ import * as college from '../engine/college.js';
 import { renderWatch, openWatchEvent, dockWatch } from './watch.js';
 import { rollDice } from './collegeParts.js';
 import { formatEffect, signedMoney } from './format.js';
+import { showSkillNotes } from './skillNotes.js';
 
 export function mountCollege(root, { render, bind, onGraduate }) {
   const s = state;
@@ -32,12 +33,14 @@ export function mountCollege(root, { render, bind, onGraduate }) {
   let closeEvent = null;
 
   // The watch's ring shows this year's time: locked (job), used, and left.
-  const showStats = () =>
+  const showStats = () => {
     renderWatch(
       s.stats,
       { name: s.character.name, avatar: s.character.avatar, line: `${s.college.timeLeft} time left` },
       { ring: { total: college.yearTime(s), left: s.college.timeLeft, locked: college.lockedTime(s) } },
     );
+    showSkillNotes(s); // a skill earned or lost buzzes the watch with a note
+  };
 
   function draw() {
     stopDice?.();

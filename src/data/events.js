@@ -9,6 +9,8 @@
   Choice fields:
     effect    what happens (format in creator.js)
     roll      optional: roll a d6, the effect only happens on atLeast or higher
+    skill     optional: a skill this reply hands out (Version 1.2). Never shown on the button.
+    loseSkill optional: a skill this reply takes away, if you have it
 
   College events change maxEnergy. Career events change energy (your current
   health), because by then Energy carries between fights.
@@ -47,7 +49,7 @@ export const COLLEGE_EVENTS = [
     lead: "The assignment is due at midnight and the AI could write it in a minute.", // DRAFT
     choices: [
       { label: 'Submit it', effect: { grades: 1, aiShortcuts: 1 } },
-      { label: 'Use it to learn, then write it yourself', effect: { knowledge: 1 } },
+      { label: 'Use it to learn, then write it yourself', effect: { knowledge: 1, aiLessons: 1 }, skill: 'aiLiteracy' },
     ],
     fact: 'mockRusso', // PICK
   },
@@ -114,7 +116,8 @@ export const COLLEGE_EVENTS = [
     lead: "Black screen. A faint smell. It is gone.", // DRAFT
     choices: [
       { label: 'Pay for repair', effect: { money: -2 } },
-      { label: 'Use the lab computers', effect: { maxEnergy: -3 } },
+      // Your project files die with the laptop: the Portfolio skill is lost until you finish another project.
+      { label: 'Use the lab computers', effect: { maxEnergy: -3 }, loseSkill: 'portfolio' },
     ],
     fact: null, // PICK: no section 11 fact fits well. Add one or leave it without.
   },
@@ -139,7 +142,7 @@ export const CAREER_EVENTS = [
     lead: "Production is broken and the AI just wrote a fix in four seconds. Nobody has tested it.", // DRAFT
     choices: [
       { label: 'Ship the AI patch untested', effect: { energy: 8, aiShortcuts: 1 } },
-      { label: 'Write tests first', effect: { knowledge: 1, energy: -5 } },
+      { label: 'Write tests first', effect: { knowledge: 1, aiLessons: 1, energy: -5 }, skill: 'aiLiteracy' },
     ],
     fact: 'mockRusso', // PICK
   },

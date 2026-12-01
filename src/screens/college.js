@@ -7,7 +7,9 @@
     - the current year is the tall row you are filling
     - future years already show the time your job will take
   Under the plan: the ten activities as cards, then the "you" panel (with the
-  watch in it) and "Your Build".
+  watch in it) and the skills you have earned so far. (Until Version 1.2 this
+  was "Your Build", which listed all 8 abilities with the locked ones greyed
+  out. Skills are discovered, so nothing locked is shown any more.)
 
   This file only draws. Clicks, dice and events are run by
   src/ui/collegeController.js, and the rules are in src/engine/college.js.
@@ -20,7 +22,7 @@ import { data } from '../data/index.js';
 import { icon } from '../ui/icons.js';
 import { youPanel } from '../ui/youPanel.js';
 import {
-  activityList, diceHtml, probation, internshipFactTip, ACT_COLOR, buildList,
+  activityList, diceHtml, academicRisk, internshipFactTip, ACT_COLOR, skillList,
   gainsOf, gainChips, resultInfo, yearInfo,
 } from '../ui/collegeParts.js';
 import { newsText } from '../ui/collegeController.js';
@@ -63,16 +65,14 @@ function render(s, ui) {
 
       <div class="plan-bottom">
         ${youPanel(s, { note: `Point at the watch for stats. Its ring is this year's time: ${y.left} left.` })}
-        <section class="plan-build panel panel--tight">
-          <span class="plan-build__title"><span>your build</span>
-            ${probation(s).active ? `<em data-tip="Graduate with Coursework below ${probation(s).need} and The Job Hunt gets 30% more health.">${icon('alert')} probation risk</em>` : ''}</span>
-          ${buildList(s).map((b) => `
-            <div class="plan-ab ${b.unlocked ? 'is-on' : ''}" data-tip="${b.ability.name}: ${b.ability.text}">
-              <span class="plan-ab__box">${icon(b.unlocked ? b.ability.icon : 'lock')}</span>
-              <span class="plan-ab__text"><b>${b.ability.name}</b>
-                <small>${b.unlocked ? 'unlocked' : b.needText}</small>
-                ${b.unlocked ? '' : `<span class="bar" style="--value:${b.pct}"><span class="bar__fill"></span></span>`}</span>
-            </div>`).join('')}
+        <section class="plan-skills panel panel--tight">
+          <span class="plan-skills__title"><span>your skills</span>
+            ${academicRisk(s) ? `<em data-tip="Your Coursework is low. Graduating like this will make the job hunt longer.">${icon('alert')} coursework is low</em>` : '<i>click your watch to read them</i>'}</span>
+          <div class="plan-skills__list">
+            ${skillList(s).map((k) => `
+              <span class="plan-skill" data-tip="${k.name}: ${k.general[0]}">${icon(k.icon)}<b>${k.name}</b></span>`).join('')}
+            <span class="plan-skill plan-skill--hint">${icon('sparkles')} What you do here earns more.</span>
+          </div>
         </section>
       </div>
     </div>`;

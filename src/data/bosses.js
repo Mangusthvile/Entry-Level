@@ -1,20 +1,25 @@
 /*
   The five bosses (PLAN.md section 8). Boss 5 depends on your interest.
 
-  Health and damage were balanced in Stage 7 with the simulator
+  Health and damage were balanced in Stage 7 with the simulator. Version 1.2
+  made every meter about 6% longer (800/950/1000/800/1200 before), because the
+  new skills add about that much (DEVLOG.md). Balanced in Stage 7 with the simulator
   (npm run sim -- --all --real). Fights last about 30 to 45 seconds at 1x.
   Change numbers only, then run the simulator again (DEVLOG.md, Stage 7).
 
   Attack fields:
     damage              base damage
     technical           true = Fundamentals reduces it
-    halvedIf            { ability: 'id' }  or  { min: { charisma: 6 } }
-    perAiShortcut       extra damage for each AI shortcut taken
+    halvedIf            { skill: 'id' }  or  { min: { charisma: 6 } }
+    perAiShortcut       extra damage for each AI shortcut, once you have the hidden
+                        condition AI Dependency (2 or more shortcuts)
     growsPerUse         damage goes up by this much every time it is used
     heal                the boss heals instead of attacking
-    disables            ability id switched off for the rest of the fight
+    disables            skill id switched off for the rest of the fight (AI Literacy,
+                        and only with AI Dependency)
+    weakTo              the skill whose action counts extra here
     tip                 for the "why" card: what would help against an attack that
-                        no ability softens (the other attacks get their advice
+                        no skill softens (the other attacks get their advice
                         worked out from the fields above). DRAFT wording.
 
   bg: background name (src/styles/base.css, real images in Stage 8).
@@ -29,7 +34,7 @@ export const BOSSES = [
     number: 1,
     name: 'The Job Hunt',
     bg: 'boss1',
-    health: 800,
+    health: 850,
     attacks: [
       {
         id: 'ghosted',
@@ -41,10 +46,10 @@ export const BOSSES = [
         id: 'entryLevel',
         name: '"Entry Level, 3 Years Experience Required"',
         damage: 8,
-        halvedIf: { ability: 'realExperience' },
+        halvedIf: { skill: 'realExperience' },
       },
     ],
-    weakTo: { ability: 'showPortfolio', multiplier: 1.5 },
+    weakTo: { skill: 'portfolio', multiplier: 1.5 },
     facts: ['mearianDemonstrated', 'ryanReachOut'],
   },
   {
@@ -52,7 +57,7 @@ export const BOSSES = [
     number: 2,
     name: 'The Technical Interview',
     bg: 'boss2',
-    health: 950,
+    health: 1010,
     attacks: [
       { id: 'whiteboard', name: 'Whiteboard Problem', damage: 9, technical: true },
       {
@@ -60,10 +65,10 @@ export const BOSSES = [
         name: 'Explain Your Code',
         damage: 6,
         perAiShortcut: 4,
-        disables: 'boilerplateBot',
+        disables: 'aiLiteracy',
       },
     ],
-    weakTo: { ability: 'writeCode', multiplier: 1.25 },
+    weakTo: { skill: 'programming', multiplier: 1.25 },
     facts: ['ryanAi', 'mockRusso'],
   },
   {
@@ -71,12 +76,12 @@ export const BOSSES = [
     number: 3,
     name: 'The Legacy Codebase',
     bg: 'boss3',
-    health: 1000,
+    health: 1060,
     attacks: [
       { id: 'undocumented', name: 'Undocumented Function', damage: 9, technical: true },
-      { id: 'mergeConflict', name: 'Merge Conflict', damage: 8, halvedIf: { ability: 'teammate' } },
+      { id: 'mergeConflict', name: 'Merge Conflict', damage: 8, halvedIf: { skill: 'teamwork' } },
     ],
-    weakTo: { ability: 'writeCode', multiplier: 1.25 },
+    weakTo: { skill: 'programming', multiplier: 1.25 },
     facts: ['onetTasks'],
   },
   {
@@ -84,7 +89,7 @@ export const BOSSES = [
     number: 4,
     name: 'The Deadline',
     bg: 'boss4',
-    health: 800,
+    health: 850,
     attacks: [
       {
         id: 'crunch',
@@ -95,7 +100,7 @@ export const BOSSES = [
       },
       { id: 'scopeCreep', name: 'Scope Creep', damage: 0, heal: 25 },
     ],
-    weakTo: { ability: 'teammate', multiplier: 1.5 },
+    weakTo: { skill: 'teamwork', multiplier: 1.5 },
     facts: ['onetTimePressure', 'onet40Hours', 'ghagHours'],
   },
   {
@@ -104,12 +109,12 @@ export const BOSSES = [
     name: 'The Pitch Meeting',
     interest: 'games',
     bg: 'boss5a',
-    health: 1200,
+    health: 1270,
     attacks: [
-      { id: 'isItFun', name: '"Is It Fun?"', damage: 12, halvedIf: { min: { users: 1 } } },
+      { id: 'isItFun', name: '"Is It Fun?"', damage: 12, halvedIf: { skill: 'userFeedback' } },
       { id: 'willItSell', name: '"Will It Sell?"', damage: 12, halvedIf: { min: { charisma: 6 } } },
     ],
-    weakTo: { ability: 'showPortfolio', multiplier: 1.5 },
+    weakTo: { skill: 'portfolio', multiplier: 1.5 },
     facts: ['ghagProducts', 'ghagJob'],
   },
   {
@@ -118,7 +123,7 @@ export const BOSSES = [
     name: 'The Production Outage',
     interest: 'software',
     bg: 'boss5b',
-    health: 1200,
+    health: 1270,
     attacks: [
       {
         id: 'threeAmPage',
@@ -131,10 +136,10 @@ export const BOSSES = [
         name: '"What\'s the Root Cause?"',
         damage: 5,
         technical: true,
-        disables: 'boilerplateBot',
+        disables: 'aiLiteracy',
       },
     ],
-    weakTo: { ability: 'writeCode', multiplier: 1.25 },
+    weakTo: { skill: 'programming', multiplier: 1.25 },
     facts: ['ryan200Apps', 'blsDuties'],
   },
 ];

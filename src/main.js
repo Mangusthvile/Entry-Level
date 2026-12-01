@@ -18,9 +18,10 @@ import './styles/watch.css';
 import './styles/college.css';
 import './styles/fight.css';
 import './styles/career.css';
-import './styles/mute.css';
 import './styles/credits.css';
 import './styles/avatar.css';
+import './styles/apps.css';
+import './styles/dictionary.css';
 
 import { registerScreen, showScreen } from './ui/router.js';
 import { initSound } from './ui/sound.js';
@@ -36,6 +37,8 @@ import { fightScreen } from './screens/fight.js';
 import { prepScreen } from './screens/prep.js';
 import { endingScreen } from './screens/ending.js';
 import { creditsScreen } from './screens/credits.js';
+import { dictionaryScreen } from './screens/dictionary.js';
+import { initWatchApps } from './ui/watchApps.js';
 
 registerScreen('title', titleScreen);
 registerScreen('creator', creatorScreen);
@@ -47,9 +50,11 @@ registerScreen('fight', fightScreen);
 registerScreen('prep', prepScreen);
 registerScreen('ending', endingScreen);
 registerScreen('credits', creditsScreen);
+registerScreen('dictionary', dictionaryScreen);
 
 initSound();
-initMute();
+initMute(); // the M key
+initWatchApps(); // a click on the watch opens its apps
 loadPortraits(); // the portrait parts (a person icon shows until, or unless, they load)
 showScreen('title');
 

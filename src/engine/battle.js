@@ -26,23 +26,30 @@
     - The boss picks each attack at random (50/50), as soon as its bar starts
       filling, so the screen can show what it is charging. This is the only luck
       in a fight.
-    - Show Portfolio replaces Write Code on your 3rd, 6th, 9th... action.
+    - Show Portfolio replaces Write Code on your 3rd, 6th, 9th... action, when
+      it would add more (a skill never makes things worse; Version 1.2).
     - Teammate hits are not "your actions": they don't count for Show Portfolio,
       User Feedback or Real Experience's double first hit.
-    - Damage: ability damage, plus flat bonuses (Boilerplate Bot, User Feedback),
+    - Damage: the action's damage, plus flat bonuses (AI Literacy, User Feedback),
       times the multipliers (weak spot, Real Experience, Thinking, double first
       hit), rounded to a whole number. Percentage bonuses apply to the Teammate too.
     - User Feedback: first action +0, then +1, +2 ... up to +8.
     - Boss health changes add up: Probation +30% and Referral -25% = +5%.
     - Mentor Call blocks the next attack that would do damage (not a heal).
     - If two bars fill at the same moment: you, then your Teammate, then the boss.
-    - An attack that disables Boilerplate Bot hits first, then turns it off.
+    - An attack that disables AI Literacy hits first, then turns it off, and
+      only if you carry the hidden condition AI Dependency.
+
+  Since Version 1.2 the fight reads SKILLS (data/skills.js): `f.has` is the set
+  of skill ids you hold, and a hit's `source` is the id of the skill whose
+  action it was ('programming' for Write Code). Version 1.6 rebuilds the fight
+  around skills properly.
     - A fight that passes FIGHT.stallSeconds ends as "stalled" (counts as a loss).
 */
 
 import { data, byId } from '../data/index.js';
 import { personalityType } from '../state.js';
-import { buildStatus, penaltyStatus, valueOf } from './college.js';
+import { hiddenStacks } from './skills.js';
 
 const EPS = 1e-9;
 
@@ -62,16 +69,15 @@ function bonuses(s) {
 // Boss health after Referral, Probation and anything else with a bossHealth effect.
 export function bossStartHealth(s, boss) {
   const changes = [];
-  for (const b of buildStatus(s)) {
-    const e = b.ability.effect;
-    if (b.unlocked && e.kind === 'bossHealth' && e.bosses.includes(boss.id)) {
-      changes.push({ id: b.ability.id, name: b.ability.name, pct: e.bossHealthPct });
-    }
-  }
-  for (const p of penaltyStatus(s)) {
-    const e = p.penalty.effect;
-    if (p.active && e.kind === 'bossHealth' && e.bosses.includes(boss.id)) {
-      changes.push({ id: p.penalty.id, name: p.penalty.name, pct: e.bossHealthPct });
+  // Skills (Professional Referral, Academic Honors) and hidden conditions
+  // (Poor Academic Record) that change where the meter starts.
+  const sources = [
+    ...s.skills.map((id) => ({ entry: skillOf(id), e: skillOf(id).battle?.effect })),
+    ...s.hidden.map((h) => ({ entry: byId(data.hiddenConditions, h.id), e: byId(data.hiddenConditions, h.id).battle })),
+  ];
+  for (const { entry, e } of sources) {
+    if (e?.kind === 'bossHealth' && e.bosses.includes(boss.id)) {
+      changes.push({ id: entry.id, name: entry.name, pct: e.bossHealthPct });
     }
   }
   const pct = changes.reduce((sum, c) => sum + c.pct, 0);
@@ -85,7 +91,7 @@ export function bossStartHealth(s, boss) {
 */
 export function createFight(s, bossId, { rng = Math.random } = {}) {
   const boss = byId(data.bosses, bossId);
-  const has = new Set(buildStatus(s).filter((b) => b.unlocked).map((b) => b.ability.id));
+  const has = new Set(s.skills);
   const hp = bossStartHealth(s, boss);
   const fight = {
     boss,
@@ -93,7 +99,8 @@ export function createFight(s, bossId, { rng = Math.random } = {}) {
     time: 0,
     over: false,
     result: null, // 'won' | 'lost' | 'stalled'
-    has, // unlocked ability ids
+    has, // ids of the skills you hold
+    aiDependency: hiddenStacks(s, 'aiDependency'), // hidden condition: AI shortcuts, once there are 2+
     stats: { ...s.stats },
     counters: { ...s.counters },
     bonuses: bonuses(s),
@@ -118,11 +125,11 @@ export function createFight(s, bossId, { rng = Math.random } = {}) {
       next: null, // the attack it is charging
       uses: {}, // attack id -> times used (for Crunch)
     },
-    teammate: has.has('teammate')
+    teammate: has.has('teamwork')
       ? { charge: 0, interval: data.fight.teammateInterval }
       : null,
 
-    botActive: has.has('boilerplateBot'),
+    aiActive: has.has('aiLiteracy'), // AI Literacy can be switched off mid-fight
     blockNext: false,
 
     log: [], // every line, in order
@@ -152,7 +159,7 @@ function attributePct(stats, key) {
   return Math.min(rule.cap, rule.pct * (stats[key] ?? 0));
 }
 
-// The base of an ability's hit: base + per x stat, plus any extra attributes
+// The base of an action's hit: base + per x stat, plus any extra attributes
 // (Show Portfolio adds 0.5 x Creativity).
 function baseDamage(f, d) {
   let damage = d.base + d.per * statValue(f, d.stat);
@@ -160,9 +167,11 @@ function baseDamage(f, d) {
   return damage;
 }
 
-function abilityById(id) {
-  return byId(data.abilities, id);
+function skillOf(id) {
+  return byId(data.skills, id);
 }
+const actionOf = (id) => skillOf(id).battle.action;
+const effectOf = (id) => skillOf(id).battle.effect;
 
 function statValue(f, key) {
   return key in f.counters ? f.counters[key] : f.stats[key];
@@ -172,7 +181,7 @@ function statValue(f, key) {
 function sideMultipliers(f) {
   const out = [];
   if (f.has.has('realExperience')) {
-    out.push({ label: 'Real Experience', x: pct(abilityById('realExperience').effect.damageBonusPct) });
+    out.push({ label: 'Real Experience', x: pct(effectOf('realExperience').damageBonusPct) });
   }
   const exp = attributePct(f.stats, 'experience');
   if (exp) out.push({ label: 'Experience', x: pct(exp) });
@@ -184,56 +193,68 @@ function sideMultipliers(f) {
   return out;
 }
 
-function weakSpot(f, abilityId) {
+function weakSpot(f, skillId) {
   const w = f.boss.weakTo;
-  return w && w.ability === abilityId ? [{ label: 'weak spot', x: w.multiplier }] : [];
+  return w && w.skill === skillId ? [{ label: 'weak spot', x: w.multiplier }] : [];
 }
 
 /*
   What your next action would be and how hard it would hit, without doing it.
-  Returns { ability, damage, parts } where parts explain the number, e.g.
-  [{ label: 'Boilerplate Bot', add: 4 }, { label: 'weak spot', x: 1.25 }].
+  Returns { skill, action, damage, parts } where `action` is the skill's battle
+  action ({ name: 'Write Code', ... }) and parts explain the number, e.g.
+  [{ label: 'AI Literacy', add: 3 }, { label: 'weak spot', x: 1.25 }].
+  only: 'programming' | 'portfolio' asks for that action whatever the turn is.
 */
-export function previewPlayerHit(f) {
+export function previewPlayerHit(f, only = null) {
   const n = f.player.actions + 1;
-  const portfolio = abilityById('showPortfolio');
-  const ability =
-    f.has.has('showPortfolio') && n % portfolio.effect.everyNthAction === 0
-      ? portfolio
-      : abilityById('writeCode');
+  if (only) return hitWith(f, only, n);
+  const code = hitWith(f, 'programming', n);
+  // Every third action shows the portfolio instead, when that adds more.
+  if (f.has.has('portfolio') && n % actionOf('portfolio').everyNthAction === 0) {
+    const show = hitWith(f, 'portfolio', n);
+    if (show.damage > code.damage) return show;
+  }
+  return code;
+}
 
-  let damage = baseDamage(f, ability.damage);
+// Your n-th action, done with this skill's action.
+function hitWith(f, skillId, n) {
+  const skill = skillOf(skillId);
+  const action = skill.battle.action;
+  let damage = baseDamage(f, action.damage);
   const parts = [];
 
-  if (f.botActive) {
-    const add = abilityById('boilerplateBot').effect.damagePerShortcut * f.counters.aiShortcuts;
-    if (add) parts.push({ label: 'Boilerplate Bot', add });
+  if (f.aiActive) {
+    const e = effectOf('aiLiteracy');
+    const add = Math.min(e.cap, e.damagePerUse * (f.counters.aiShortcuts + f.counters.aiLessons));
+    if (add) parts.push({ label: 'AI Literacy', add });
   }
   if (f.has.has('userFeedback')) {
-    const e = abilityById('userFeedback').effect;
+    const e = effectOf('userFeedback');
     const add = Math.min(e.cap, (n - 1) * e.damagePerAction);
     if (add) parts.push({ label: 'User Feedback', add });
   }
-  parts.push(...weakSpot(f, ability.id), ...sideMultipliers(f));
+  parts.push(...weakSpot(f, skillId), ...sideMultipliers(f));
   if (n === 1 && f.has.has('realExperience')) {
-    parts.push({ label: 'first hit', x: abilityById('realExperience').effect.firstActionMultiplier });
+    parts.push({ label: 'first hit', x: effectOf('realExperience').firstActionMultiplier });
   }
 
   for (const p of parts) if (p.add) damage += p.add;
   for (const p of parts) if (p.x) damage *= p.x;
-  return { ability, damage: round(damage), parts };
+  return { skill, action, damage: round(damage), parts };
 }
 
 export function previewTeammateHit(f) {
-  const ability = abilityById('teammate');
-  let damage = baseDamage(f, ability.damage);
+  const skill = skillOf('teamwork');
+  const action = skill.battle.action;
+  let damage = baseDamage(f, action.damage);
   const parts = [];
   for (const b of f.bonuses) {
     if (b.teammateDamagePct) parts.push({ label: b.label, x: pct(b.teammateDamagePct) });
   }
-  parts.push(...weakSpot(f, 'teammate'), ...sideMultipliers(f));
+  parts.push(...weakSpot(f, 'teamwork'), ...sideMultipliers(f));
   for (const p of parts) damage *= p.x;
-  return { ability, damage: round(damage), parts };
+  return { skill, action, damage: round(damage), parts };
 }
 
 /*
@@ -245,9 +266,10 @@ export function previewBossHit(f, attack = f.foe.next) {
   if (attack.heal) return { attack, damage: 0, heal: attack.heal, parts: [] };
   let damage = attack.damage;
   const parts = [];
-  if (attack.perAiShortcut && f.counters.aiShortcuts) {
-    const n = f.counters.aiShortcuts;
-    parts.push({ label: 'AI shortcuts', add: attack.perAiShortcut * n, worse: `Your ${n} AI shortcut${n === 1 ? '' : 's'} made it worse.` });
+  // The hidden condition AI Dependency: worse for every AI shortcut you took.
+  if (attack.perAiShortcut && f.aiDependency) {
+    const n = f.aiDependency;
+    parts.push({ label: 'AI Dependency', add: attack.perAiShortcut * n, worse: `You can't explain code the AI wrote: your ${n} AI shortcuts made it worse.` });
   }
   if (attack.growsPerUse && f.foe.uses[attack.id]) {
     const add = attack.growsPerUse * f.foe.uses[attack.id];
@@ -256,7 +278,7 @@ export function previewBossHit(f, attack = f.foe.next) {
   const halved = halvedBy(f, attack.halvedIf);
   if (halved) parts.push({ label: halved, x: 0.5, halves: true });
   if (attack.technical && f.has.has('fundamentals')) {
-    parts.push({ label: 'Fundamentals', x: pct(abilityById('fundamentals').effect.technicalDamageTakenPct) });
+    parts.push({ label: 'Fundamentals', x: pct(effectOf('fundamentals').technicalDamageTakenPct) });
   }
   for (const b of f.bonuses) {
     if (b.damageTakenPct && (!b.bosses || b.bosses.includes(f.boss.id))) {
@@ -273,7 +295,7 @@ export function previewBossHit(f, attack = f.foe.next) {
 // The name of what halves an attack, or null.
 function halvedBy(f, rule) {
   if (!rule) return null;
-  if (rule.ability) return f.has.has(rule.ability) ? `your ${abilityById(rule.ability).name}` : null;
+  if (rule.skill) return f.has.has(rule.skill) ? `your ${skillOf(rule.skill).name}` : null;
   if (rule.min) {
     const ok = Object.entries(rule.min).every(([k, need]) => statValue(f, k) >= need);
     if (!ok) return null;
@@ -316,15 +338,15 @@ function playerActs(f) {
   const hit = previewPlayerHit(f);
   f.player.actions += 1;
   if (f.player.coffeeLeft > 0) f.player.coffeeLeft -= 1;
-  addDealt(f, hit.ability.id, hit.damage);
+  addDealt(f, hit.skill.id, hit.damage);
   const why = hit.parts.length ? ` (${explain(hit.parts)})` : '';
   const out = say(f, {
     side: 'player',
-    source: hit.ability.id,
+    source: hit.skill.id,
     kind: 'hit',
     amount: hit.damage,
-    text: `${hit.ability.name} hits for ${hit.damage}${why}.`,
-    plain: `${hit.ability.name} hits for ${hit.damage}.`, // the same without the reasons
+    text: `${hit.action.name} hits for ${hit.damage}${why}.`,
+    plain: `${hit.action.name} hits for ${hit.damage}.`, // the same without the reasons
     parts: hit.parts, // the reasons behind the number, for the screen
   });
   hitBoss(f, hit.damage);
@@ -333,11 +355,11 @@ function playerActs(f) {
 
 function teammateActs(f) {
   const hit = previewTeammateHit(f);
-  addDealt(f, 'teammate', hit.damage);
+  addDealt(f, 'teamwork', hit.damage);
   const why = hit.parts.length ? ` (${explain(hit.parts)})` : '';
   const out = say(f, {
     side: 'teammate',
-    source: 'teammate',
+    source: 'teamwork',
     kind: 'hit',
     amount: hit.damage,
     text: `Your Teammate hits for ${hit.damage}${why}.`,
@@ -382,11 +404,12 @@ function bossActs(f) {
     if (f.player.energy === 0) end(f, 'lost');
   }
 
-  if (attack.disables && attack.disables === 'boilerplateBot' && f.botActive) {
-    f.botActive = false;
+  // Only someone who leans on AI (the hidden condition) gets caught out.
+  if (attack.disables === 'aiLiteracy' && f.aiActive && f.aiDependency) {
+    f.aiActive = false;
     lines.push(say(f, {
       side: 'boss', source: attack.id, kind: 'disable', amount: 0,
-      text: `${attack.name} turned off your Boilerplate Bot for the rest of this fight.`,
+      text: `${attack.name}: you can't explain what the AI wrote. Your AI Literacy is no help for the rest of this fight.`,
     }));
   }
   pickNextAttack(f);
@@ -541,7 +564,7 @@ const sorted = (obj) =>
     seconds     how long it took at 1x
     energy, maxEnergy, energyPct
     stars       1 to 3 if won, else 0
-    dealt       [{ id, amount }] most damage first (ability ids, 'rubberDuck')
+    dealt       [{ id, amount }] most damage first (skill ids, 'rubberDuck')
     taken       [{ id, amount }] worst attack first
 */
 export function summary(f) {

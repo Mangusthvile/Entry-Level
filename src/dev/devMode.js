@@ -268,6 +268,8 @@ bar.addEventListener('click', (e) => {
     setMoving(false);
     moved.clear();
     JUMPS[b.dataset.jump]();
+    // The skipped parts earned skills: don't replay a queue of "new skill" notes.
+    state.notes = [];
   } else ACTIONS[b.dataset.dev]?.();
 });
 

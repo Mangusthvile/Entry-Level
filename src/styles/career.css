@@ -247,3 +247,8 @@ body[data-screen='ending'] .screen { position: relative; min-height: 0; padding:
 .end-btns { flex: none; display: flex; gap: 8px; }
 .end-btns .btn { white-space: nowrap; }
 .end-btns .btn .icon { width: 15px; height: 15px; }
+
+/* A conditional skill's extra choice in a place's pop-up (Borrow Money, Side Hustle). */
+.pp__skill { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border: 1px dashed var(--energy); border-radius: var(--radius); }
+.pp__skill .pp__shopico { color: var(--energy); }
+.pp__skill.is-off { opacity: 0.55; border-color: var(--border-strong); }

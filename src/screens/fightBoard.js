@@ -32,7 +32,7 @@ const h = escapeHtml;
 // "Write Code counts extra here (x1.25)"
 function weakLine(boss) {
   const w = boss.weakTo;
-  return w ? `${byId(data.abilities, w.ability).name} counts extra here (x${w.multiplier})` : '';
+  return w ? `${byId(data.skills, w.skill).battle.action.name} counts extra here (x${w.multiplier})` : '';
 }
 
 // The meter is the boss's health counted upward, so its size changes the same way.
@@ -102,10 +102,10 @@ function topBar(view) {
 
 function abilityCell(v) {
   return `
-    <div class="fs-ab ${v.unlocked ? '' : 'is-locked'} fs-ab--${v.kind}" data-ability="${v.ab.id}" data-tip="${h(v.tip)}" tabindex="0">
-      <span class="fs-ab__ico">${ficon(v.unlocked ? v.ab.id : 'lock', 'icon--lg')}</span>
+    <div class="fs-ab fs-ab--${v.kind}" data-ability="${v.skill.id}" data-tip="${h(v.tip)}" tabindex="0">
+      <span class="fs-ab__ico">${ficon(v.skill.id, 'icon--lg')}</span>
       <span class="fs-ab__val" data-val>${h(v.badge)}</span>
-      <small>${h(v.ab.name)}</small>
+      <small>${h(v.name)}</small>
     </div>`;
 }
 
@@ -128,8 +128,8 @@ function tray(view) {
             <div class="bar bar--charge" data-bar="cPlayer"><span class="bar__fill"></span></div>
           </div>
           ${f.teammate ? `
-          <div class="fs-gauge fs-gauge--mate" data-tip="Your Teammate works on its own timer, every ${data.fight.teammateInterval} s. You have one because you joined ${s.counters.clubs} clubs.">
-            <span class="fs-gauge__label">${ficon('teammate')} <b data-text="mateNext"></b></span>
+          <div class="fs-gauge fs-gauge--mate" data-tip="Your Teammate works on its own timer, every ${data.fight.teammateInterval} s. They come with your Teamwork skill.">
+            <span class="fs-gauge__label">${ficon('teamwork')} <b data-text="mateNext"></b></span>
             <div class="bar bar--charge bar--mate" data-bar="cMate"><span class="bar__fill"></span></div>
           </div>` : ''}
         </div>

@@ -14,7 +14,9 @@ import {
 import { SCORE_LINES } from './score.js';
 import { INTERESTS, FINANCE_TIERS, PERSONALITY_AXES, PERSONALITY_GROUPS, PERSONALITY_TYPES } from './creator.js';
 import { COLLEGE, DICE, ACTIVITIES, INTERNSHIP } from './college.js';
-import { ABILITIES, PENALTIES } from './abilities.js';
+import { SKILLS } from './skills.js';
+import { HIDDEN_CONDITIONS } from './hidden.js';
+import { DICTIONARY } from './dictionary.js';
 import { PREP, PREP_ACTIONS, PREP_MAP, SHOP, ITEMS, FIGHT } from './career.js';
 import { SHARED_LADDER, BOSSES } from './bosses.js';
 import { SCENES } from './scenes.js';
@@ -46,8 +48,9 @@ export const data = {
   activities: ACTIVITIES,
   internship: INTERNSHIP,
 
-  abilities: ABILITIES,
-  penalties: PENALTIES,
+  skills: SKILLS, // Version 1.2: they replaced the 8 abilities
+  hiddenConditions: HIDDEN_CONDITIONS,
+  dictionary: DICTIONARY, // the Game Dictionary's own text (rulebook, tags, terms)
 
   prep: PREP,
   prepActions: PREP_ACTIONS,

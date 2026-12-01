@@ -16,7 +16,11 @@
     }
 
   Nothing here is written per boss: the sentences come from the data
-  (what an ability requires, what halves an attack, the attack's `tip`).
+  (how a skill is earned, what halves an attack, the attack's `tip`).
+
+  Skills the player hasn't found yet are named here with a plain hint about
+  where they come from ("an internship"), never with their exact requirement:
+  the card teaches after the fact, the Dictionary has the numbers.
 */
 
 import { data, byId } from '../data/index.js';
@@ -28,12 +32,12 @@ const LABELS = Object.fromEntries(
 );
 const label = (k) => LABELS[k] ?? k;
 
-// "Portfolio 4+" or "Clubs 2+"
+// "Charisma 6+"
 function requirementText(req) {
   return Object.entries(req ?? {}).map(([k, n]) => `${label(k)} ${n}+`).join(' and ');
 }
 
-// Which college activities raise a stat or counter: "Ship It" or "Club or Reach Out".
+// Which college activities raise a stat or counter: "Club or Reach Out".
 function raisedBy(key) {
   const names = data.activities
     .filter((a) => (a.gain?.[key] ?? 0) > 0)
@@ -42,7 +46,7 @@ function raisedBy(key) {
   return names.slice(0, 2).join(' or ');
 }
 
-// "Users 1+, from Ship It"
+// "Charisma 6+, from Reach Out or Club" (for an attack halved by a stat).
 function requirementHow(req) {
   return Object.entries(req ?? {})
     .map(([k, n]) => `${label(k)} ${n}+${raisedBy(k) ? `, from ${raisedBy(k)}` : ''}`)
@@ -66,10 +70,9 @@ function whereItCameFrom(s, key) {
 }
 
 function sourceInfo(id) {
-  if (data.abilities.some((a) => a.id === id)) {
-    const a = byId(data.abilities, id);
-    return { name: a.name, icon: id, ability: a };
-  }
+  const skill = data.skills.find((k) => k.id === id);
+  // A hit is named after the skill's action ("Write Code"), with the skill's icon.
+  if (skill) return { name: skill.battle.action.name, icon: id, skill };
   const item = byId(data.items, id);
   return { name: item.name, icon: id, item };
 }
@@ -77,18 +80,14 @@ function sourceInfo(id) {
 // The sentence under "What carried you".
 function carriedBecause(s, src) {
   if (src.item) return `${src.name} is an item from the shop. Items help, but they can't carry a career.`;
-  const a = src.ability;
-  const stat = a.damage?.stat;
-  const statLine = stat
-    ? `It hits harder with ${label(stat)} (you had ${valueOf(s, stat)})`
-    : '';
-  const from = stat ? whereItCameFrom(s, stat) : '';
-  if (!a.requires) {
-    return `${a.name} is the attack everyone starts with. ${statLine}${from ? `, built with ${from}` : ''}.`;
-  }
-  const [[key]] = Object.entries(a.requires);
-  const unlockFrom = whereItCameFrom(s, key);
-  return `Unlocked by ${requirementText(a.requires)}${unlockFrom ? `, from ${unlockFrom}` : ''}. ${statLine}${from && stat !== key ? `, built with ${from}` : ''}.`;
+  const k = src.skill;
+  const stat = k.battle.action.damage.stat;
+  const from = whereItCameFrom(s, stat);
+  const statLine = `It grows with ${label(stat)} (you had ${valueOf(s, stat)})${from ? `, built with ${from}` : ''}.`;
+  if (k.acquisition.start) return `${src.name} comes from ${k.name}, the skill everyone starts with. ${statLine}`;
+  const [key] = Object.keys(k.acquisition.requires ?? {});
+  const earned = key ? whereItCameFrom(s, key) : '';
+  return `It comes from your ${k.name} skill, earned by ${k.acquisition.hint}${earned && key !== stat ? ` (${earned})` : ''}. ${statLine}`;
 }
 
 // What would have softened this attack (or did). Returns a list of sentences.
@@ -96,12 +95,12 @@ function helpsAgainst(s, fight, attack) {
   const has = fight.has;
   const out = [];
   const rule = attack.halvedIf;
-  if (rule?.ability) {
-    const ab = byId(data.abilities, rule.ability);
+  if (rule?.skill) {
+    const k = byId(data.skills, rule.skill);
     out.push(
-      has.has(ab.id)
-        ? `Your ${ab.name} halved it.`
-        : `${ab.name} (${requirementHow(ab.requires)}) would have halved it.`,
+      has.has(k.id)
+        ? `Your ${k.name} halved it.`
+        : `The ${k.name} skill would have halved it. It comes from ${k.acquisition.hint}.`,
     );
   }
   if (rule?.min) {
@@ -109,23 +108,24 @@ function helpsAgainst(s, fight, attack) {
     out.push(ok ? `Your ${requirementText(rule.min)} halved it.` : `${requirementHow(rule.min)} would have halved it.`);
   }
   if (attack.technical) {
-    const f = byId(data.abilities, 'fundamentals');
+    const f = byId(data.skills, 'fundamentals');
     out.push(
       has.has('fundamentals')
         ? `It is technical, and your Fundamentals took 25% off.`
-        : `It is technical: Fundamentals (${requirementHow(f.requires)}) would take 25% off.`,
+        : `It is technical: the Fundamentals skill would take 25% off. It comes from ${f.acquisition.hint}.`,
     );
   }
   if (attack.perAiShortcut) {
-    const n = valueOf(s, 'aiShortcuts');
+    // This is where a hidden condition gets named (ROADMAP.md section 4, point 3).
+    const n = fight.aiDependency;
     out.push(
       n
-        ? `Each of your ${n} AI shortcut${n === 1 ? '' : 's'} added ${attack.perAiShortcut} to every hit.`
-        : `It punishes AI shortcuts, and you took none.`,
+        ? `You had built up an AI Dependency: each of your ${n} AI shortcuts added ${attack.perAiShortcut} to every hit.`
+        : `It punishes people who let AI do their work. You could explain your own code.`,
     );
   }
-  if (attack.disables && has.has(attack.disables)) {
-    out.push(`It also switched off your ${byId(data.abilities, attack.disables).name}.`);
+  if (attack.disables && has.has(attack.disables) && fight.aiDependency) {
+    out.push(`It also switched off your ${byId(data.skills, attack.disables).name}.`);
   }
   if (attack.tip) out.push(attack.tip);
   return out;

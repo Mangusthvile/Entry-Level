@@ -12,6 +12,7 @@
     data-place="practice"  open that place's pop-up
     data-do="practice"     do the prep action
     data-buy="coffee"      buy an item
+    data-skill-do="borrowMoney"  use a conditional skill's extra choice (Version 1.2)
     data-go                go to the fight
     data-close             close the pop-up
 */
@@ -145,6 +146,12 @@ function actionBody(info) {
     </div>
     ${info.versus ? `<h4 class="pp__h">against ${h(info.versus)}</h4>` : ''}
     ${lines(info.lines)}
+    ${info.extra ? `
+    <div class="pp__skill ${info.extra.ok ? '' : 'is-off'}">
+      <span class="pp__shopico">${icon(info.extra.icon)}</span>
+      <span class="pp__shoptxt"><b>${h(info.extra.label)}</b><small>${h(info.extra.note)}</small></span>
+      <button class="btn btn--sm" data-skill-do="${info.extra.skillId}" ${info.extra.ok ? '' : 'disabled'}>Do it</button>
+    </div>` : ''}
     <footer class="pp__foot">
       ${info.button.ok ? '' : `<small class="is-bad">${h(info.button.why)}</small>`}
       <button class="btn btn--primary" data-do="${info.id}" ${info.button.ok ? 'data-autofocus' : 'disabled'}>${h(info.button.label)}</button>
@@ -161,7 +168,7 @@ function shopBody(info) {
         <li class="${row.ok ? '' : 'is-off'}">
           <span class="pp__shopico">${icon(row.item.icon)}</span>
           <span class="pp__shoptxt"><b>${h(row.item.name)}</b><small>${h(row.ok ? row.item.text : row.why)}</small></span>
-          <button class="btn btn--sm" data-buy="${row.item.id}" ${row.ok ? '' : 'disabled'}>Buy · ${moneyText(row.item.cost)}</button>
+          <button class="btn btn--sm" data-buy="${row.item.id}" ${row.ok ? '' : 'disabled'}>Buy · ${moneyText(row.cost)}</button>
         </li>`).join('')}
     </ul>
     ${bagChips(info.carried, info.max)}

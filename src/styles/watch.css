@@ -103,7 +103,7 @@
 }
 .watch.is-event .watch__ring { opacity: 0; }
 
-/* Three "apps" share the screen. Only one shows at a time. */
+/* Four layers share the screen. Only one shows at a time. */
 .watch__app {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
   opacity: 0; pointer-events: none; transition: opacity 180ms ease;
@@ -113,6 +113,10 @@
 .watch:is(:hover, :focus-visible, .is-open):not(.is-event):not(.watch--still) .watch__app--stats,
 .watch.is-event .watch__app--event { opacity: 1; }
 .watch.is-event .watch__app--event { pointer-events: auto; }
+/* The apps, drawn on the watch itself ("On the wrist", src/ui/watchApps.js). */
+.watch.is-apps .watch__app--apps { opacity: 1; pointer-events: auto; }
+.watch.is-apps .watch__app--event { opacity: 0; pointer-events: none; }
+.watch:not(.is-event) { cursor: pointer; }
 
 /* ---------- portrait (at rest) ---------- */
 .watch__app--portrait { gap: calc(8 * var(--u)); }

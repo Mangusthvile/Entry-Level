@@ -16,9 +16,10 @@
     // later (leaving the screen): stop()
 */
 
+import { getSetting } from './settings.js';
 import { advance, runToEnd, charges, useItem, previewBossHit, previewPlayerHit, previewTeammateHit } from '../engine/battle.js';
 import { data } from '../data/index.js';
-import { abilityViews, attackTip, bubbleHtml, itemTokens } from './fightParts.js';
+import { skillViews, attackTip, bubbleHtml, itemTokens } from './fightParts.js';
 import { play, hit } from './sound.js';
 
 const MAX_STEP = 0.1; // never move more than this many seconds in one frame (tab switching)
@@ -76,8 +77,8 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
     if (f.teammate) setText('mateNext', `Teammate · +${previewTeammateHit(f).damage}`);
 
     const next = previewPlayerHit(f); // your very next action
-    setText('next', `${next.ability.name} · +${next.damage}`);
-    setText('nextName', next.ability.name);
+    setText('next', `${next.action.name} · +${next.damage}`);
+    setText('nextName', next.action.name);
     const atk = foe.next;
     const bossHit = previewBossHit(f, atk);
     setText('charging', atk.name);
@@ -99,12 +100,12 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
     root.classList.toggle('is-coffee', p.coffeeLeft > 0);
     setText('coffee', p.coffeeLeft > 0 ? `Coffee: ${p.coffeeLeft} fast action${p.coffeeLeft === 1 ? '' : 's'} left` : '');
 
-    for (const v of abilityViews(f, s)) {
-      for (const el of $$(`[data-ability="${v.ab.id}"]`)) {
+    for (const v of skillViews(f, s)) {
+      for (const el of $$(`[data-ability="${v.skill.id}"]`)) {
         const val = el.querySelector('[data-val]');
         if (val) val.textContent = v.badge;
         el.dataset.tip = v.tip;
-        el.classList.toggle('is-next', v.ab.id === next.ability.id && !f.over);
+        el.classList.toggle('is-next', v.skill.id === next.skill.id && !f.over);
         el.classList.toggle('is-off', v.badge === 'off');
       }
     }
@@ -254,7 +255,10 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
   document.addEventListener('visibilitychange', onVisibility);
 
   root.classList.add('is-waiting');
-  root.dataset.speed = 1;
+  // Start at the speed chosen in the Settings app (without starting the fight).
+  speed = getSetting('fightSpeed');
+  root.dataset.speed = speed;
+  for (const b of $$('[data-act^="speed"]')) b.classList.toggle('is-on', b.dataset.act === `speed${speed}`);
   for (const b of $$('[data-act="continue"]')) b.disabled = true;
   drawSlow();
   drawFast();

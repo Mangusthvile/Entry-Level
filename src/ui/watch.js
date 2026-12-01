@@ -16,6 +16,9 @@
     - On a screen that already lists your stats (the creator's last page,
       graduation) it is "still": it never grows, it only glows when something
       changes (dockWatch(slot, { expand: false })).
+    - Click it and its apps open: Skills, Inventory, Dictionary, Settings, Mute
+      and Quit (src/ui/watchApps.js, Version 1.2). It buzzes with a note when you
+      earn or lose a skill (src/ui/skillNotes.js).
     - Random events happen ON the watch: it slides to the middle of the screen,
       grows, and shows the message and your two replies (openWatchEvent).
 
@@ -58,6 +61,8 @@ let showAfterEvent = false; // stats changed during an event: show them when it 
 let inEvent = false;
 let slotEl = null; // the element the watch is docked on, if any
 let still = false; // true = never grows (the screen already lists the stats)
+let onClickWatch = null; // what a click on the watch does (src/ui/watchApps.js sets it)
+let inApps = false; // its apps are open on its own screen (the "On the wrist" version)
 
 function build() {
   if (el) return el;
@@ -75,6 +80,7 @@ function build() {
       <div class="watch__app watch__app--portrait"></div>
       <div class="watch__app watch__app--stats"></div>
       <div class="watch__app watch__app--event"></div>
+      <div class="watch__app watch__app--apps"></div>
     </div>`;
   backdrop = document.createElement('div');
   backdrop.className = 'watch-backdrop';
@@ -83,6 +89,13 @@ function build() {
   // Pointing at the watch (or tabbing to it) counts as looking at the changes.
   el.addEventListener('pointerenter', seen);
   el.addEventListener('focus', seen);
+  // A click opens the apps (not during an event, and not while they are open).
+  el.addEventListener('click', () => {
+    if (!inEvent && !inApps && !el.hidden) onClickWatch?.();
+  });
+  el.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target === el && !inEvent && !inApps) onClickWatch?.();
+  });
   return el;
 }
 
@@ -291,6 +304,60 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
     finish();
     app.innerHTML = '';
   };
+}
+
+// ---------------------------------------------------------------- apps and notes (Version 1.2)
+
+// What a click on the watch does.
+export function setWatchClick(fn) {
+  onClickWatch = fn;
+}
+
+// Is the watch on this screen at all?
+export function watchShowing() {
+  return Boolean(el) && !el.hidden;
+}
+
+// Where the watch is on the page (for the "new skill" note beside it).
+export function watchBox() {
+  return build().querySelector('.watch__screen').getBoundingClientRect();
+}
+
+// A short buzz, without moving anywhere.
+export function buzzWatch() {
+  if (!el || inEvent) return;
+  el.classList.remove('is-buzzing');
+  void el.offsetWidth;
+  el.classList.add('is-buzzing');
+  setTimeout(() => !inEvent && el.classList.remove('is-buzzing'), 480);
+}
+
+/*
+  The "On the wrist" version of the apps: the watch comes to the middle of the
+  screen, as it does for an event, and the apps are drawn on its round screen.
+  Returns the element to draw into. leaveWatchApps() sends it back.
+*/
+export function enterWatchApps() {
+  build();
+  inApps = true;
+  inEvent = true; // no stat pop-ups while the apps are open
+  clearTimeout(popTimer);
+  el.classList.remove('is-open', 'is-buzzing');
+  el.classList.add('is-event', 'is-apps');
+  document.body.classList.add('has-event');
+  backdrop.hidden = false;
+  return part('app--apps');
+}
+
+export function leaveWatchApps() {
+  if (!inApps) return;
+  inApps = false;
+  inEvent = false;
+  el.classList.remove('is-event', 'is-apps');
+  document.body.classList.remove('has-event');
+  backdrop.hidden = true;
+  el.blur();
+  setTimeout(() => !inApps && (part('app--apps').innerHTML = ''), 320);
 }
 
 // ---------------------------------------------------------------- where it sits, how it looks

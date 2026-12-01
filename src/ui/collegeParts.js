@@ -1,13 +1,14 @@
 /*
   Pieces of the college screen: activity info, the time blocks, dice, stat
-  chips, and the "Your Build" list. The rules themselves are in
+  chips, and the skills strip. The rules themselves are in
   src/engine/college.js; this file only turns them into things to show.
   The graduation screen uses some of these too.
 */
 
 import { data } from '../data/index.js';
 import * as college from '../engine/college.js';
-import { formatEffect, signed, signedFor, signedMoney, statLabel } from './format.js';
+import { heldSkills } from '../engine/skills.js';
+import { formatEffect, signedFor, signedMoney } from './format.js';
 import { icon } from './icons.js';
 
 // One colour per activity, used for its time blocks and highlights.
@@ -23,7 +24,6 @@ export const ACT_COLOR = {
   letAiDoIt: '#ff8f6b',
   internship: '#79c0ff',
 };
-export const JOB_COLOR = '#6e7681';
 
 // Everything a layout needs to draw one activity.
 export function activityInfo(s, act) {
@@ -66,29 +66,7 @@ export function factWithSource(id) {
   return { text: f.text, source: data.sources.find((x) => x.id === f.source)?.name ?? '' };
 }
 
-/*
-  The year's time as blocks, in order: the locked job first, then each activity
-  taken this year, then the free time left.
-  Returns [{ kind: 'job' | 'act' | 'free', time, act?, color, label }]
-*/
-export function timeBlocks(s) {
-  const c = s.college;
-  const out = [];
-  const job = college.finance(s).lockedJob;
-  if (job) out.push({ kind: 'job', time: job.time, color: JOB_COLOR, label: `Job (locked): ${signedMoney(job.money)}` });
-  for (const entry of c.log) {
-    if (entry.year === c.year && entry.kind === 'activity') {
-      out.push({ kind: 'act', time: entry.act.time, act: entry.act, color: ACT_COLOR[entry.id], label: entry.act.name, entry });
-    }
-  }
-  for (let i = 0; i < c.timeLeft; i++) out.push({ kind: 'free', time: 1, color: 'transparent', label: 'Free' });
-  return out;
-}
 
-// This year's activities, newest first.
-export function thisYear(s) {
-  return s.college.log.filter((e) => e.year === s.college.year && e.kind === 'activity').reverse();
-}
 
 // ---------------------------------------------------------------- dice
 
@@ -142,10 +120,6 @@ export function resultTitle(r) {
   return 'Done.';
 }
 
-export function resultEffect(r) {
-  const text = formatEffect(Object.fromEntries(Object.entries(r.effect).filter(([, v]) => v !== 0)));
-  return text || 'Nothing gained';
-}
 
 // A short sentence explaining the dice: "Rolled 2 and 6, kept the 6 (Introvert bonus)."
 export function diceSentence(r) {
@@ -160,14 +134,14 @@ export function diceSentence(r) {
 const SHORT = {
   charisma: 'Charisma', knowledge: 'Knowledge', experience: 'Experience', discipline: 'Discipline',
   creativity: 'Creativity', adaptability: 'Adaptability', projects: 'Projects', grades: 'Coursework', money: 'Money',
-  maxEnergy: 'Max Energy', clubs: 'Clubs', users: 'Users', internships: 'Internships', aiShortcuts: 'AI shortcuts',
+  maxEnergy: 'Max Energy', clubs: 'Clubs', users: 'Users', internships: 'Internships', aiShortcuts: 'AI shortcuts', aiLessons: 'AI lessons',
 };
 // Icon for each thing a gain can change. The hidden counters use the icon of
-// the ability they unlock (Clubs -> Teammate, and so on).
+// the skill they lead to (Clubs -> Teamwork, and so on).
 const GAIN_ICON = {
   charisma: 'charisma', knowledge: 'knowledge', experience: 'experience', discipline: 'discipline',
   creativity: 'creativity', adaptability: 'adaptability', projects: 'projects', grades: 'grades', money: 'money',
-  maxEnergy: 'energy', clubs: 'users', users: 'messages-square', internships: 'briefcase', aiShortcuts: 'bot',
+  maxEnergy: 'energy', clubs: 'users', users: 'messages-square', internships: 'briefcase', aiShortcuts: 'bot', aiLessons: 'bot',
 };
 
 // An effect as a list: [{ key, amount, label, text: '+2', main }]
@@ -217,19 +191,14 @@ export function yearInfo(s) {
   };
 }
 
-// ---------------------------------------------------------------- your build
+// ---------------------------------------------------------------- your skills
 
-export function buildList(s) {
-  return college.buildStatus(s).map((b) => ({
-    ...b,
-    needText: b.progress.length
-      ? b.progress.map((p) => `${SHORT[p.key] ?? p.label} ${Math.min(p.have, p.need)}/${p.need}`).join(', ')
-      : 'Always',
-    pct: b.progress.length ? Math.min(1, Math.min(...b.progress.map((p) => p.have / p.need))) : 1,
-  }));
+// The skills earned so far, newest first (data entries from data/skills.js).
+export function skillList(s) {
+  return heldSkills(s).reverse();
 }
 
-export function probation(s) {
-  return college.penaltyStatus(s).find((p) => p.penalty.id === 'academicProbation');
+// True while the player would graduate with a Poor Academic Record.
+export function academicRisk(s) {
+  return college.academicRisk(s);
 }
-

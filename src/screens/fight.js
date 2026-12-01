@@ -27,7 +27,7 @@ import { data } from '../data/index.js';
 import { createFight } from '../engine/battle.js';
 import { whyFor } from '../engine/why.js';
 import { runFight } from '../ui/fightController.js';
-import { abilityViews, whoYouAre } from '../ui/fightParts.js';
+import { skillViews, whoYouAre } from '../ui/fightParts.js';
 import { whyCardHtml } from '../ui/whyCard.js';
 import { fightLayout } from './fightBoard.js';
 import { dockWatch, renderWatch, setWatchVisible } from '../ui/watch.js';
@@ -44,7 +44,7 @@ export const fightScreen = {
     const sc = data.scenes[f.boss.id];
     document.body.dataset.bg = f.boss.bg;
 
-    const view = { f, s, sc, you: whoYouAre(s), ladder, abilities: abilityViews(f, s) };
+    const view = { f, s, sc, you: whoYouAre(s), ladder, abilities: skillViews(f, s) };
     root.innerHTML = fightLayout(view);
     const fightEl = root.querySelector('.fight');
 

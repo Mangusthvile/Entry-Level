@@ -14,7 +14,8 @@
 */
 
 import { data, byId } from '../data/index.js';
-import { eventChoiceStatus, missing, rollDie } from './college.js';
+import { eventChoiceStatus, missing, rollDie, applyChoiceSkills } from './college.js';
+import { syncSkills, hasSkill, skillById, gainSkill, loseSkill, usedThisRound, useThisRound, newRound } from './skills.js';
 import { summary } from './battle.js';
 import { record, recordAttributeGains } from './score.js';
 import { moneyText } from '../ui/format.js';
@@ -31,6 +32,7 @@ export function applyCareerEffect(s, effect) {
     box[key] = after;
     applied[key] = after - before;
   }
+  syncSkills(s); // a change may earn a skill or set a hidden condition
   return applied;
 }
 
@@ -46,6 +48,16 @@ export function startCareer(s) {
   s.career.stars = [];
   s.career.results = [];
   s.career.lostTo = null;
+  syncSkills(s);
+  beginRound(s);
+}
+
+// A new Round begins (prep, then the fight): once-per-Round skills are fresh
+// again, and Financial Freedom pays out. Returns the money it added.
+function beginRound(s) {
+  newRound(s);
+  if (!hasSkill(s, 'financialFreedom')) return 0;
+  return applyCareerEffect(s, { money: skillById('financialFreedom').effect.moneyPerRound }).money ?? 0;
 }
 
 export function currentBoss(s) {
@@ -68,24 +80,89 @@ export function doPrepAction(s, actionId) {
 
 // ---------------------------------------------------------------- shop
 
+// What an item costs you. The Bargaining skill takes a little off the dear ones.
+export function itemCost(s, item) {
+  if (!hasSkill(s, 'bargaining')) return item.cost;
+  const e = skillById('bargaining').effect;
+  return item.cost >= e.onCostAtLeast ? item.cost - e.discount : item.cost;
+}
+
 export function itemShopStatus(s, itemId) {
   const item = byId(data.items, itemId);
+  const cost = itemCost(s, item);
   if (s.career.items.length >= data.shop.maxCarried) {
-    return { item, ok: false, why: `You can carry ${data.shop.maxCarried}` };
+    return { item, cost, ok: false, why: `You can carry ${data.shop.maxCarried}` };
   }
-  if (s.stats.money < item.cost) {
-    return { item, ok: false, why: `Needs ${moneyText(item.cost)} (you have ${moneyText(s.stats.money)})` };
+  if (s.stats.money < cost) {
+    return { item, cost, ok: false, why: `Needs ${moneyText(cost)} (you have ${moneyText(s.stats.money)})` };
   }
-  return { item, ok: true, why: '' };
+  return { item, cost, ok: true, why: '' };
 }
 
 export function buyItem(s, itemId) {
   const st = itemShopStatus(s, itemId);
   if (!st.ok) throw new Error(`Can't buy ${st.item.name}: ${st.why}`);
-  s.stats.money -= st.item.cost;
+  s.stats.money -= st.cost;
   s.career.items.push(itemId);
   record(s, 'itemBought', st.item.name);
   return st.item;
+}
+
+// ---------------------------------------------------------------- conditional skills
+
+/*
+  Borrow Money: once per Round, a friend lends you money (more with Charisma).
+  It doesn't use a prep action. You carry the hidden condition Outstanding Debt
+  until it comes back out of your next paycheck (repayDebt, below).
+*/
+export function borrowStatus(s) {
+  if (!hasSkill(s, 'borrowMoney')) return { has: false, ok: false, why: '', amount: 0 };
+  const e = skillById('borrowMoney').effect;
+  const amount = Math.min(e.max, e.base + Math.floor(s.stats.charisma / e.perCharisma));
+  const why = s.debt > 0 ? `You still owe ${moneyText(s.debt)}` : usedThisRound(s, 'borrowMoney') ? 'Once per Round' : '';
+  return { has: true, ok: !why, why, amount };
+}
+
+export function borrow(s) {
+  const st = borrowStatus(s);
+  if (!st.ok) throw new Error(`Can't borrow: ${st.why || 'no Borrow Money skill'}`);
+  useThisRound(s, 'borrowMoney');
+  s.debt = st.amount;
+  applyCareerEffect(s, { money: st.amount }); // also sets Outstanding Debt (syncSkills)
+  return st.amount;
+}
+
+// Pay the friend back with what you have. Not enough: the friendship (and the
+// skill) is gone. Either way the debt is over. Returns { amount, paid, lost }.
+function repayDebt(s) {
+  const amount = s.debt;
+  const paid = Math.min(amount, s.stats.money);
+  s.debt = 0;
+  applyCareerEffect(s, { money: -paid });
+  const lost = paid < amount && loseSkill(s, 'borrowMoney');
+  return { amount, paid, lost };
+}
+
+/*
+  Side Hustle: once per Round, spend a prep action on paid work (more with
+  Discipline).
+*/
+export function sideHustleStatus(s) {
+  if (!hasSkill(s, 'sideHustle')) return { has: false, ok: false, why: '', amount: 0 };
+  const e = skillById('sideHustle').effect;
+  const amount = Math.min(e.max, e.base + Math.floor(s.stats.discipline / e.perDiscipline));
+  const why = usedThisRound(s, 'sideHustle') ? 'Once per Round' : s.career.prepActionsLeft <= 0 ? 'No actions left' : '';
+  return { has: true, ok: !why, why, amount };
+}
+
+export function doSideHustle(s) {
+  const st = sideHustleStatus(s);
+  if (!st.ok) throw new Error(`Can't do a Side Hustle: ${st.why || 'no Side Hustle skill'}`);
+  useThisRound(s, 'sideHustle');
+  s.career.prepActionsLeft -= 1;
+  applyCareerEffect(s, { money: st.amount });
+  record(s, 'prepAction', 'Side Hustle');
+  return st.amount;
 }
 
 // ---------------------------------------------------------------- events
@@ -116,6 +193,7 @@ export function chooseCareerEvent(s, ev, index, rng = Math.random) {
     success = die >= st.roll.atLeast;
   }
   const effect = success ? applyCareerEffect(s, st.effect) : {};
+  if (success) applyChoiceSkills(s, st.choice);
   record(s, 'eventAnswered', ev.name);
   recordAttributeGains(s, effect, ev.name);
   return { event: ev, choice: st.choice, index, die, success, effect, ignored: st.ignored, fact: ev.fact };
@@ -126,7 +204,7 @@ export function chooseCareerEvent(s, ev, index, rng = Math.random) {
 /*
   Copy the fight's result into the state. After a win: stars, the paycheck
   (FIGHT.afterWin), and on to the next boss's prep. After a loss: the run ends.
-  Returns the fight summary plus { paid } after a win.
+  Returns the fight summary plus { paid, repaid, gift } after a win.
 */
 export function finishFight(s, fight) {
   const sum = summary(fight);
@@ -143,14 +221,30 @@ export function finishFight(s, fight) {
   s.career.stars.push(sum.stars);
   record(s, 'bossBeaten', `${fight.boss.name}, ${sum.stars} stars`);
   const after = data.fight.afterWin;
-  const paid = { ...restorePct(s, after.energyRestorePct), ...applyCareerEffect(s, { money: after.money }) };
+  // Skills change what a win gives: Healthy Routine (more Energy back),
+  // Employer Recognition (a bigger paycheck, from the win after you earn it).
+  const rest = after.energyRestorePct + (hasSkill(s, 'healthyRoutine') ? skillById('healthyRoutine').effect.afterWinRestorePct : 0);
+  const pay = after.money + (hasSkill(s, 'employerRecognition') ? skillById('employerRecognition').effect.paycheckBonus : 0);
+  const paid = { ...restorePct(s, rest), ...applyCareerEffect(s, { money: pay }) };
+  if (sum.stars === 3) gainSkill(s, 'employerRecognition');
+  // A loan from a friend comes straight back out of the paycheck.
+  // `paid` stays what actually changed (the watch marks it); `repaid` and `gift` say why.
+  let repaid = null;
+  let gift = 0;
+  if (s.debt > 0) {
+    repaid = repayDebt(s);
+    paid.money = (paid.money ?? 0) - repaid.paid;
+  }
   s.career.bossIndex += 1;
   s.career.prepActionsLeft = data.prep.actionsPerBoss;
   if (s.career.bossIndex >= s.career.ladder.length) {
     s.phase = 'ending';
     record(s, 'gameCompleted');
+  } else {
+    gift = beginRound(s);
+    paid.money = (paid.money ?? 0) + gift;
   }
-  return { ...sum, paid };
+  return { ...sum, paid, repaid, gift };
 }
 
 export function totalStars(s) {

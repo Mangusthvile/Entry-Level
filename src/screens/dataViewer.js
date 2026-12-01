@@ -35,7 +35,7 @@ function needsText(needs) {
   return Object.entries(needs).map(([k, v]) => `${LABELS[k] ?? k} ${v}+`).join(', ');
 }
 
-const abilityName = (id) => byId(data.abilities, id).name;
+const skillName = (id) => byId(data.skills, id).name;
 const bossName = (id) => byId(data.bosses, id).name;
 const sourceName = (id) => byId(data.sources, id).name;
 
@@ -44,9 +44,9 @@ function attackText(a) {
   if (a.growsPerUse) bits.push(`+${a.growsPerUse} each use`);
   if (a.perAiShortcut) bits.push(`+${a.perAiShortcut} per AI shortcut`);
   if (a.technical) bits.push('technical');
-  if (a.halvedIf?.ability) bits.push(`halved if you have ${abilityName(a.halvedIf.ability)}`);
+  if (a.halvedIf?.skill) bits.push(`halved if you have ${skillName(a.halvedIf.skill)}`);
   if (a.halvedIf?.min) bits.push(`halved if ${needsText(a.halvedIf.min)}`);
-  if (a.disables) bits.push(`disables ${abilityName(a.disables)}`);
+  if (a.disables) bits.push(`disables ${skillName(a.disables)}`);
   return `<strong>${esc(a.name)}</strong>: ${esc(bits.join(', '))}`;
 }
 
@@ -138,15 +138,15 @@ const SECTIONS = {
 
   abilities: () =>
     panel(
-      'abilities',
+      'skills',
       table(
-        ['Ability', 'Requires', 'Effect in fights', 'Facts'],
-        data.abilities.map((a) => [`<strong>${esc(a.name)}</strong>`, esc(needsText(a.requires)), esc(a.text), factList(a.facts)]),
+        ['Skill', 'Type', 'How you earn it', 'Exact effects', 'Loss'],
+        data.skills.map((k) => [`<strong>${esc(k.name)}</strong>`, esc(k.type), esc(k.acquisition.text), esc(k.exact.join(' ')), esc(k.loss?.text ?? '')]),
       ),
     ) +
     panel(
-      'penalties',
-      table(['Penalty', 'Effect'], data.penalties.map((p) => [`<strong>${esc(p.name)}</strong>`, esc(p.text)])),
+      'hidden conditions (never listed for players)',
+      table(['Condition', 'Cause', 'Consequence'], data.hiddenConditions.map((p) => [`<strong>${esc(p.name)}</strong>`, esc(p.cause), esc(p.consequence)])),
     ),
 
   career: () =>
@@ -185,7 +185,7 @@ const SECTIONS = {
           `<strong>${esc(b.name)}</strong>`,
           b.health,
           b.attacks.map(attackText).join('<br>'),
-          `${esc(abilityName(b.weakTo.ability))} x${b.weakTo.multiplier}`,
+          `${esc(skillName(b.weakTo.skill))} x${b.weakTo.multiplier}`,
           factList(b.facts),
         ]),
       ),

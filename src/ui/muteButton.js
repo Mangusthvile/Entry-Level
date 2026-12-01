@@ -1,47 +1,20 @@
 /*
-  The mute button (Stage 8). One small round button in the top-right corner
-  of the window, on every screen, above pop-ups and the watch so it always
-  works. The M key does the same thing. (Picked on 2026-11-30 from three
-  places: the corner, docked in each screen's header, and a tab on the
-  right edge.)
+  The M key: sound on or off.
 
-  Styles: src/styles/mute.css.
+  Until Version 1.2 this file also drew a small round speaker button in the
+  top-right corner of every screen. It was removed on the user's request once
+  the watch got its own Mute app (src/ui/watchApps.js): one place, not two.
+  The M key stays, because the title screen and the creator have no watch apps.
+  Muting is remembered between visits (src/ui/sound.js).
 */
 
-import { icon } from './icons.js';
-import { isMuted, setMuted, onMuteChange } from './sound.js';
-
-let btn = null;
-
-function draw() {
-  const m = isMuted();
-  btn.innerHTML = icon(m ? 'volume-x' : 'volume-2');
-  btn.classList.toggle('is-muted', m);
-  btn.setAttribute('aria-pressed', String(m));
-  btn.setAttribute('aria-label', m ? 'Sound is off. Turn it on' : 'Sound is on. Mute it');
-  btn.dataset.tip = m ? 'Sound is off. Click or press M to turn it on.' : 'Sound is on. Click or press M to mute.';
-}
-
-function toggle() {
-  setMuted(!isMuted());
-}
+import { isMuted, setMuted } from './sound.js';
 
 export function initMute() {
-  btn = document.createElement('button');
-  btn.className = 'mute';
-  btn.id = 'mute';
-  btn.type = 'button';
-  // Its own sound would be confusing: muting plays nothing, unmuting plays a click.
-  btn.dataset.sound = 'none';
-  btn.addEventListener('click', toggle);
-  document.body.append(btn);
-  draw();
-  onMuteChange(draw);
-
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'm' && e.key !== 'M') return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target.closest?.('input, textarea, [contenteditable="true"]')) return; // typing a name
-    toggle();
+    setMuted(!isMuted());
   });
 }

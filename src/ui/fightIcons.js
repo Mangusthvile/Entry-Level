@@ -2,7 +2,7 @@
   Icons for the fight screen. Since the fight now uses the main game's
   workspace look (changed 2026-11-30), these are the same Lucide outline icons
   as everywhere else (src/ui/icons.js). This file only maps fight names
-  (ability ids, item ids, 'boss', 'star'...) onto them.
+  (skill ids, item ids, 'boss', 'star'...) onto them.
 
   Use:  ficon('writeCode')  or  ficon('rubberDuck', 'icon--lg')
 */
@@ -20,8 +20,8 @@ const NAMES = {
   play: 'play', fast: 'fast-forward', skip: 'skip-forward', warning: 'alert', trophy: 'trophy',
   heal: 'heart', stall: 'hourglass', flag: 'flag', done: 'circle-check', todo: 'circle', log: 'message-square',
 };
-// Abilities, the penalty and items use the Lucide name in their data entry.
-for (const a of [...data.abilities, ...data.penalties, ...data.items]) NAMES[a.id] = a.icon;
+// Skills and items use the Lucide name in their data entry.
+for (const a of [...data.skills, ...data.items]) NAMES[a.id] = a.icon;
 
 export function ficon(name, size = '') {
   const lucide = NAMES[name];

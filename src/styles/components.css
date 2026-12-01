@@ -293,29 +293,6 @@
 .icon--lg { width: 26px; height: 26px; }
 .icon--xl { width: 40px; height: 40px; }
 
-/* ---------- Cell (ability / item slot) ---------- */
-
-.cell {
-  position: relative;
-  width: 52px;
-  height: 52px;
-  display: grid;
-  place-items: center;
-  flex: none;
-  background: var(--panel-raised);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-}
-
-.cell.is-active {
-  border-color: var(--accent);
-  box-shadow: inset 0 -3px 0 var(--accent);
-}
-
-.cell.is-locked {
-  opacity: 0.35;
-}
-
 /* ---------- Log (one plain line per action) ---------- */
 
 .log {

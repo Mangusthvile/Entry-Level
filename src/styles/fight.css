@@ -252,7 +252,8 @@ body[data-screen='fight'] .screen { position: relative; min-height: 0; padding: 
   color: var(--accent);
   transition: border-color var(--fast) ease, transform var(--fast) ease;
 }
-.fs-ab small { max-width: 100%; font-size: 10px; line-height: 1.1; color: var(--text-muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Up to two lines, so "Professional Referral" is never cut off (Version 1.2: tiles are skills now). */
+.fs-ab small { max-width: 100%; font-size: 10px; line-height: 1.1; color: var(--text-muted); text-align: center; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .fs-ab__ico .icon { width: 22px; height: 22px; }
 .fs-ab__val {
   position: absolute;
@@ -270,10 +271,8 @@ body[data-screen='fight'] .screen { position: relative; min-height: 0; padding: 
 .fs-ab__val:empty { display: none; }
 .fs-ab--passive { color: #e3b341; }
 .fs-ab--passive .fs-ab__val { background: #5a4513; }
-.fs-ab[data-ability='teammate'] { color: #b48cff; }
+.fs-ab[data-ability='teamwork'] { color: #b48cff; }
 .fs-ab.is-next { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
-.fs-ab.is-locked { color: var(--text-faint); background: transparent; border-style: dashed; border-color: var(--border); }
-.fs-ab.is-locked small { color: var(--text-faint); }
 .fs-ab.is-off { opacity: 0.45; }
 
 .fs-side { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }

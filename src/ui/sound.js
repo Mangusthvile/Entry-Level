@@ -21,8 +21,10 @@
     setMuted(true) / isMuted() / onMuteChange(fn)
 */
 
-// How loud each sound plays, on top of MASTER. The pack's files are all
+// How loud each sound plays, on top of the overall volume (VOLUMES). The pack's files are all
 // about equally loud, so these only make the frequent ones quieter.
+import { getSetting, onSettingChange } from './settings.js';
+
 const SOUNDS = {
   hover: 0.35,
   click: 0.7,
@@ -36,7 +38,9 @@ const SOUNDS = {
   win: 0.8,
   lose: 0.7,
 };
-const MASTER = 0.3;            // "keep the volume low by default"
+// "Keep the volume low by default": Normal is 30%. The Settings app can change it.
+const VOLUMES = { quiet: 0.14, normal: 0.3, loud: 0.55 };
+const volumeNow = () => VOLUMES[getSetting('volume')];
 const HIT_GAP = 0.26;          // seconds: at most one hit sound per side this often
 const HOVER_GAP = 0.06;        // seconds between hover ticks when sweeping across buttons
 const MUTE_KEY = 'entryLevel.muted'; // the only thing the game remembers between visits
@@ -64,7 +68,7 @@ function unlock() {
   if (!AC) return;
   ctx = new AC();
   master = ctx.createGain();
-  master.gain.value = muted ? 0 : MASTER;
+  master.gain.value = muted ? 0 : volumeNow();
   master.connect(ctx.destination);
   for (const name of Object.keys(SOUNDS)) load(name);
 }
@@ -117,7 +121,7 @@ export function isMuted() {
 export function setMuted(on) {
   muted = Boolean(on);
   try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch { /* private window: just don't remember */ }
-  if (master) master.gain.value = muted ? 0 : MASTER;
+  if (master) master.gain.value = muted ? 0 : volumeNow();
   for (const fn of listeners) fn(muted);
 }
 
@@ -132,6 +136,11 @@ export function onMuteChange(fn) {
 const CLICKABLE = 'button, [data-place], [role="button"], a[href]';
 
 const isOff = (el) => el.disabled || el.getAttribute('aria-disabled') === 'true';
+
+// The Settings app changed the volume.
+onSettingChange((key) => {
+  if (key === 'volume' && master) master.gain.value = muted ? 0 : volumeNow();
+});
 
 export function initSound() {
   // First click or key: start the sound system (and load the files).

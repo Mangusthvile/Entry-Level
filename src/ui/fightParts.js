@@ -10,9 +10,9 @@
     data-bar="energy|health|cPlayer|cBoss|cMate|tug"   a bar (--value 0 to 1);
                                "tug" is one shared bar: who has more left
     data-text="energy|health|next|charging|clock|energyPct|bossNext|..."   text
-    data-dealt="writeCode" / data-taken="ghosted"   damage so far (--value, and
+    data-dealt="programming" / data-taken="ghosted"   damage so far (--value, and
                                [data-total] inside gets the number)
-    data-ability="writeCode"   an ability card ([data-val] inside is its number)
+    data-ability="programming" a skill's tile ([data-val] inside is its number)
     data-attack="ghosted"      a boss attack (gets .is-charging)
     data-items                 where the item tokens go
     data-log                   where the speech bubbles go (data-sides limits whose)
@@ -39,77 +39,69 @@ export function partsText(parts) {
   return parts.map((p) => (p.add ? `${p.label} +${p.add}` : `${p.label} x${p.x}`)).join(', ');
 }
 
-// ---------------------------------------------------------------- abilities
+// ---------------------------------------------------------------- skills
 
 /*
-  How hard Write Code or Show Portfolio will hit the next time it is used.
-  The engine only previews your very next action, so this briefly pretends
-  you are at the right action number and puts it back straight after.
+  How hard Write Code, Show Portfolio or the Teammate will hit the next time it
+  is used. id is the skill's id ('programming', 'portfolio', 'teamwork').
 */
 export function previewAbility(f, id) {
-  if (id === 'teammate') return previewTeammateHit(f);
-  const saved = f.player.actions;
-  const every = byId(data.abilities, 'showPortfolio').effect.everyNthAction;
-  const hasPortfolio = f.has.has('showPortfolio');
-  let n = saved + 1;
-  if (id === 'showPortfolio') while (n % every !== 0) n += 1;
-  else while (hasPortfolio && n % every === 0) n += 1;
-  f.player.actions = n - 1;
-  const hit = previewPlayerHit(f);
-  f.player.actions = saved;
-  return hit;
+  if (id === 'teamwork') return previewTeammateHit(f);
+  return previewPlayerHit(f, id);
 }
 
-// The badge and tooltip for every ability, right now.
-export function abilityView(f, s, ab) {
-  const unlocked = f.has.has(ab.id);
-  const reqs = Object.entries(ab.requires ?? {});
-  const need = reqs.map(([k, n]) => `${label(k)} ${n}+ (you have ${valueOf(s, k)})`).join(', ');
-  if (!unlocked) {
-    return { ab, unlocked, kind: ab.damage ? 'attack' : 'passive', badge: '', tip: `${ab.name} (locked). ${ab.text} Needs ${need}.` };
-  }
-  if (ab.damage) {
-    const hit = previewAbility(f, ab.id);
-    const d = ab.damage;
+
+/*
+  The tile and tooltip for one skill you hold, right now. Only skills that do
+  something in a fight get a tile (skill.battle).
+  kind: 'attack' (it has an action) or 'passive'. name: what the tile says.
+*/
+export function skillView(f, s, skill) {
+  const b = skill.battle;
+  if (b.action) {
+    const hit = previewAbility(f, skill.id);
+    const d = b.action.damage;
     const plus = Object.entries(d.plus ?? {});
     const raw = d.base + d.per * valueOf(s, d.stat) + plus.reduce((sum, [k, per]) => sum + per * valueOf(s, k), 0);
     const plusText = plus.map(([k, per]) => ` + ${per} x ${label(k)} ${valueOf(s, k)}`).join('');
     const why = hit.parts.length ? `, then ${partsText(hit.parts)}` : '';
     return {
-      ab,
-      unlocked,
+      skill,
+      name: b.action.name,
       kind: 'attack',
       badge: `+${hit.damage}`,
-      tip: `${ab.name}. ${ab.text} Now: ${d.base} + ${d.per} x ${label(d.stat)} ${valueOf(s, d.stat)}${plusText} = ${num(raw)}${why}: +${hit.damage} ${data.scenes[f.boss.id].meter}.`,
+      tip: `${b.action.name} (from your ${skill.name} skill). Now: ${d.base} + ${d.per} x ${label(d.stat)} ${valueOf(s, d.stat)}${plusText} = ${num(raw)}${why}: +${hit.damage} ${data.scenes[f.boss.id].meter}.`,
     };
   }
-  const e = ab.effect;
+  const e = b.effect;
   let badge = '';
   let note = '';
-  if (ab.id === 'referral') {
-    const applies = e.bosses.includes(f.boss.id);
-    badge = applies ? `${e.bossHealthPct}%` : 'off';
-    note = applies ? ` Someone vouched for you: the ${data.scenes[f.boss.id].meter} meter is ${-e.bossHealthPct}% shorter.` : ` It doesn't help against ${f.boss.name}.`;
-  } else if (ab.id === 'realExperience') {
+  if (e.kind === 'bossHealth') {
+    badge = `${e.bossHealthPct}%`;
+    note = ` The ${data.scenes[f.boss.id].meter} meter is ${-e.bossHealthPct}% shorter.`;
+  } else if (skill.id === 'realExperience') {
     badge = `+${e.damageBonusPct}%`;
-    if (f.player.actions === 0) note = ' Your first hit is coming: double damage.';
-  } else if (ab.id === 'userFeedback') {
+    if (f.player.actions === 0) note = ' Your first action is coming: it counts double.';
+  } else if (skill.id === 'userFeedback') {
     badge = `+${Math.min(e.cap, f.player.actions * e.damagePerAction)}`;
-    note = ` Right now: ${badge} on your next hit.`;
-  } else if (ab.id === 'fundamentals') {
+    note = ` Right now: ${badge} on your next action.`;
+  } else if (skill.id === 'fundamentals') {
     badge = `${e.technicalDamageTakenPct}%`;
     const tech = f.boss.attacks.filter((a) => a.technical).map((a) => a.name);
     note = tech.length ? ` Here it softens ${tech.join(' and ')}.` : ` ${f.boss.name} has no technical attacks.`;
-  } else if (ab.id === 'boilerplateBot') {
-    const add = e.damagePerShortcut * valueOf(s, 'aiShortcuts');
-    badge = f.botActive ? `+${add}` : 'off';
-    note = f.botActive ? ` Right now: +${add} on every hit.` : ' It was switched off for this fight.';
+  } else if (skill.id === 'aiLiteracy') {
+    badge = f.aiActive ? `+${Math.min(e.cap, e.damagePerUse * (valueOf(s, 'aiShortcuts') + valueOf(s, 'aiLessons')))}` : 'off';
+    note = f.aiActive ? '' : " You couldn't explain the AI's code, so it is no help in this fight.";
   }
-  return { ab, unlocked, kind: 'passive', badge, tip: `${ab.name}. ${ab.text}${note}` };
+  return { skill, name: skill.name, kind: 'passive', badge, tip: `${skill.name}. ${b.text}${note}` };
 }
 
-export function abilityViews(f, s) {
-  return data.abilities.map((ab) => abilityView(f, s, ab));
+// A tile for every skill you hold that matters in THIS fight.
+export function skillViews(f, s) {
+  return [...f.has]
+    .map((id) => byId(data.skills, id))
+    .filter((k) => k.battle && (k.battle.effect?.kind !== 'bossHealth' || k.battle.effect.bosses.includes(f.boss.id)))
+    .map((k) => skillView(f, s, k));
 }
 
 // ---------------------------------------------------------------- the boss
@@ -119,25 +111,16 @@ export function attackTip(f, attack) {
   if (hit.heal) return `${attack.name}: pushes ${data.scenes[f.boss.id].meter} back by ${hit.heal}.`;
   const bits = [];
   if (attack.technical) bits.push('Technical.');
-  if (attack.halvedIf?.ability) bits.push(`Halved if you have ${byId(data.abilities, attack.halvedIf.ability).name}.`);
+  if (attack.halvedIf?.skill) bits.push(`Halved if you have the ${byId(data.skills, attack.halvedIf.skill).name} skill.`);
   if (attack.halvedIf?.min) bits.push(`Halved with ${Object.entries(attack.halvedIf.min).map(([k, n]) => `${label(k)} ${n}+`).join(' and ')}.`);
-  if (attack.perAiShortcut) bits.push(`+${attack.perAiShortcut} per AI shortcut.`);
+  if (attack.perAiShortcut) bits.push('Worse if you let AI do your work.');
   if (attack.growsPerUse) bits.push(`Grows by ${attack.growsPerUse} every use.`);
-  if (attack.disables) bits.push(`Switches off ${byId(data.abilities, attack.disables).name}.`);
+
   const why = hit.parts.length ? ` (${attack.damage} base, ${partsText(hit.parts)})` : '';
   return `${attack.name}: costs you ${hit.damage} Energy${why}. ${bits.join(' ')}`.trim();
 }
 
-export function weakText(boss) {
-  const w = boss.weakTo;
-  return w ? `Weak to ${byId(data.abilities, w.ability).name} (x${w.multiplier})` : '';
-}
 
-export function healthTip(f) {
-  const base = f.boss.health;
-  const ch = f.healthChanges.map((c) => `${c.name} ${c.pct > 0 ? '+' : ''}${c.pct}%`).join(', ');
-  return ch ? `${f.boss.name} normally has ${base} health. ${ch}: ${f.foe.maxHealth}.` : `${f.boss.name} has ${base} health.`;
-}
 
 // ---------------------------------------------------------------- you
 
@@ -152,21 +135,7 @@ export function whoYouAre(s) {
   };
 }
 
-// The five stats that don't change in a fight (Energy is the big bar).
-export function statViews(s) {
-  return data.stats
-    .filter((st) => st.key !== 'energy')
-    .map((st) => ({ key: st.key, label: st.label, value: s.stats[st.key], tip: `${st.label} ${s.stats[st.key]}. ${st.tip}` }));
-}
 
-export function statPills(s, cls = 'f-pill') {
-  return statViews(s)
-    .map((st) => `
-      <span class="${cls}" data-tip="${attr(st.tip)}" data-tip-pos="below" tabindex="0">
-        <span class="${cls}__ico">${ficon(st.key)}</span><b>${st.value}</b><small>${st.label}</small>
-      </span>`)
-    .join('');
-}
 
 // ---------------------------------------------------------------- the ladder
 
@@ -233,7 +202,7 @@ export function sceneSentence(line, f) {
   const rest = (after) => escapeHtml(line.text.slice(line.text.indexOf(after) + after.length).trim());
 
   if (line.side === 'player' && line.kind === 'hit') {
-    return `${strong(byId(data.abilities, line.source).name)} ${numHtml(`+${line.amount}`, true)} ${m}`;
+    return `${strong(byId(data.skills, line.source).battle.action.name)} ${numHtml(`+${line.amount}`, true)} ${m}`;
   }
   if (line.side === 'teammate') return `${strong('Your Teammate')} ${numHtml(`+${line.amount}`, true)} ${m}`;
   if (line.side === 'boss' && atk) {
@@ -246,7 +215,7 @@ export function sceneSentence(line, f) {
       const would = line.text.match(/would have hit for (\d+)/)?.[1] ?? '';
       return `${strong(atk.name)} would have cost you ${would} Energy. Your mentor talked you through it.`;
     }
-    if (line.kind === 'disable') return `${strong(atk.name)} switched off your Boilerplate Bot for the rest of this fight.`;
+    if (line.kind === 'disable') return `${strong(atk.name)}: you can't explain what the AI wrote. AI Literacy is no help for the rest of this fight.`;
   }
   if (line.side === 'item') {
     const item = byId(data.items, line.source);

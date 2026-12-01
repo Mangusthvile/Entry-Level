@@ -20,7 +20,10 @@ export const titleScreen = {
 
           <div class="title-card__buttons">
             <button class="btn btn--primary btn--lg" data-action="new" data-autofocus>New Run</button>
-            <button class="btn" data-action="credits">Credits</button>
+            <div class="row">
+              <button class="btn" data-action="dictionary">Dictionary</button>
+              <button class="btn" data-action="credits">Credits</button>
+            </div>
             ${showDevTools ? `
             <div class="row">
               <button class="btn btn--ghost btn--sm" data-action="kit">UI Kit (dev)</button>
@@ -39,6 +42,7 @@ export const titleScreen = {
         resetState();
         showScreen('creator');
       } else if (act === 'credits') showScreen('credits');
+      else if (act === 'dictionary') showScreen('dictionary');
       else if (act === 'kit') showScreen('uiKit');
       else if (act === 'data') showScreen('dataViewer');
     };

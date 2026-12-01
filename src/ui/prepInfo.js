@@ -17,7 +17,7 @@ import * as career from '../engine/career.js';
 import { createFight, previewBossHit } from '../engine/battle.js';
 import { valueOf } from '../engine/college.js';
 import { previewAbility, attackTip } from './fightParts.js';
-import { formatEffect, statLabel } from './format.js';
+import { formatEffect, statLabel, moneyText } from './format.js';
 
 // Where each pin sits on the map, in % of its width and height, and its colour.
 const SPOTS = {
@@ -48,7 +48,8 @@ function shortEffect(act) {
 
 // ---------------------------------------------------------------- the fight, before and after
 
-const ATTACKS = ['writeCode', 'showPortfolio', 'teammate'];
+// The skills whose actions add to the meter.
+const ATTACKS = ['programming', 'portfolio', 'teamwork'];
 
 // The numbers of the next fight for this character.
 function snapshot(s) {
@@ -76,17 +77,14 @@ function versusLines(s, effect) {
   const lines = [];
 
   for (const id of ATTACKS) {
-    const ab = byId(data.abilities, id);
-    const weak = boss.weakTo?.ability === id ? ` (counts extra here, x${boss.weakTo.multiplier})` : '';
-    if (!a.has.has(id) && b.has.has(id)) {
-      lines.push({ tone: 'good', text: `Unlocks ${ab.name}: +${b.hits[id]} ${meter}${weak}` });
-    } else if (b.has.has(id) && a.hits[id] !== b.hits[id]) {
-      lines.push({ tone: 'good', text: `${ab.name}: +${a.hits[id]} → +${b.hits[id]} ${meter}${weak}` });
+    const name = byId(data.skills, id).battle.action.name;
+    const weak = boss.weakTo?.skill === id ? ` (counts extra here, x${boss.weakTo.multiplier})` : '';
+    if (a.has.has(id) && b.has.has(id) && a.hits[id] !== b.hits[id]) {
+      lines.push({ tone: 'good', text: `${name}: +${a.hits[id]} → +${b.hits[id]} ${meter}${weak}` });
     }
   }
-  for (const ab of data.abilities) {
-    if (!ab.damage && !a.has.has(ab.id) && b.has.has(ab.id)) lines.push({ tone: 'good', text: `Unlocks ${ab.name}. ${ab.text}` });
-  }
+  // A skill this would earn is not named: skills are discovered (the watch tells you).
+  if ([...b.has].some((id) => !a.has.has(id))) lines.push({ tone: 'good', text: 'You are close to something new.' });
   if (a.meterMax !== b.meterMax) lines.push({ tone: 'good', text: `The ${meter} meter gets shorter: ${a.meterMax} → ${b.meterMax}` });
   for (const atk of boss.attacks) {
     if (a.costs[atk.id] !== b.costs[atk.id]) {
@@ -96,15 +94,6 @@ function versusLines(s, effect) {
 
   if (!lines.length) lines.push({ tone: 'plain', text: `No change against ${boss.name} yet.` });
 
-  // What this stat is still working toward: abilities it would unlock later.
-  for (const key of Object.keys(effect)) {
-    for (const ab of data.abilities) {
-      const need = ab.requires?.[key];
-      if (need && !b.has.has(ab.id)) {
-        lines.push({ tone: 'hint', text: `${ab.name} needs ${statLabel(key)} ${need} (you would have ${valueOf(after, key)}).` });
-      }
-    }
-  }
   return lines.slice(0, 4);
 }
 
@@ -114,6 +103,24 @@ export function starsRule() {
     .filter((r) => r.minEnergyPct > 0)
     .map((r) => `${r.minEnergyPct}% or more Energy left is ${r.stars} stars`)
     .join(', ');
+}
+
+// A conditional skill adds a choice at one place (Version 1.2): Borrow Money at
+// the Cafe, Side Hustle at your Apartment. null if you don't have the skill.
+const SKILL_AT = { coffeeChat: 'borrowMoney', rest: 'sideHustle' };
+function skillChoice(s, placeId) {
+  const skillId = SKILL_AT[placeId];
+  if (skillId === 'borrowMoney') {
+    const st = career.borrowStatus(s);
+    if (!st.has) return null;
+    return { skillId, icon: 'hand-coins', label: `Borrow ${moneyText(st.amount)} from a friend`, note: st.ok ? 'Borrow Money · no action · comes out of your next paycheck' : st.why, ok: st.ok };
+  }
+  if (skillId === 'sideHustle') {
+    const st = career.sideHustleStatus(s);
+    if (!st.has) return null;
+    return { skillId, icon: 'badge-dollar-sign', label: `Pick up a gig for ${moneyText(st.amount)}`, note: st.ok ? 'Side Hustle · uses 1 action · once per Round' : st.why, ok: st.ok };
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------- one pop-up
@@ -148,6 +155,7 @@ export function placeInfo(s, id) {
     const why = left <= 0 ? 'No actions left' : full ? 'Your Energy is already full' : '';
     return {
       ...spot, about: act.about, change, lines, versus: energyRestorePct ? '' : boss.name,
+      extra: skillChoice(s, id),
       button: { label: `${act.name} (${total - left + 1} of ${total})`, ok: !why, why },
     };
   }
@@ -177,8 +185,8 @@ export function placeInfo(s, id) {
       cost: snap.costs[atk.id] === null ? `-${atk.heal} ${sc.meter}` : `-${snap.costs[atk.id]} Energy`,
       tip: attackTip(snap.f, atk),
     })),
-    weak: boss.weakTo ? `${byId(data.abilities, boss.weakTo.ability).name} counts extra here (x${boss.weakTo.multiplier})` : '',
-    weakHave: boss.weakTo ? snap.has.has(boss.weakTo.ability) : true,
+    weak: boss.weakTo ? `${byId(data.skills, boss.weakTo.skill).battle.action.name} counts extra here (x${boss.weakTo.multiplier})` : '',
+    weakHave: boss.weakTo ? snap.has.has(boss.weakTo.skill) : true,
     energy: `${s.stats.energy}/${s.stats.maxEnergy}`,
     carried: s.career.items.map((itemId) => byId(data.items, itemId)),
     left,

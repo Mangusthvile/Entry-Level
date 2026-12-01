@@ -11,8 +11,8 @@
     years     which years it is available (missing = every year)
     facts     fact ids shown with it (facts.js)
     icon      Lucide icon (src/ui/icons.js). Picked so no activity shares an icon
-              with a stat. Two share one with an ability on purpose, because the
-              activity leads to it: Let AI Do It / Boilerplate Bot (bot) and
+              with a stat. Two share one with a skill on purpose, because the
+              activity leads to it: Let AI Do It / AI Literacy (bot) and
               Internship / Real Experience (briefcase).
 */
 
@@ -22,7 +22,7 @@ export const COLLEGE = {
   yearNames: ['Freshman', 'Sophomore', 'Junior', 'Senior'],
   oncePerYear: true, // each activity can be taken once per year
   eventsPerYear: 1,
-  // Graduating with Coursework (the grades counter) below this adds Academic Probation (abilities.js).
+  // Graduating with Coursework (the grades counter) below this adds the hidden condition Poor Academic Record (hidden.js).
   probationBelowGrades: 4,
 };
 

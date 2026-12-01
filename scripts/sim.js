@@ -29,6 +29,7 @@ import { data, byId } from '../src/data/index.js';
 import { createState, lettersFromCode } from '../src/state.js';
 import * as college from '../src/engine/college.js';
 import * as battle from '../src/engine/battle.js';
+import { syncSkills, hasHidden } from '../src/engine/skills.js';
 import * as career from '../src/engine/career.js';
 import { makeRng } from '../src/engine/rng.js';
 import { BUILDS, DEFAULT_CHARACTER } from './sim-builds.js';
@@ -172,12 +173,12 @@ function statsCharacter(c, stats) {
 
 function prep(s, o) {
   const boss = byId(data.bosses, career.currentBoss(s));
-  const has = new Set(college.buildStatus(s).filter((b) => b.unlocked).map((b) => b.ability.id));
+  const has = new Set(s.skills);
   while (s.career.prepActionsLeft > 0) {
     let pick = 'practice';
     if (s.stats.energy < o.restBelow * s.stats.maxEnergy) pick = 'rest';
-    else if (boss.weakTo?.ability === 'showPortfolio' && has.has('showPortfolio')) pick = 'polishPortfolio';
-    else if (boss.weakTo?.ability === 'teammate' && has.has('teammate')) pick = 'coffeeChat';
+    else if (boss.weakTo?.skill === 'portfolio' && has.has('portfolio')) pick = 'polishPortfolio';
+    else if (boss.weakTo?.skill === 'teamwork' && has.has('teamwork')) pick = 'coffeeChat';
     career.doPrepAction(s, pick);
   }
 }
@@ -228,7 +229,8 @@ function oneRun(o, build, rng, n) {
     s = newState(c);
     skipped = playCollege(s, build, rng);
   }
-  const graduate = { stats: { ...s.stats }, counters: { ...s.counters }, build: college.buildStatus(s), penalties: college.penaltyStatus(s) };
+  syncSkills(s);
+  const graduate = { stats: { ...s.stats }, counters: { ...s.counters }, skills: [...s.skills], poorRecord: hasHidden(s, 'poorAcademicRecord') };
   career.startCareer(s);
   const fights = [];
 
@@ -262,7 +264,7 @@ function simulate(o, build) {
     endings: {},
     starsOfClears: 0,
     endedAt: {},
-    grad: { stats: {}, counters: {}, abilities: {}, probation: 0 },
+    grad: { stats: {}, counters: {}, skills: {}, probation: 0 },
     skipped: {},
     first: null,
   };
@@ -273,8 +275,8 @@ function simulate(o, build) {
 
     for (const [k, v] of Object.entries(run.graduate.stats)) t.grad.stats[k] = (t.grad.stats[k] ?? 0) + v;
     for (const [k, v] of Object.entries(run.graduate.counters)) t.grad.counters[k] = (t.grad.counters[k] ?? 0) + v;
-    for (const b of run.graduate.build) if (b.unlocked) t.grad.abilities[b.ability.id] = (t.grad.abilities[b.ability.id] ?? 0) + 1;
-    if (run.graduate.penalties.some((p) => p.active)) t.grad.probation++;
+    for (const id of run.graduate.skills) t.grad.skills[id] = (t.grad.skills[id] ?? 0) + 1;
+    if (run.graduate.poorRecord) t.grad.probation++;
     for (const sk of new Set(run.skipped)) t.skipped[sk] = (t.skipped[sk] ?? 0) + 1;
 
     for (const f of run.fights) {
@@ -319,7 +321,9 @@ const most = (counts) => Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.
 const wobble = (n) => Math.max(1, Math.round(100 * 1.96 * Math.sqrt(0.25 / n)));
 
 function nameOf(id) {
-  for (const list of [data.abilities, data.items, data.bosses]) {
+  const skill = data.skills.find((k) => k.id === id);
+  if (skill) return skill.battle?.action?.name ?? skill.name; // a hit is named after the action
+  for (const list of [data.items, data.bosses]) {
     const x = list.find((y) => y.id === id);
     if (x) return x.name;
   }
@@ -359,9 +363,9 @@ function printFull(o, name, build, t) {
   console.log(`\nAt graduation (average):`);
   console.log(`  ${[...data.attributes.map((a) => a.key), 'maxEnergy', 'money'].map(stat).join(' · ')}`);
   console.log(`  ${data.counters.map((c) => ctr(c.key)).join(' · ')}`);
-  const abil = data.abilities.filter((a) => a.requires).map((a) => `${a.name} ${pctOf(g.abilities[a.id] ?? 0, t.runs)}`);
-  console.log(`  Unlocked: ${abil.join(' · ')}`);
-  console.log(`  Academic Probation: ${pctOf(g.probation, t.runs)}`);
+  const abil = data.skills.filter((k) => !k.acquisition.start && g.skills[k.id]).map((k) => `${k.name} ${pctOf(g.skills[k.id], t.runs)}`);
+  console.log(`  Skills at graduation: ${abil.join(' · ')}`);
+  console.log(`  Poor Academic Record (hidden): ${pctOf(g.probation, t.runs)}`);
   const sk = Object.entries(t.skipped).sort((a, b) => b[1] - a[1]);
   if (sk.length) {
     console.log(`  Planned but couldn't be taken: ${sk.slice(0, 6).map(([k, v]) => `${k} ${pctOf(v, t.runs)}`).join(' · ')}`);
@@ -403,9 +407,9 @@ function printLog(t) {
   const run = t.first;
   console.log(`\nRun 1 in full:`);
   const g = run.graduate;
-  const has = g.build.filter((b) => b.unlocked).map((b) => b.ability.name);
+  const has = g.skills.map((id) => byId(data.skills, id).name);
   console.log(`  Graduated with ${data.attributes.map((a) => `${a.label} ${g.stats[a.key]}`).join(', ')}, Projects ${g.counters.projects}, Coursework ${g.counters.grades}, Max Energy ${g.stats.maxEnergy}, Money ${g.stats.money}.`);
-  console.log(`  Abilities: ${has.join(', ')}.${g.penalties.some((p) => p.active) ? ' On Academic Probation.' : ''}`);
+  console.log(`  Skills: ${has.join(', ')}.${g.poorRecord ? ' Hidden: Poor Academic Record.' : ''}`);
   for (const f of run.fights) {
     const sum = battle.summary(f);
     const changes = f.healthChanges.map((c) => `${c.name} ${c.pct > 0 ? '+' : ''}${c.pct}%`).join(', ');

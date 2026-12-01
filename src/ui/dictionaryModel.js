@@ -1,0 +1,91 @@
+/*
+  What the Game Dictionary says (Version 1.2). No HTML here: this turns the
+  game's data into plain entries, and src/ui/dictionaryView.js draws them.
+
+    sections()        [{ id, name, icon, about, count }]
+    entries(id)       [{ id, name, icon, sub, chips: [text], blocks: [{ h, lines: [text] }] }]
+
+  Statistics and Skills are read from the same data the rules use (stats.js,
+  skills.js), so the Dictionary can't disagree with the game. Unlike the Skills
+  app on the watch, it lists EVERY skill with exact numbers and how to earn it.
+*/
+
+import { data } from '../data/index.js';
+
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+// What an attribute does in a challenge today (data/stats.js ATTRIBUTE_BATTLE).
+const IN_BATTLE = {
+  charisma: 'Powers your Teammate (Teamwork) and earns Professional Referral at 6. Halves "Will It Sell?" at 6.',
+  knowledge: 'Powers Write Code: 3 + 1.2 x Knowledge.',
+  experience: (r) => `+${r.pct}% to everything your side adds, per point (up to +${r.cap}%).`,
+  discipline: (r) => `-${r.pct}% Energy lost to every attack, per point (up to -${r.cap}%).`,
+  creativity: 'Adds 0.5 per point to Show Portfolio.',
+  adaptability: (r) => `The other side's bar fills ${r.pct}% more slowly per point (up to ${r.cap}%).`,
+};
+
+function statEntries() {
+  const attrs = data.attributes.map((a) => {
+    const rule = IN_BATTLE[a.key];
+    return {
+      id: a.key, name: a.label, icon: a.key, sub: 'Attribute', chips: [],
+      blocks: [
+        { h: 'What it is', lines: [a.tip] },
+        { h: 'In a challenge', lines: [typeof rule === 'function' ? rule(data.attributeBattle[a.key]) : rule] },
+        { h: 'Rules', lines: ['Never below 0. Having 0 never ends the run.'] },
+      ],
+    };
+  });
+  const more = {
+    energy: ['In a challenge, 0 Energy loses.', 'Outside one, at 0 you must rest first.', 'Energy carries from one challenge to the next.'],
+    money: ['Shown in dollars. Spending down to $0 is fine.', 'A required payment you cannot make is covered by family a limited number of times; after that the run ends.'],
+    time: ['College: 6 a year, some of it locked into a job by your finances.', 'Preparation: 2 actions before each challenge.', 'Leftover Time is lost.'],
+  };
+  const res = data.resources.map((r) => ({
+    id: r.key, name: r.label, icon: r.key, sub: 'Resource', chips: [],
+    blocks: [{ h: 'What it is', lines: [r.tip] }, { h: 'Rules', lines: more[r.key] }],
+  }));
+  return [...attrs, ...res];
+}
+
+export const tagsOf = (k) => [...k.tags.classification, ...k.tags.function, cap(k.tags.scaling)];
+
+function skillEntries() {
+  return data.skills.map((k) => ({
+    id: k.id, name: k.name, icon: k.icon, sub: cap(k.type), chips: tagsOf(k),
+    blocks: [
+      { h: 'What it is', lines: [k.description] },
+      // Battle actions are part of the exact effects ('Battle Action "Write Code": ...').
+      { h: k.battle ? 'Exact effects and battle actions' : 'Exact effects (no battle action)', lines: k.exact },
+      { h: 'How you earn it', lines: [k.acquisition.text] },
+      { h: 'How you lose it', lines: [k.loss?.text ?? 'It cannot be lost.'] },
+      { h: 'Scaling and limits', lines: [`Scaling: ${k.scaling} Fed by ${k.tags.association.join(', ')}.`, `Limits: ${k.limits}`] },
+    ],
+  }));
+}
+
+function tagEntries() {
+  return data.dictionary.tags.map((t) => {
+    const having = data.skills.filter((k) => tagsOf(k).includes(t.name)).map((k) => k.name);
+    return {
+      id: t.name, name: t.name, icon: 'tag', sub: t.category, chips: [],
+      blocks: [{ h: 'Meaning', lines: [t.text] }, ...(having.length ? [{ h: 'Skills with this tag', lines: [having.join(', ')] }] : [])],
+    };
+  });
+}
+
+const BUILDERS = {
+  rulebook: () => data.dictionary.rulebook.map((r) => ({ id: r.id, name: r.name, icon: 'scroll-text', sub: 'Rule', chips: [], blocks: [{ h: '', lines: r.text }] })),
+  statistics: statEntries,
+  skills: skillEntries,
+  tags: tagEntries,
+  terms: () => data.dictionary.terms.map((t) => ({ id: t.name, name: t.name, icon: 'book-a', sub: 'Term', chips: [], blocks: [{ h: '', lines: [t.text] }] })),
+};
+
+export function entries(sectionId) {
+  return BUILDERS[sectionId]();
+}
+
+export function sections() {
+  return data.dictionary.sections.map((s) => ({ ...s, count: entries(s.id).length }));
+}

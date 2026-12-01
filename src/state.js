@@ -16,6 +16,7 @@
 
 import { data, byId } from './data/index.js';
 import { STARTER_AVATAR } from './data/avatars.js';
+import { syncSkills } from './engine/skills.js';
 
 // Used for any choice the player hasn't made yet (Stage 2 adds the real creator).
 export const DEFAULT_CHOICES = {
@@ -48,7 +49,7 @@ export function createState(choices = {}) {
   }
   stats.energy = stats.maxEnergy;
 
-  return {
+  const s = {
     // Where the player is: 'creator', 'college', 'graduation', 'career', 'ending'.
     phase: 'creator',
 
@@ -64,6 +65,14 @@ export function createState(choices = {}) {
     stats,
 
     counters,
+
+    // Skills and hidden conditions (Version 1.2, engine/skills.js).
+    skills: [], // ids of the skills you have, in the order you got them
+    skillsLost: {}, // skills you lost, with what you had then (so they can come back)
+    hidden: [], // hidden conditions: [{ id, stacks }]. Never listed on screen.
+    notes: [], // news for the watch: [{ kind: 'gained' | 'regained' | 'lost', id }]
+    roundUses: {}, // conditional skills already used this Round
+    debt: 0, // money owed to a friend (the Borrow Money skill)
 
     // Money help from family (data/creator.js familyHelp): how many times it has
     // been used, and whether the run ended because money ran out (engine/resources.js).
@@ -97,6 +106,8 @@ export function createState(choices = {}) {
 
     eventsSeen: [], // event ids already drawn, so they don't repeat
   };
+  syncSkills(s); // the skills everyone starts with (Programming), and the 1%'s Financial Freedom
+  return s;
 }
 
 // The live state. Other code imports this object and reads or changes it.

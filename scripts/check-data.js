@@ -20,6 +20,7 @@ import * as career from '../src/engine/career.js';
 import { makeRng } from '../src/engine/rng.js';
 import { whyFor } from '../src/engine/why.js';
 import * as resources from '../src/engine/resources.js';
+import * as skills from '../src/engine/skills.js';
 import { moneyText, signedMoney } from '../src/ui/format.js';
 
 let failures = 0;
@@ -50,7 +51,7 @@ const effectKeys = new Set([...statKeys, ...counterKeys]);
 const requireKeys = new Set([...statKeys, ...counterKeys]);
 
 const activityIds = ids(data.activities);
-const abilityIds = ids(data.abilities);
+const skillIds = ids(data.skills);
 const bossIds = ids(data.bosses);
 const factIds = ids(data.facts);
 const sourceIds = ids(data.sources);
@@ -111,7 +112,8 @@ check('Every id is unique within its list', [
   ...duplicates(data.interests, 'interests'),
   ...duplicates(data.financeTiers, 'financeTiers'),
   ...duplicates(data.activities, 'activities'),
-  ...duplicates(data.abilities, 'abilities'),
+  ...duplicates(data.skills, 'skills'),
+  ...duplicates(data.hiddenConditions, 'hidden conditions'),
   ...duplicates(data.prepActions, 'prepActions'),
   ...duplicates(data.items, 'items'),
   ...duplicates(data.bosses, 'bosses'),
@@ -192,20 +194,178 @@ check('Every id is unique within its list', [
   check('College: 10 activities, effects and requirements use real stat names', p);
 }
 
-// ---------------------------------------------------------------- abilities
+// ---------------------------------------------------------------- skills and hidden conditions
 {
   const p = [];
-  for (const a of [...data.abilities, ...data.penalties]) {
-    p.push(...badKeys(a.requires, requireKeys, `ability ${a.id} requires`));
-    if (a.damage && !requireKeys.has(a.damage.stat)) p.push(`ability ${a.id}: damage stat "${a.damage.stat}" isn't a stat or counter`);
-    for (const k of Object.keys(a.damage?.plus ?? {})) if (!statKeys.has(k)) p.push(`ability ${a.id}: damage plus "${k}" isn't a stat`);
-    for (const b of a.effect.bosses ?? []) {
-      if (!bossIds.has(b)) p.push(`${a.id}: boss "${b}" doesn't exist`);
+  const TYPES = ['passive', 'conditional'];
+  const SCALING = ['static', 'attribute', 'accomplishment'];
+  const activityIds = new Set([...data.activities.map((a) => a.id), 'work']);
+  for (const k of data.skills) {
+    const at = `skill ${k.id}`;
+    for (const field of ['name', 'icon', 'description', 'scaling', 'limits']) if (!k[field]) p.push(`${at}: no ${field}`);
+    if (!TYPES.includes(k.type)) p.push(`${at}: type must be passive or conditional`);
+    if (!SCALING.includes(k.tags?.scaling)) p.push(`${at}: tags.scaling must be static, attribute or accomplishment`);
+    for (const cat of ['classification', 'function', 'association']) {
+      if (!k.tags?.[cat]?.length) p.push(`${at}: no ${cat} tag`);
+      for (const t of k.tags?.[cat] ?? []) if (cat !== 'association' && !data.dictionary.tags.some((d) => d.name === t)) p.push(`${at}: tag "${t}" isn't in the Dictionary (dictionary.js TAGS)`);
     }
-    useFacts(a.facts, `ability: ${a.name}`, p);
+    if (!k.general?.length || !k.exact?.length) p.push(`${at}: needs general and exact effects`);
+    // The Skills app must not give numbers away.
+    for (const line of k.general ?? []) if (/[0-9]/.test(line)) p.push(`${at}: a general effect has a number in it ("${line}")`);
+    const a = k.acquisition ?? {};
+    if (!a.text || !a.hint) p.push(`${at}: acquisition needs text and hint`);
+    if (!(a.start || a.finance || a.requires || a.did || a.manual)) p.push(`${at}: acquisition has no rule`);
+    p.push(...badKeys(a.requires, requireKeys, `${at} requires`));
+    for (const id of Object.keys(a.did ?? {})) if (!activityIds.has(id)) p.push(`${at}: did "${id}" isn't an activity`);
+    if (a.finance && !data.financeTiers.some((t) => t.id === a.finance)) p.push(`${at}: finance "${a.finance}" doesn't exist`);
+    if (k.loss !== null && !(k.loss?.text && k.loss?.note)) p.push(`${at}: loss must be null or have text and note`);
+    if (!k.battle && !k.effect) p.push(`${at}: does nothing (no battle and no effect)`);
+    const d = k.battle?.action?.damage;
+    if (d && !requireKeys.has(d.stat)) p.push(`${at}: damage stat "${d.stat}" isn't a stat or counter`);
+    for (const key of Object.keys(d?.plus ?? {})) if (!statKeys.has(key)) p.push(`${at}: damage plus "${key}" isn't a stat`);
+    for (const b of k.battle?.effect?.bosses ?? []) if (!bossIds.has(b)) p.push(`${at}: boss "${b}" doesn't exist`);
+    useFacts(k.facts, `skill: ${k.name}`, p);
   }
-  if (data.abilities.length !== 8) p.push(`expected 8 abilities, found ${data.abilities.length}`);
-  check('Abilities: 8 abilities plus Academic Probation', p);
+  for (const h of data.hiddenConditions) {
+    for (const field of ['name', 'description', 'cause', 'consequence', 'clears']) if (!h[field]) p.push(`hidden ${h.id}: no ${field}`);
+    for (const b of h.battle?.bosses ?? []) if (!bossIds.has(b)) p.push(`hidden ${h.id}: boss "${b}" doesn't exist`);
+  }
+  for (const ev of [...data.collegeEvents, ...data.careerEvents]) {
+    for (const c of ev.choices) {
+      for (const id of [c.skill, c.loseSkill].filter(Boolean)) if (!skillIds.has(id)) p.push(`event ${ev.id}: skill "${id}" doesn't exist`);
+      if (c.loseSkill && !byId(data.skills, c.loseSkill).loss) p.push(`event ${ev.id}: ${c.loseSkill} can't be lost`);
+    }
+  }
+  if (data.skills.length < 15) p.push(`expected at least 15 skills, found ${data.skills.length}`);
+  check(`Skills: ${data.skills.length} skills and ${data.hiddenConditions.length} hidden conditions are complete`, p);
+}
+
+// ---------------------------------------------------------------- skill rules
+{
+  const p = [];
+  const expect = (what, got, want) => {
+    if (got !== want) p.push(`${what}: got ${got}, expected ${want}`);
+  };
+  const fresh = (choices = {}) => {
+    const s = createState(choices);
+    s.phase = 'college';
+    college.startYear(s);
+    skills.takeNotes(s);
+    return s;
+  };
+  let s = fresh();
+  expect('Everyone starts with Programming only', s.skills.join(','), 'programming');
+  expect('The 1% start with Financial Freedom', fresh({ finance: 'onePercent' }).skills.includes('financialFreedom'), true);
+
+  // Gaining: the first project earns Portfolio, with a note for the watch and a score line.
+  college.applyEffect(s, { projects: 1 });
+  expect('First project earns Portfolio', skills.hasSkill(s, 'portfolio'), true);
+  expect('A note for the watch', JSON.stringify(s.notes), '[{"kind":"gained","id":"portfolio"}]');
+  expect('A score line', s.score.filter((l) => l.id === 'skillGained').length, 1);
+  college.applyEffect(s, { projects: 1 });
+  expect('A skill is only gained once', s.skills.filter((id) => id === 'portfolio').length, 1);
+
+  // Losing and regaining: Laptop Dies, "Use the lab computers".
+  const laptop = byId(data.collegeEvents, 'laptopDies');
+  college.chooseEvent(s, laptop, 1);
+  expect('Laptop Dies loses Portfolio', skills.hasSkill(s, 'portfolio'), false);
+  college.applyEffect(s, { knowledge: 1 });
+  expect('It does not come back by itself', skills.hasSkill(s, 'portfolio'), false);
+  college.applyEffect(s, { projects: 1 });
+  expect('Another project brings it back', skills.hasSkill(s, 'portfolio'), true);
+  expect('The note says regained', s.notes.at(-1).kind, 'regained');
+  expect('Regaining is not scored twice', s.score.filter((l) => l.id === 'skillGained').length, 1);
+  let threw = false;
+  try { skills.loseSkill(s, 'programming'); } catch { threw = true; }
+  expect('A learned skill cannot be lost', threw, true);
+
+  // An event reply can hand out a skill.
+  s = fresh();
+  college.chooseEvent(s, byId(data.collegeEvents, 'aiHomework'), 1);
+  expect('Learning with AI earns AI Literacy', skills.hasSkill(s, 'aiLiteracy'), true);
+  expect('...and no hidden condition', s.hidden.length, 0);
+
+  // Hidden conditions.
+  s = fresh();
+  college.applyEffect(s, { aiShortcuts: 1 });
+  expect('One AI shortcut: AI Literacy, no dependency', `${skills.hasSkill(s, 'aiLiteracy')},${skills.hasHidden(s, 'aiDependency')}`, 'true,false');
+  college.applyEffect(s, { aiShortcuts: 2 });
+  expect('Three AI shortcuts: AI Dependency x3', skills.hiddenStacks(s, 'aiDependency'), 3);
+  expect('No Poor Academic Record during college', skills.hasHidden(s, 'poorAcademicRecord'), false);
+  s.college.year = data.college.years;
+  s.counters.grades = 3;
+  college.finishYear(s);
+  expect('Poor Academic Record on graduation day', skills.hasHidden(s, 'poorAcademicRecord'), true);
+  s = fresh();
+  s.college.year = data.college.years;
+  s.counters.grades = 9;
+  college.finishYear(s);
+  expect('Academic Honors on graduation day', skills.hasSkill(s, 'academicHonors'), true);
+
+  // Skills from what you did: two years of work earn Side Hustle.
+  s = fresh({ finance: 'poor' }); // year 1's locked job is one
+  expect('One year of work: no Side Hustle yet', skills.hasSkill(s, 'sideHustle'), false);
+  college.doActivity(s, 'partTimeJob');
+  expect('Two: Side Hustle', skills.hasSkill(s, 'sideHustle'), true);
+
+  // Conditional skills in prep: Borrow Money and Side Hustle, once per Round.
+  const grad = (stats) => {
+    const g = createState();
+    for (const [k, v] of Object.entries(stats)) (k in g.counters ? g.counters : g.stats)[k] = v;
+    g.counters.grades = 5;
+    career.startCareer(g);
+    return g;
+  };
+  s = grad({ clubs: 1, charisma: 6, money: 0, knowledge: 40, maxEnergy: 200 });
+  s.stats.energy = 200;
+  expect('Borrow Money: $200 + $100 per 3 Charisma', career.borrowStatus(s).amount, 4);
+  career.borrow(s);
+  expect('Borrowed money arrives', s.stats.money, 4);
+  expect('Outstanding Debt (hidden)', skills.hasHidden(s, 'outstandingDebt'), true);
+  expect('No second loan this Round', career.borrowStatus(s).ok, false);
+  let fight = battle.createFight(s, 'jobHunt');
+  battle.runToEnd(fight);
+  let out = career.finishFight(s, fight);
+  expect('The loan comes out of the paycheck', `${out.repaid.paid},${s.debt},${s.stats.money}`, '4,0,3');
+  expect('Debt cleared', skills.hasHidden(s, 'outstandingDebt'), false);
+  expect('Still friends', skills.hasSkill(s, 'borrowMoney'), true);
+  expect('A new Round: can borrow again', career.borrowStatus(s).ok, true);
+  career.borrow(s);
+  s.stats.money = 0; // spent it all...
+  s.debt = 9; // ...and owes more than the next paycheck covers
+  fight = battle.createFight(s, 'techInterview');
+  battle.runToEnd(fight);
+  out = career.finishFight(s, fight);
+  expect('Could not repay in full: Borrow Money is lost', `${out.repaid.lost},${skills.hasSkill(s, 'borrowMoney')}`, 'true,false');
+  expect('Money never goes below 0', s.stats.money, 0);
+
+  s = grad({ discipline: 4 });
+  s.skills.push('sideHustle');
+  const left = s.career.prepActionsLeft;
+  expect('Side Hustle: $200 + $100 per 2 Discipline', career.doSideHustle(s), 4);
+  expect('It uses a prep action', s.career.prepActionsLeft, left - 1);
+  expect('Once per Round', career.sideHustleStatus(s).ok, false);
+
+  // Skill effects outside fights.
+  s = grad({ charisma: 5 });
+  expect('Mentor Call costs $400', career.itemShopStatus(s, 'mentorCall').cost, 4);
+  s.skills.push('bargaining');
+  expect('Bargaining: $300', career.itemShopStatus(s, 'mentorCall').cost, 3);
+  expect('Bargaining leaves cheap items alone', career.itemShopStatus(s, 'coffee').cost, 1);
+  s = fresh();
+  const before = college.internshipOffer(s).score;
+  s.skills.push('networking');
+  expect('Networking: +1 toward internship offers', college.internshipOffer(s).score, before + 1);
+  s = grad({});
+  s.skills.push('academicHonors');
+  expect('Job Hunt with Academic Honors', battle.createFight(s, 'jobHunt').foe.health, 765);
+
+  // A weak portfolio never replaces a stronger Write Code.
+  s = grad({ knowledge: 10, projects: 1 });
+  fight = battle.createFight(s, 'legacyCodebase');
+  fight.player.actions = 2;
+  expect('Third action with a weak Portfolio is still Write Code', battle.previewPlayerHit(fight).skill.id, 'programming');
+  check('Skill rules: gaining, losing, regaining, hidden conditions, once per Round, and each skill effect', p);
 }
 
 // ---------------------------------------------------------------- bosses
@@ -216,11 +376,11 @@ check('Every id is unique within its list', [
   for (const b of data.bosses) {
     if (!(b.health > 0)) p.push(`${b.id}: health must be above 0`);
     if (b.attacks.length !== 2) p.push(`${b.id}: expected 2 attacks`);
-    if (!abilityIds.has(b.weakTo.ability)) p.push(`${b.id}: weak to unknown ability "${b.weakTo.ability}"`);
+    if (!skillIds.has(b.weakTo.skill) || !byId(data.skills, b.weakTo.skill).battle?.action) p.push(`${b.id}: weak to "${b.weakTo.skill}", which isn't a skill with a battle action`);
     for (const a of b.attacks) {
-      if (a.halvedIf?.ability && !abilityIds.has(a.halvedIf.ability)) p.push(`${b.id}/${a.id}: halvedIf ability unknown`);
+      if (a.halvedIf?.skill && !skillIds.has(a.halvedIf.skill)) p.push(`${b.id}/${a.id}: halvedIf skill unknown`);
       p.push(...badKeys(a.halvedIf?.min, requireKeys, `${b.id}/${a.id} halvedIf`));
-      if (a.disables && !abilityIds.has(a.disables)) p.push(`${b.id}/${a.id}: disables unknown ability`);
+      if (a.disables && !skillIds.has(a.disables)) p.push(`${b.id}/${a.id}: disables unknown skill`);
     }
     if (!b.facts?.length) p.push(`${b.id}: has no facts for its "why" card`);
     const sc = data.scenes[b.id];
@@ -232,7 +392,7 @@ check('Every id is unique within its list', [
     }
     useFacts(b.facts, `boss ${b.number}: ${b.name}`, p);
   }
-  check('Bosses: 4 shared + 2 finals, attacks and weaknesses point at real abilities, each has a scene', p);
+  check('Bosses: 4 shared + 2 finals, attacks and weaknesses point at real skills, each has a scene', p);
 
   console.log('      Starting numbers (balance in Stage 7):');
   for (const b of data.bosses) {
@@ -448,8 +608,8 @@ check('Every id is unique within its list', [
   f = battle.createFight(hero({ knowledge: 5, projects: 4 }), 'jobHunt');
   battle.advance(f, 6);
   const pl = playerLines(f);
-  expect('Actions 1 and 2 are Write Code', `${pl[0]?.source},${pl[1]?.source}`, 'writeCode,writeCode');
-  expect('Action 3 is Show Portfolio', pl[2]?.source, 'showPortfolio');
+  expect('Actions 1 and 2 are Write Code', `${pl[0]?.source},${pl[1]?.source}`, 'programming,programming');
+  expect('Action 3 is Show Portfolio', pl[2]?.source, 'portfolio');
   expect('Show Portfolio at Projects 4 on The Job Hunt', pl[2]?.amount, 16);
 
   // Real Experience: 9 x 1.15 x 2 = 20.7 -> 21 first, then 9 x 1.15 = 10.35 -> 10.
@@ -464,11 +624,11 @@ check('Every id is unique within its list', [
   expect('User Feedback hits 1, 2, 10, 11', playerLines(f).filter((_, i) => [0, 1, 9, 10].includes(i)).map((l) => l.amount).join(','), '3,4,11,11');
 
   // Boss health: Referral -25%, Probation +30%, both add up to +5%.
-  expect('Job Hunt base health', battle.createFight(hero(), 'jobHunt').foe.health, 800);
-  expect('Job Hunt with Referral', battle.createFight(hero({ charisma: 6 }), 'jobHunt').foe.health, 600);
-  expect('Job Hunt on Probation', battle.createFight(hero({ grades: 3 }), 'jobHunt').foe.health, 1040);
-  expect('Job Hunt with both', battle.createFight(hero({ charisma: 6, grades: 3 }), 'jobHunt').foe.health, 840);
-  expect('Referral does not touch boss 3', battle.createFight(hero({ charisma: 6 }), 'legacyCodebase').foe.health, 1000);
+  expect('Job Hunt base health', battle.createFight(hero(), 'jobHunt').foe.health, 850);
+  expect('Job Hunt with Referral', battle.createFight(hero({ charisma: 6 }), 'jobHunt').foe.health, 638);
+  expect('Job Hunt on Probation', battle.createFight(hero({ grades: 3 }), 'jobHunt').foe.health, 1105);
+  expect('Job Hunt with both', battle.createFight(hero({ charisma: 6, grades: 3 }), 'jobHunt').foe.health, 893);
+  expect('Referral does not touch boss 3', battle.createFight(hero({ charisma: 6 }), 'legacyCodebase').foe.health, 1060);
 
   // The new attributes in a fight (TEMPORARY until 1.6). Show Portfolio adds 0.5 x Creativity:
   // (4 + 1.6 x 4 + 0.5 x 4) x 1.5 = 18.6 -> 19.
@@ -484,15 +644,21 @@ check('Every id is unique within its list', [
   // Adaptability +1.5% a point on the other side's interval: 4.0 s x 1.15 = 4.6 s.
   expect('Boss interval with Adaptability 10', battle.createFight(hero({ adaptability: 10 }), 'jobHunt').foe.interval, data.fight.bossInterval * 1.15);
 
-  // Explain Your Code: 6 + 4 per AI shortcut, then Boilerplate Bot is off. The boss acts at 4 s.
+  // AI Literacy: +2 on every action per AI use. One shortcut earns it and nothing bad happens.
+  f = battle.createFight(hero({ knowledge: 5, aiShortcuts: 1 }), 'techInterview', { rng: always(0.99) });
+  expect('Write Code with AI Literacy, weak spot', battle.previewPlayerHit(f).damage, 14); // (9 + 2) x 1.25 = 13.75
+  battle.advance(f, 4);
+  expect('Explain Your Code with 1 AI shortcut (no dependency)', f.log.find((l) => l.source === 'explainYourCode' && l.kind === 'hit')?.amount, 6);
+  expect('AI Literacy stays on without AI Dependency', f.aiActive, true);
+  // AI Dependency (hidden, from 2 shortcuts): Explain Your Code is 6 + 4 per shortcut, then AI Literacy is off. The boss acts at 4 s.
   f = battle.createFight(hero({ knowledge: 5, aiShortcuts: 2 }), 'techInterview', { rng: always(0.99) });
-  expect('Write Code with Bot (2 shortcuts), weak spot', battle.previewPlayerHit(f).damage, 16); // (9 + 4) x 1.25 = 16.25
+  expect('Write Code with AI Literacy (2 shortcuts), weak spot', battle.previewPlayerHit(f).damage, 16); // (9 + 4) x 1.25 = 16.25
   battle.advance(f, 4);
   const explain = f.log.find((l) => l.source === 'explainYourCode' && l.kind === 'hit');
   expect('Explain Your Code with 2 AI shortcuts', explain?.amount, 14);
-  if (!explain?.text.includes('Your 2 AI shortcuts made it worse')) p.push('Explain Your Code log line should name the AI shortcuts');
-  expect('Bot is off after Explain Your Code', f.botActive, false);
-  expect('Write Code after the Bot is off', battle.previewPlayerHit(f).damage, 11); // 9 x 1.25 = 11.25
+  if (!explain?.text.includes('your 2 AI shortcuts made it worse')) p.push('Explain Your Code log line should name the AI shortcuts');
+  expect('AI Literacy is off after Explain Your Code', f.aiActive, false);
+  expect('Write Code after AI Literacy is off', battle.previewPlayerHit(f).damage, 11); // 9 x 1.25 = 11.25
 
   // Fundamentals: Whiteboard 9 x 0.75 = 6.75 -> 7. Halving: Entry Level 8 / 2 = 4.
   f = battle.createFight(hero({ grades: 6 }), 'techInterview');
@@ -527,7 +693,7 @@ check('Every id is unique within its list', [
   expect('Mentor Call blocks the first attack', f.player.energy, f.player.maxEnergy);
   f = battle.createFight(hero({}, 'ISFP', ['rubberDuck']), 'jobHunt');
   battle.useItem(f, 'rubberDuck');
-  expect('Rubber Duck: 40 damage', f.foe.health, 760);
+  expect('Rubber Duck: 40 damage', f.foe.health, 810);
   expect('Used items are gone', f.items.length, 0);
   f = battle.createFight(hero({}, 'ISFP', ['dayOff']), 'jobHunt');
   f.player.energy = 50;

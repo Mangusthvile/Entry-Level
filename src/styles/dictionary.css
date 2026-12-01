@@ -1,0 +1,62 @@
+/* The Game Dictionary (src/ui/dictionaryView.js). Version 1.2.
+
+   An open book ("Open book", picked from three): bookmarks down the left edge,
+   the index on the left page, the entry on the right page, on paper colours.
+   It fills the screen and nothing scrolls: a long index turns pages. */
+
+/* Over the game, when opened from the watch. */
+.dict-layer { --dict-pad: 32px; position: fixed; inset: 0; z-index: 85; padding: var(--sp-4); background: rgba(8, 11, 16, 0.96); display: flex; }
+.dict-layer > .dict { flex: 1; }
+
+/* Exactly the height of the window (less the screen's own padding), so a long
+   entry can never push the page taller. */
+.dict { height: calc(100vh - var(--dict-pad, 48px)); min-height: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.dict__top { flex: none; display: flex; align-items: center; gap: 16px; }
+.dict__title { margin: 0; display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 17px; }
+.dict__title .icon { color: var(--accent); }
+
+.dict__chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.dict__block h4 { margin: 0 0 2px; font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+.dict__block p, .dict__block ul { margin: 0; font-size: 14px; line-height: 1.45; }
+.dict__block ul { padding-left: 18px; }
+.dict__pager { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); }
+.dict__pg { width: 26px; height: 26px; padding: 0; display: grid; place-items: center; color: var(--text); background: transparent; border: 1px solid var(--border-strong); border-radius: 50%; cursor: pointer; }
+.dict__pg:disabled { opacity: 0.3; cursor: default; }
+.dict__pg .icon { width: 14px; height: 14px; }
+
+/* ---------- the open book ---------- */
+.db { flex: 1; min-height: 0; display: grid; grid-template-columns: 56px 1fr 1fr; width: min(1180px, 100%); margin: 0 auto; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.55)); }
+.db__marks { display: flex; flex-direction: column; gap: 6px; padding-top: 16px; }
+/* As tall as its word needs: a fixed height cut "Terminology" off. */
+.db__mark { min-height: 84px; padding: 11px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: inherit; color: #d9d2c2; background: #5b4a3a; border: 0; border-radius: 10px 0 0 10px; cursor: pointer; opacity: 0.75; }
+.db__mark span { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 11.5px; letter-spacing: 0.06em; white-space: nowrap; }
+.db__mark .icon { flex: none; }
+.db__none { margin: 0; color: #8a7a64; }
+.db__mark .icon { width: 15px; height: 15px; }
+.db__mark.is-on { opacity: 1; background: #b5532f; color: #fff; margin-left: -6px; }
+.db__page { min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 26px 34px 18px; color: #2b2620; background: #ece6d8; overflow: hidden; }
+.db__page--left { border-radius: 4px 0 0 4px; box-shadow: inset -18px 0 24px -18px rgba(60, 40, 20, 0.45); }
+.db__page--right { border-radius: 0 4px 4px 0; box-shadow: inset 18px 0 24px -18px rgba(60, 40, 20, 0.45); }
+.db__kicker { margin: 0; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #8a7a64; }
+.db__find { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 2px solid #2b2620; color: #6b5f50; }
+.db__find input { flex: 1; min-width: 0; font: inherit; font-size: 15px; color: #2b2620; background: transparent; border: 0; outline: none; }
+.db__find input::placeholder { color: #9a8d79; }
+.db__index { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.db__index button { width: 100%; height: 29px; display: flex; align-items: baseline; gap: 6px; padding: 0 4px; font: inherit; font-size: 15px; text-align: left; color: #2b2620; background: transparent; border: 0; cursor: pointer; }
+.db__index button i:not(.icon) { flex: 1; border-bottom: 1px dotted #a89a84; transform: translateY(-3px); }
+.db__index button small { font-size: 11.5px; color: #8a7a64; }
+.db__index button:hover { color: #b5532f; }
+.db__index button.is-on { font-weight: 700; color: #b5532f; }
+.db__head { display: flex; align-items: center; gap: 14px; padding-bottom: 10px; border-bottom: 2px solid #2b2620; color: #b5532f; }
+.db__head small { font-size: 11.5px; letter-spacing: 0.14em; text-transform: uppercase; color: #8a7a64; }
+.db__head h3 { margin: 0; font-size: 30px; font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; color: #2b2620; }
+.dict .dict__block h4 { font-family: inherit; color: #8a7a64; }
+.dict .dict__block p, .dict .dict__block ul { font-size: 14px; line-height: 1.42; }
+.dict .chip { color: #5b4a3a; background: transparent; border-color: #a89a84; }
+.dict .dict__pager { color: #6b5f50; }
+.dict .dict__pg { color: #2b2620; border-color: #a89a84; }
+.db__turn { margin-top: auto; display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: #8a7a64; }
+.db__turn button { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; font: inherit; color: #2b2620; background: transparent; border: 0; cursor: pointer; }
+.db__turn button:disabled { opacity: 0.3; cursor: default; }
+.db__turn .icon { width: 14px; height: 14px; }
+.dict__title, .dict__top .btn { white-space: nowrap; flex: none; }

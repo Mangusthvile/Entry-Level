@@ -1,0 +1,110 @@
+/* The watch's apps (src/ui/watchApps.js) and the "new skill" note
+   (src/ui/skillNotes.js). Version 1.2.
+
+   The apps are drawn ON the watch's round screen, which is 297 watch pixels
+   across. Every size here is a multiple of --u (one watch pixel, about 1.4 px
+   when the watch is in the middle of the screen), so it all grows and shrinks
+   with the watch. Things placed with --x / --y are measured from the centre of
+   the round screen. */
+
+/* ---------- the "new skill" note beside the watch ---------- */
+.wnote {
+  position: fixed; z-index: 70; display: flex; align-items: center; gap: 10px; max-width: 290px;
+  padding: 8px 14px 8px 10px; text-align: left; font: inherit; color: var(--text); cursor: pointer;
+  background: var(--panel-raised); border: 1px solid var(--energy); border-radius: 22px 8px 8px 22px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55); opacity: 0; transform: translateX(-8px) scale(0.96);
+  transition: opacity 180ms ease, transform 180ms cubic-bezier(0.3, 1.3, 0.4, 1);
+}
+.wnote.is-in { opacity: 1; transform: none; }
+.wnote__ico { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--energy) 18%, transparent); color: var(--energy); }
+.wnote__text { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.wnote__text small { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--energy); }
+.wnote__text b { font-size: 15px; }
+.wnote__text i { font-style: normal; font-size: 11.5px; color: var(--text-muted); }
+.wnote--lost { border-color: var(--boss); }
+.wnote--lost .wnote__ico { background: color-mix(in srgb, var(--boss) 16%, transparent); color: var(--boss); }
+.wnote--lost .wnote__text small { color: var(--boss); }
+
+/* ---------- Close and Apps, beside the watch (outside it) ---------- */
+.apps-side { position: fixed; z-index: 62; left: calc(50% + 262px); top: calc(50% - 150px); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.apps-side button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 9px; font-family: var(--font-mono); font-size: 13px; color: var(--text); background: rgba(22, 27, 34, 0.9); border: 1px solid var(--border-strong); border-radius: 999px; cursor: pointer; }
+.apps-side button:hover, .apps-side button:focus-visible { border-color: var(--accent); color: var(--accent); }
+.apps-side .icon { width: 15px; height: 15px; }
+
+/* ---------- every app ---------- */
+.wa { position: relative; width: calc(216 * var(--u)); height: calc(236 * var(--u)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(7 * var(--u)); font-size: calc(9.6 * var(--u)); animation: wev-in 140ms ease both; }
+.wa__h { margin: 0; font-family: var(--font); font-size: calc(14 * var(--u)); font-weight: 700; }
+.wa__h i { font-style: normal; font-family: var(--font-mono); font-size: calc(9 * var(--u)); color: var(--energy); }
+.wa__back { display: inline-flex; align-items: center; gap: calc(2 * var(--u)); padding: calc(2 * var(--u)) calc(8 * var(--u)); font: inherit; font-size: calc(8.4 * var(--u)); color: var(--text-muted); background: none; border: 1px solid var(--border-strong); border-radius: 999px; cursor: pointer; }
+.wa__back:hover { color: var(--text); border-color: var(--accent); }
+.wa__back .icon { width: calc(9 * var(--u)); height: calc(9 * var(--u)); }
+
+/* ---------- home: a ring of app icons ---------- */
+.wa--home { width: 100%; height: 100%; }
+.wa__app {
+  position: absolute; left: calc(50% + var(--x) * var(--u)); top: calc(50% + var(--y) * var(--u)); transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: calc(2 * var(--u)); padding: 0; font: inherit; color: var(--text); background: none; border: 0; cursor: pointer;
+}
+.wa__app > span { position: relative; width: calc(46 * var(--u)); height: calc(46 * var(--u)); display: grid; place-items: center; border-radius: 50%; background: #17202d; border: 1px solid var(--border-strong); transition: border-color var(--fast), background var(--fast); }
+.wa__app:hover > span, .wa__app:focus-visible > span { border-color: var(--accent); background: #1d2b3f; }
+.wa__app .icon { width: calc(21 * var(--u)); height: calc(21 * var(--u)); color: var(--accent); }
+.wa__app i:not(.icon) { position: absolute; top: calc(-3 * var(--u)); right: calc(-3 * var(--u)); min-width: calc(15 * var(--u)); padding: 0 calc(3 * var(--u)); font-style: normal; font-family: var(--font-mono); font-size: calc(8.5 * var(--u)); font-weight: 700; line-height: calc(15 * var(--u)); text-align: center; color: var(--on-accent); background: var(--energy); border-radius: 999px; }
+.wa__app small { font-size: calc(8 * var(--u)); color: var(--text-muted); white-space: nowrap; }
+.wa__app[data-app='quit'] .icon { color: var(--boss); }
+.wa__who { max-width: calc(96 * var(--u)); font-family: var(--font-mono); font-size: calc(10 * var(--u)); font-weight: 700; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- skills: the list scrolls (the one place in the game that does) ---------- */
+.wa__list { width: 100%; max-height: calc(150 * var(--u)); display: flex; flex-direction: column; gap: calc(5 * var(--u)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; padding-right: calc(3 * var(--u)); }
+/* A long list fades out at the bottom, to show there is more below. */
+.wa__list.is-long { -webkit-mask: linear-gradient(#000 82%, transparent); mask: linear-gradient(#000 82%, transparent); padding-bottom: calc(16 * var(--u)); }
+.wa__list button { flex: none; display: flex; align-items: center; gap: calc(8 * var(--u)); padding: calc(7 * var(--u)) calc(11 * var(--u)); font: inherit; text-align: left; color: var(--text); background: #17202d; border: 1px solid var(--border); border-radius: calc(14 * var(--u)); cursor: pointer; }
+.wa__list button:hover, .wa__list button:focus-visible { border-color: var(--accent); }
+.wa__list b { flex: 1; font-size: calc(10.4 * var(--u)); font-weight: 600; }
+.wa__list .icon { width: calc(14 * var(--u)); height: calc(14 * var(--u)); color: var(--energy); }
+.wa__list .icon:last-child { width: calc(10 * var(--u)); height: calc(10 * var(--u)); color: var(--text-faint); }
+.wa__more { font-size: calc(7.6 * var(--u)); color: var(--text-faint); }
+
+/* one skill */
+.sk { width: 100%; display: flex; flex-direction: column; gap: calc(6 * var(--u)); }
+.sk__head { display: flex; align-items: center; justify-content: center; gap: calc(8 * var(--u)); }
+/* An even ring all the way round. */
+.sk__ico { flex: none; width: calc(30 * var(--u)); height: calc(30 * var(--u)); display: grid; place-items: center; border-radius: 50%; color: var(--energy); border: calc(1.6 * var(--u)) solid var(--energy); }
+.sk__ico .icon { width: calc(15 * var(--u)); height: calc(15 * var(--u)); }
+.sk__head b { display: block; font-size: calc(12.6 * var(--u)); line-height: 1.2; }
+.sk__head small { font-size: calc(8 * var(--u)); color: var(--text-muted); }
+.sk__about { margin: 0; font-size: calc(8.8 * var(--u)); line-height: 1.35; text-align: center; color: #c9d3de; }
+.sk__tags { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(3 * var(--u)); }
+.sk__tags span { padding: 0 calc(5 * var(--u)); font-family: var(--font-mono); font-size: calc(7 * var(--u)); color: var(--accent); border: 1px solid var(--accent-dim); border-radius: 999px; }
+.sk__points { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: calc(3 * var(--u)); font-size: calc(8.6 * var(--u)); line-height: 1.3; }
+.sk__points li { padding-left: calc(6 * var(--u)); border-left: 2px solid var(--energy); }
+
+/* ---------- inventory: Money on top, round slots, the picked item at the bottom ---------- */
+.wa--inv { width: 100%; height: 100%; display: block; }
+.inv__money { position: absolute; left: 50%; top: calc(50% - 123 * var(--u)); transform: translateX(-50%); display: flex; align-items: center; gap: calc(5 * var(--u)); font-family: var(--font-mono); font-size: calc(17 * var(--u)); color: var(--accent); white-space: nowrap; }
+.inv__money .icon { width: calc(14 * var(--u)); height: calc(14 * var(--u)); }
+.inv__board { position: absolute; left: 50%; top: calc(50% - 6 * var(--u)); }
+.inv__slot, .inv__dot { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); transform: translate(-50%, -50%); border-radius: 50%; }
+.inv__slot { width: calc(34 * var(--u)); height: calc(34 * var(--u)); display: grid; place-items: center; padding: 0; color: var(--text); background: #111a26; border: calc(1.4 * var(--u)) dashed #c9d3de; cursor: pointer; transition: transform var(--fast), border-color var(--fast); }
+.inv__slot .icon { width: calc(17 * var(--u)); height: calc(17 * var(--u)); color: var(--accent); }
+.inv__slot.is-on { transform: translate(-50%, -50%) scale(1.14); border-style: solid; border-color: var(--accent); background: #17263a; }
+.inv__slot.is-empty { cursor: default; border-color: #4a5566; }
+.inv__slot i:not(.icon) { position: absolute; right: calc(-4 * var(--u)); bottom: calc(-4 * var(--u)); font-style: normal; font-family: var(--font-mono); font-size: calc(8 * var(--u)); font-weight: 700; color: var(--text); }
+.inv__dot { width: calc(17 * var(--u)); height: calc(17 * var(--u)); border: calc(1 * var(--u)) dashed #3d4654; }
+.inv__about { position: absolute; left: 50%; top: calc(50% + 97 * var(--u)); transform: translateX(-50%); width: calc(150 * var(--u)); margin: 0; font-size: calc(7.8 * var(--u)); line-height: 1.3; text-align: center; color: var(--text-muted); }
+.inv__about b { color: var(--accent); font-weight: 600; }
+
+/* ---------- settings ---------- */
+.set { width: 100%; display: flex; flex-direction: column; gap: calc(9 * var(--u)); }
+.set__row { display: flex; align-items: center; justify-content: space-between; gap: calc(8 * var(--u)); }
+.set__row b { font-size: calc(9.6 * var(--u)); font-weight: 600; }
+.seg { flex: none; display: inline-flex; border: 1px solid var(--border-strong); border-radius: calc(5 * var(--u)); overflow: hidden; }
+.seg button { padding: calc(4 * var(--u)) calc(8 * var(--u)); font: inherit; font-size: calc(8.4 * var(--u)); color: var(--text-muted); background: transparent; border: 0; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--border-strong); }
+.seg button.is-on { color: var(--on-accent); background: var(--accent); font-weight: 600; }
+
+/* ---------- quit ---------- */
+.quit { display: flex; flex-direction: column; align-items: center; gap: calc(7 * var(--u)); text-align: center; }
+.quit b { font-size: calc(13 * var(--u)); }
+.quit p { margin: 0; font-size: calc(9 * var(--u)); color: var(--text-muted); }
+.quit__btns { display: flex; gap: calc(6 * var(--u)); }
+.quit .btn { min-height: 0; padding: calc(6 * var(--u)) calc(11 * var(--u)); font-size: calc(9 * var(--u)); }

@@ -18,6 +18,7 @@ import { data, byId } from '../data/index.js';
 import { record, recordAttributeGains } from './score.js';
 import { moneyText } from '../ui/format.js';
 import { personalityType } from '../state.js';
+import { syncSkills, gainSkill, loseSkill, hasSkill, skillById } from './skills.js';
 
 // ---------------------------------------------------------------- small helpers
 
@@ -83,6 +84,7 @@ export function applyEffect(s, effect) {
     applied[key] = box[key] - before;
   }
   if (s.phase === 'college') s.stats.energy = s.stats.maxEnergy;
+  syncSkills(s); // a change may earn a skill or set a hidden condition
   return applied;
 }
 
@@ -90,7 +92,9 @@ export function applyEffect(s, effect) {
 
 // Projects + Charisma decides the offer. Returns the INTERNSHIP.offers entry plus the score.
 export function internshipOffer(s) {
-  const score = data.internship.scoreStats.reduce((sum, key) => sum + valueOf(s, key), 0);
+  // The Networking skill counts as +1.
+  const bonus = hasSkill(s, 'networking') ? skillById('networking').effect.internshipScore : 0;
+  const score = data.internship.scoreStats.reduce((sum, key) => sum + valueOf(s, key), 0) + bonus;
   const offer = data.internship.offers.find((o) => score >= o.minScore);
   const next = [...data.internship.offers].reverse().find((o) => o.minScore > score);
   return { ...offer, score, next };
@@ -122,6 +126,7 @@ export function startYear(s) {
     paid.push({ year: c.year, kind: 'allowance', money: allowance });
   }
   c.log.push(...paid);
+  syncSkills(s); // a year of work can earn a skill (Side Hustle)
   return paid;
 }
 
@@ -130,6 +135,7 @@ export function finishYear(s) {
   const c = s.college;
   if (c.year >= data.college.years) {
     s.phase = 'graduation';
+    syncSkills(s); // graduation-day skills (Academic Honors) and Poor Academic Record
     record(s, 'graduated');
     if (s.counters.grades < data.college.probationBelowGrades) record(s, 'graduatedPoorStanding');
     return { graduated: true };
@@ -165,7 +171,7 @@ export function activityStatus(s, act) {
     return no('needs', miss.map((m) => `Needs ${label(m.key)} ${m.need} (you have ${m.have})`).join('. '));
   }
   if (offer && !offer.offer) {
-    return no('offer', `No offers yet: Portfolio + Network is ${offer.score}, offers start at ${offer.next.minScore}`);
+    return no('offer', `No offers yet: Projects + Charisma is ${offer.score}, offers start at ${offer.next.minScore}`);
   }
   if (act.time > c.timeLeft) return no('time', `Needs ${act.time} time (${c.timeLeft} left)`);
   if (money < 0 && s.stats.money + money < 0) {
@@ -235,6 +241,7 @@ export function doActivity(s, activityId, rng = Math.random) {
     facts: act.facts ?? [],
   };
   c.log.push(done);
+  syncSkills(s); // skills earned by doing an activity a number of times
   return done;
 }
 
@@ -290,6 +297,7 @@ export function chooseEvent(s, ev, index, rng = Math.random) {
     success = die >= st.roll.atLeast;
   }
   const applied = success ? applyEffect(s, st.effect) : {};
+  if (success) applyChoiceSkills(s, st.choice);
   s.college.eventDone = true;
   record(s, 'eventAnswered', ev.name);
   recordAttributeGains(s, applied, ev.name);
@@ -311,29 +319,14 @@ export function chooseEvent(s, ev, index, rng = Math.random) {
   return out;
 }
 
-// ---------------------------------------------------------------- your build
-
-// Every ability with whether it is unlocked and how close the player is.
-// progress: [{ key, label, have, need }]
-export function buildStatus(s) {
-  return data.abilities.map((ab) => {
-    const progress = Object.entries(ab.requires ?? {}).map(([key, need]) => ({
-      key,
-      label: label(key),
-      have: valueOf(s, key),
-      need,
-    }));
-    return { ability: ab, unlocked: progress.every((p) => p.have >= p.need), progress };
-  });
+// A reply can hand out a skill or take one away (events.js: skill, loseSkill).
+// The reply's button never says so: skills are discovered, not advertised.
+export function applyChoiceSkills(s, choice) {
+  if (choice.skill) gainSkill(s, choice.skill);
+  if (choice.loseSkill) loseSkill(s, choice.loseSkill);
 }
 
-// Penalties that apply right now (Academic Probation if Coursework is below 4).
-export function penaltyStatus(s) {
-  const below = data.college.probationBelowGrades;
-  return data.penalties.map((p) => ({
-    penalty: p,
-    active: p.id === 'academicProbation' ? s.counters.grades < below : false,
-    have: s.counters.grades,
-    need: below,
-  }));
+// True when the player would graduate with a Poor Academic Record right now.
+export function academicRisk(s) {
+  return s.counters.grades < data.college.probationBelowGrades;
 }

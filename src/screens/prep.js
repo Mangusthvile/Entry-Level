@@ -13,6 +13,7 @@
   Styles: src/styles/career.css.
 */
 
+import { showSkillNotes } from '../ui/skillNotes.js';
 import { data } from '../data/index.js';
 import * as career from '../engine/career.js';
 import { eventChoiceStatus } from '../engine/college.js';
@@ -36,7 +37,7 @@ function strip(v) {
       <b>${h(data.prepMap.area)}</b>
       <span>${h(v.day)}</span>
       <span class="pm-strip__pick ${v.left ? '' : 'is-ready'}">${pick}</span>
-      ${v.paid ? `<span class="pm-strip__paid">${icon('money')} Paycheck: ${h(v.paid)}</span>` : ''}
+      ${v.paid ? `<span class="pm-strip__paid" data-tip="${h(`${v.paid}${v.paidWhy ? ` (${v.paidWhy})` : ''}`)}" data-tip-pos="below">${icon('money')} After the win: ${h(v.paid)}${v.paidWhy ? ` (${h(v.paidWhy)})` : ''}</span>` : ''}
     </div>`;
 }
 
@@ -90,7 +91,10 @@ export const prepScreen = {
     let eventTimer = null;
 
     const who = { name: s.character.name, avatar: s.character.avatar, line: `Boss ${s.career.bossIndex + 1} next` };
-    const showStats = (opts) => renderWatch(s.stats, who, opts);
+    const showStats = (opts) => {
+      renderWatch(s.stats, who, opts);
+      showSkillNotes(s); // a skill earned or lost since last time buzzes the watch
+    };
 
     function draw() {
       const boss = data.bosses.find((b) => b.id === career.currentBoss(s));
@@ -101,6 +105,7 @@ export const prepScreen = {
         left: s.career.prepActionsLeft,
         day: data.prepMap.days[boss.id] ?? '',
         paid: run.paid ? formatEffect(Object.fromEntries(Object.entries(run.paid).filter(([, n]) => n))) : '',
+        paidWhy: run.why,
         ladder: ladderOf(s),
         items: s.career.items.map((id) => data.items.find((it) => it.id === id)),
         info: ui.open ? placeInfo(s, ui.open) : null,
@@ -155,6 +160,13 @@ export const prepScreen = {
         ui.open = null;
         draw();
         return showStats(); // the watch opens to show what changed
+      }
+      const useSkill = t.closest('[data-skill-do]');
+      if (useSkill && !useSkill.disabled) {
+        if (useSkill.dataset.skillDo === 'borrowMoney') career.borrow(s);
+        else career.doSideHustle(s);
+        draw();
+        return showStats();
       }
       const buy = t.closest('[data-buy]');
       if (buy && !buy.disabled) {

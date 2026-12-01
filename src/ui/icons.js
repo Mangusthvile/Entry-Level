@@ -98,7 +98,27 @@ import arrowLeft from 'lucide-static/icons/arrow-left.svg?url';
 import ban from 'lucide-static/icons/ban.svg?url';
 import pipette from 'lucide-static/icons/pipette.svg?url';
 
+// Version 1.2: skills, the watch's apps and the Dictionary.
+import award from 'lucide-static/icons/award.svg?url';
+import badgeDollar from 'lucide-static/icons/badge-dollar-sign.svg?url';
+import tags from 'lucide-static/icons/tags.svg?url';
+import tag from 'lucide-static/icons/tag.svg?url';
+import sparkles from 'lucide-static/icons/sparkles.svg?url';
+import backpack from 'lucide-static/icons/backpack.svg?url';
+import bookA from 'lucide-static/icons/book-a.svg?url';
+import scrollText from 'lucide-static/icons/scroll-text.svg?url';
+import gauge from 'lucide-static/icons/gauge.svg?url';
+import settings from 'lucide-static/icons/settings.svg?url';
+import logOut from 'lucide-static/icons/log-out.svg?url';
+import chevronLeft from 'lucide-static/icons/chevron-left.svg?url';
+import chevronRight from 'lucide-static/icons/chevron-right.svg?url';
+import search from 'lucide-static/icons/search.svg?url';
+import bell from 'lucide-static/icons/bell.svg?url';
+
 const ICONS = {
+  award, 'badge-dollar-sign': badgeDollar, tags, tag, sparkles, backpack, 'book-a': bookA,
+  'scroll-text': scrollText, gauge, settings, 'log-out': logOut, 'chevron-left': chevronLeft,
+  'chevron-right': chevronRight, search, bell, gem: onePercent,
   library, laptop, store, house: middleClass, close, restart, 'map-pin': mapPin,
   'volume-2': volumeOn, 'volume-x': volumeOff,
   charisma, knowledge, experience, discipline, creativity, adaptability, projects, grades, energy, money,

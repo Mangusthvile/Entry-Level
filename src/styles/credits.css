@@ -9,7 +9,7 @@ body[data-screen='credits'] #app { height: 100vh; }
 body[data-screen='credits'] .screen { position: relative; min-height: 0; padding: 0; overflow: hidden; }
 
 .crd { position: absolute; inset: 0; padding: 12px 24px 18px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
-.crd-top { display: flex; align-items: center; gap: 16px; min-height: 32px; padding-right: 40px; /* the mute button's corner */ }
+.crd-top { display: flex; align-items: center; gap: 16px; min-height: 32px; }
 .crd-body { min-height: 0; display: grid; place-items: center; }
 .crd-draft { padding: 0 4px; border-radius: 3px; background: color-mix(in srgb, #e3b341 22%, transparent); color: #e3b341; }
 
