@@ -71,6 +71,7 @@ export function createState(choices = {}) {
     skillsLost: {}, // skills you lost, with what you had then (so they can come back)
     hidden: [], // hidden conditions: [{ id, stacks }]. Never listed on screen.
     notes: [], // news for the watch: [{ kind: 'gained' | 'regained' | 'lost', id }]
+    unread: [], // skills earned but not opened in the watch's Skills app yet (the green number)
     roundUses: {}, // conditional skills already used this Round
     debt: 0, // money owed to a friend (the Borrow Money skill)
 

@@ -103,6 +103,20 @@
 }
 .watch.is-event .watch__ring { opacity: 0; }
 
+/* The unread number (skills not opened yet), on the top-right of the dial's rim.
+   A fixed size in screen pixels, so it stays readable on the small watch.
+   Only while the watch shows the portrait. */
+.watch__badge {
+  position: absolute; z-index: 2; left: calc(291 * var(--u)); top: calc(116 * var(--u)); transform: translate(-50%, -50%);
+  min-width: 20px; height: 20px; padding: 0 5px; display: grid; place-items: center;
+  font-family: var(--font-mono); font-size: 12px; font-weight: 700; line-height: 1; color: var(--on-accent);
+  background: var(--energy); border: 2px solid #0d1117; border-radius: 999px; pointer-events: none;
+  transition: opacity 150ms ease;
+}
+.watch__badge[hidden] { display: none; }
+.watch:is(:hover, :focus-visible, .is-open):not(.watch--still) .watch__badge,
+.watch.is-event .watch__badge { opacity: 0; }
+
 /* Four layers share the screen. Only one shows at a time. */
 .watch__app {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;

@@ -20,19 +20,23 @@
   How it looks ("On the wrist", picked in Version 1.2 from three; the others
   were a sheet sliding in from the right and a big window): the watch comes to
   the middle of the screen, as it does for an event, and everything happens on
-  its round screen. Home is a ring of six app icons. "Close" and "Apps" sit
-  beside the watch, outside it. Every size is in watch pixels (--u).
+  its round screen. Home is a ring of six app icons with Close in the middle.
+  Every app has a Back button at its top, inside the watch. Every size is in
+  watch pixels (--u).
+
+  The green number on the Skills icon (and on the small watch in its corner)
+  counts skills you haven't opened yet. Opening a skill marks it read.
   Styles: src/styles/apps.css.
 */
 
 import { state, resetState } from '../state.js';
 import { data, byId } from '../data/index.js';
-import { heldSkills } from '../engine/skills.js';
+import { heldSkills, markRead } from '../engine/skills.js';
 import { icon } from './icons.js';
 import { escapeHtml, moneyText } from './format.js';
 import { isMuted, setMuted } from './sound.js';
 import { SETTINGS, getSetting, setSetting } from './settings.js';
-import { setWatchClick, enterWatchApps, leaveWatchApps } from './watch.js';
+import { setWatchClick, enterWatchApps, leaveWatchApps, refreshWatchBadge } from './watch.js';
 import { setNoteClick, dismissNotes } from './skillNotes.js';
 import { openDictionary } from './dictionaryView.js';
 import { tagsOf } from './dictionaryModel.js';
@@ -42,7 +46,6 @@ const h = escapeHtml;
 
 let ui = null; // { app, skill, item, scroll } while open
 let layer = null; // the watch's round screen: the apps are drawn into it
-let side = null; // the buttons beside the watch (Close, Apps)
 
 // Only on the screens of a run in progress (not the creator, which shows the watch too).
 const canOpen = () => ['college', 'graduation', 'prep', 'fight'].includes(currentScreen());
@@ -60,13 +63,10 @@ export function openApps({ app = 'home', skill = null } = {}) {
   if (ui) closeApps();
   dismissNotes(); // you are looking at the watch now: the "new skill" note has done its job
   ui = { app, skill, item: 0, scroll: 0 };
+  if (skill) markRead(state, skill);
   layer = enterWatchApps();
-  side = document.createElement('div');
-  side.className = 'apps-side';
-  document.body.append(side);
   layer.addEventListener('click', onClick);
   layer.addEventListener('pointerover', onPoint);
-  side.addEventListener('click', onClick);
   // A click on the darkened game behind the watch closes the apps.
   document.querySelector('.watch-backdrop').addEventListener('click', closeApps);
   draw();
@@ -78,16 +78,15 @@ function closeApps() {
   layer.removeEventListener('pointerover', onPoint);
   document.querySelector('.watch-backdrop').removeEventListener('click', closeApps);
   leaveWatchApps();
-  side.remove();
+  refreshWatchBadge();
   ui = null;
   layer = null;
-  side = null;
 }
 
 // ---------------------------------------------------------------- what the apps hold
 
 const APPS = () => [
-  { id: 'skills', name: 'Skills', icon: 'sparkles', badge: state.skills.length },
+  { id: 'skills', name: 'Skills', icon: 'sparkles', badge: state.unread.length || '' }, // unread only
   { id: 'inventory', name: 'Inventory', icon: 'backpack', badge: state.career.items.length || '' },
   { id: 'dictionary', name: 'Dictionary', icon: 'book-a' },
   { id: 'settings', name: 'Settings', icon: 'settings' },
@@ -116,10 +115,11 @@ function draw() {
   layer.innerHTML = VIEWS[ui.app]();
   const again = layer.querySelector('.wa__list');
   if (again) again.scrollTop = ui.scroll;
-  side.innerHTML = `
-    <button data-apps-close data-sound="close">${icon('close')} Close</button>
-    ${ui.app === 'home' ? '' : `<button data-app="home" data-sound="back">${icon('chevron-left')} Apps</button>`}`;
 }
+
+// The Back button at the top of every app, inside the watch.
+const back = (label = 'Apps', attr = 'data-app="home"') =>
+  `<button class="wa__back" ${attr} data-sound="back">${icon('chevron-left')} ${label}</button>`;
 
 const VIEWS = {
   // A ring of six app icons.
@@ -130,7 +130,7 @@ const VIEWS = {
         return `<button class="wa__app" data-app="${a.id}" style="--x:${(98 * Math.cos(ang)).toFixed(1)};--y:${(98 * Math.sin(ang)).toFixed(1)}">
           <span>${icon(a.icon)}${a.badge ? `<i>${a.badge}</i>` : ''}</span><small>${a.name}</small></button>`;
       }).join('')}
-      <span class="wa__who">${h(state.character.name)}</span>
+      <button class="wa__close" data-apps-close data-sound="close">${icon('close')}<small>Close</small></button>
     </div>`,
 
   // The list (it scrolls), or one skill.
@@ -140,7 +140,7 @@ const VIEWS = {
     if (k) {
       return `
         <div class="wa">
-          <button class="wa__back" data-skill="" data-sound="back">${icon('chevron-left')} Skills</button>
+          ${back('Skills', 'data-skill=""')}
           <div class="sk">
             <header class="sk__head"><span class="sk__ico">${icon(k.icon)}</span>
               <div><b>${h(k.name)}</b><small>${k.type === 'passive' ? 'Passive' : 'Conditional'} skill</small></div></header>
@@ -152,9 +152,10 @@ const VIEWS = {
     }
     return `
       <div class="wa">
+        ${back()}
         <h3 class="wa__h">Skills <i>${all.length}</i></h3>
         <div class="wa__list ${all.length > 4 ? 'is-long' : ''}">
-          ${all.map((s) => `<button data-skill="${s.id}">${icon(s.icon)}<b>${h(s.name)}</b>${icon('chevron-right')}</button>`).join('')}
+          ${all.map((s) => `<button data-skill="${s.id}" class="${state.unread.includes(s.id) ? 'is-unread' : ''}">${icon(s.icon)}<b>${h(s.name)}</b>${state.unread.includes(s.id) ? '<em>new</em>' : ''}${icon('chevron-right')}</button>`).join('')}
         </div>
         ${all.length > 4 ? '<small class="wa__more">scroll for more</small>' : ''}
       </div>`;
@@ -180,6 +181,7 @@ const VIEWS = {
     const RING = [[-43, -80], [0, -88], [43, -80], [43, 80], [0, 88], [-43, 80], [-82, -43], [-92, 0], [-82, 43], [82, -43], [92, 0], [82, 43]];
     return `
       <div class="wa wa--inv">
+        <span class="inv__back">${back()}</span>
         <div class="inv__money" aria-label="Money">${icon('money')}<b>${moneyText(state.stats.money)}</b></div>
         <div class="inv__board">
           ${RING.map(([x, y]) => `<span class="inv__dot" style="--x:${x};--y:${y}"></span>`).join('')}
@@ -193,6 +195,7 @@ const VIEWS = {
 
   settings: () => `
     <div class="wa">
+      ${back()}
       <h3 class="wa__h">Settings</h3>
       <div class="set">
         <div class="set__row"><b>Sound</b>
@@ -229,7 +232,11 @@ function onClick(e) {
   const item = t.closest('[data-item]');
   if (item) { ui.item = Number(item.dataset.item); return draw(); }
   const sk = t.closest('[data-skill]');
-  if (sk) { ui.skill = sk.dataset.skill || null; return draw(); }
+  if (sk) {
+    ui.skill = sk.dataset.skill || null;
+    if (ui.skill) markRead(state, ui.skill); // opened: no longer new
+    return draw();
+  }
   const mute = t.closest('[data-mute]');
   if (mute) { setMuted(mute.dataset.mute === '1'); return draw(); }
   const set = t.closest('[data-set]');

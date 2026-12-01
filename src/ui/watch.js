@@ -42,6 +42,7 @@ import { escapeHtml } from './format.js';
 import { play } from './sound.js';
 import { statsHtml } from './watchStats.js';
 import { data } from '../data/index.js';
+import { state } from '../state.js';
 
 // How long the watch stays open by itself after a stat changes (milliseconds).
 const POP_MS = 2600;
@@ -81,7 +82,8 @@ function build() {
       <div class="watch__app watch__app--stats"></div>
       <div class="watch__app watch__app--event"></div>
       <div class="watch__app watch__app--apps"></div>
-    </div>`;
+    </div>
+    <span class="watch__badge" hidden></span>`;
   backdrop = document.createElement('div');
   backdrop.className = 'watch-backdrop';
   backdrop.hidden = true;
@@ -90,7 +92,10 @@ function build() {
   el.addEventListener('pointerenter', seen);
   el.addEventListener('focus', seen);
   // A click opens the apps (not during an event, and not while they are open).
-  el.addEventListener('click', () => {
+  // A click inside the apps (Close, Quit) is theirs: by the time it reaches the
+  // watch the apps have already closed, and it must not open them again.
+  el.addEventListener('click', (e) => {
+    if (e.target.closest('.watch__app--apps')) return;
     if (!inEvent && !inApps && !el.hidden) onClickWatch?.();
   });
   el.addEventListener('keydown', (e) => {
@@ -177,11 +182,23 @@ function seen() {
 
 // The watch at rest: your portrait, and (in the corner) your name.
 function drawFace() {
+  refreshWatchBadge();
   part('app--portrait').innerHTML = `
     <span class="wface__avatar">${avatarHtml(who.avatar)}</span>
     <span class="wface__name">${escapeHtml(who.name || 'You')}</span>
     ${who.line ? `<span class="wface__line">${escapeHtml(who.line)}</span>` : ''}`;
 }
+// The green number in the top-right corner of the small watch: skills you have
+// earned but not opened yet in the Skills app. Not in the creator (no run yet).
+export function refreshWatchBadge() {
+  if (!el) return;
+  const badge = el.querySelector('.watch__badge');
+  const n = state.phase === 'creator' ? 0 : (state.unread?.length ?? 0);
+  badge.hidden = n === 0;
+  badge.textContent = n > 9 ? '9+' : String(n);
+  el.setAttribute('aria-label', `Your watch${n ? `, ${n} unread` : ''}: point at it for your stats, click it for its apps`);
+}
+
 // The portrait parts load a moment after the page: redraw the face when they arrive.
 if (typeof document !== 'undefined') onPortraitsReady(() => el && drawFace());
 

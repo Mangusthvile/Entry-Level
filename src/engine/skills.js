@@ -7,6 +7,7 @@
     s.skillsLost  { id: { ...values of what it needs, at the moment it was lost } }
     s.hidden      hidden conditions: [{ id, stacks }]  (never listed on screen)
     s.notes       news for the watch: [{ kind: 'gained' | 'regained' | 'lost', id }]
+    s.unread      skills earned (or earned back) but not opened in the Skills app yet
     s.roundUses   conditional skills already used this Round: { borrowMoney: true }
     s.debt        money owed to a friend (Borrow Money)
 
@@ -81,6 +82,7 @@ export function gainSkill(s, id) {
   delete s.skillsLost[id];
   s.skills.push(id);
   s.notes.push({ kind: again ? 'regained' : 'gained', id });
+  if (!s.unread.includes(id)) s.unread.push(id);
   // Score: a skill counts once, however often it is lost and found again.
   if (!again && !skillById(id).acquisition.start) record(s, 'skillGained', skillById(id).name);
   return true;
@@ -91,6 +93,7 @@ export function loseSkill(s, id) {
   const skill = skillById(id);
   if (!skill.loss) throw new Error(`${skill.name} can't be lost (data/skills.js: loss is null).`);
   s.skills = s.skills.filter((x) => x !== id);
+  s.unread = s.unread.filter((x) => x !== id);
   s.skillsLost[id] = ruleValues(s, skill);
   s.notes.push({ kind: 'lost', id });
   return true;
@@ -141,6 +144,11 @@ export function newRound(s) {
 }
 
 // ---------------------------------------------------------------- news for the watch
+
+// The player opened this skill in the watch's Skills app.
+export function markRead(s, id) {
+  s.unread = s.unread.filter((x) => x !== id);
+}
 
 export function takeNotes(s) {
   const notes = s.notes;
