@@ -47,11 +47,16 @@ export const SHOP = {
   about: 'Open late. Sells everything a developer runs on.', // DRAFT
 };
 
+// art: the picture the watch's Inventory shows (public/assets/items/<art>.png,
+// copied from the Raven Fantasy Icons pack by `npm run items`). Missing = the
+// outline icon instead. Rule: real, physical things get a Raven picture;
+// symbolic ones, actions included (Day Off, Mentor Call), keep their outline symbol.
 export const ITEMS = [
   {
     id: 'coffee',
     name: 'Coffee',
     icon: 'coffee',
+    art: 'coffee',
     cost: 1,
     effect: { chargeSpeedMultiplier: 2, actions: 3 },
     text: 'Your next 3 actions charge twice as fast.',
@@ -68,6 +73,7 @@ export const ITEMS = [
     id: 'rubberDuck',
     name: 'Rubber Duck',
     icon: 'bird',
+    art: 'rubberDuck',
     cost: 2,
     effect: { instantDamage: 40 },
     text: 'Deal 40 damage instantly.',

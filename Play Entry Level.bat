@@ -3,8 +3,8 @@ rem  Double-click this file to play Entry Level.
 rem
 rem  It does what you would otherwise type in a terminal:
 rem    1. the first time only: npm install (downloads the tools the game needs)
-rem    2. the first time only: npm run sfx and npm run portraits (unpacks the
-rem       sounds and portrait parts from assets-src, if that folder is there)
+rem    2. the first time only: npm run sfx, npm run portraits and npm run items (unpacks the
+rem       sounds, portrait parts and item pictures from assets-src, if that folder is there)
 rem    3. npm run dev, and opens the game in your browser
 rem
 rem  Keep the black window open while you play. Close it (or press Ctrl+C) to stop.
@@ -34,6 +34,10 @@ if exist "assets-src\" (
   if not exist "public\assets\portrait\parts.json" (
     echo Unpacking the portrait parts...
     call npm run portraits
+  )
+  if not exist "public\assets\items\coffee.png" (
+    echo Copying the item pictures...
+    call npm run items
   )
 )
 

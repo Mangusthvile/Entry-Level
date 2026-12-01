@@ -33,6 +33,14 @@ export const CREDITS = [
   },
   {
     group: 'Art',
+    what: 'Premium - Raven Fantasy Icons, Pets and Animals',
+    by: 'Clockwork Raven',
+    where: 'The item pictures in the watch\'s Inventory',
+    license: 'Raven Fantasy Icons license',
+    link: 'clockworkraven.itch.io',
+  },
+  {
+    group: 'Art',
     what: 'Free Abstract Backgrounds',
     by: 'Wenrexa',
     where: 'The backgrounds behind the title, the fights and the endings (shrunk)',

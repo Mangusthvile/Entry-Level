@@ -10,7 +10,8 @@
     "check": "node scripts/check-data.js",
     "sim": "node scripts/sim.js",
     "sfx": "node scripts/copy-sfx.js",
-    "portraits": "node scripts/build-portraits.js"
+    "portraits": "node scripts/build-portraits.js",
+    "items": "node scripts/copy-items.js"
   },
   "devDependencies": {
     "@fontsource-variable/fredoka": "^5.3.0",

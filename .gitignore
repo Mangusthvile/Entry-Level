@@ -19,6 +19,10 @@ public/assets/sfx/*.mp3
 # unpacks them from assets-src/ on each computer (scripts/build-portraits.js)
 public/assets/portrait/
 
+# Item pictures for the watch's Inventory (Raven Fantasy Icons): `npm run items`
+# copies the few the game uses from assets-src/ on each computer (scripts/copy-items.js)
+public/assets/items/
+
 # The two original papers (read by Claude for the facts). Kept out of the public
 # repository on purpose: they are the author's essays and include an interview.
 docs/sources/
