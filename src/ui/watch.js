@@ -6,8 +6,10 @@
     - At rest it shows your portrait in its round frame (src/ui/portrait.js;
       a person icon if the portrait parts aren't installed). The ring around its screen is this year's
       time during college (one segment per time), otherwise Energy.
-    - Point at it (or tab to it) and it grows and shows the six stats. It grows
-      around its slot and always stays fully on screen.
+    - Point at it (or tab to it) and it grows and shows your stats, laid out as in
+      the Version 1.1 sketch: Energy curving along the top of the ring, Money in
+      dollars under it, then the six attributes in two columns, each number above
+      its name. It grows around its slot and always stays fully on screen.
     - When a stat changes it opens by itself for a moment, with the change marked.
     - On a screen that already lists your stats (the creator's last page,
       graduation) it is "still": it never grows, it only glows when something
@@ -31,9 +33,9 @@
 
 import { icon } from './icons.js';
 import { avatarHtml, onPortraitsReady } from './portrait.js';
-import { escapeHtml } from './format.js';
+import { escapeHtml, moneyText, signedMoney } from './format.js';
 import { play } from './sound.js';
-import { STATS } from '../data/stats.js';
+import { ATTRIBUTES } from '../data/stats.js';
 import { data } from '../data/index.js';
 
 // How long the watch stays open by itself after a stat changes (milliseconds).
@@ -106,19 +108,32 @@ export function renderWatch(stats, person, { quiet = false, ring = null } = {}) 
 
   drawFace();
 
-  const delta = (key) => (changes[key] ? `<em class="${changes[key] < 0 ? 'is-neg' : ''}">${changes[key] > 0 ? '+' : ''}${changes[key]}</em>` : '');
+  const delta = (key) => {
+    const n = changes[key];
+    if (!n) return '';
+    const text = key === 'money' ? signedMoney(n) : `${n > 0 ? '+' : ''}${n}`;
+    return `<em class="${n < 0 ? 'is-neg' : ''}">${text}</em>`;
+  };
   const energyChanged = changes.energy || changes.maxEnergy;
+  const energyDelta = changes.maxEnergy ? delta('maxEnergy') : delta('energy');
+  // Energy is written along the top of the ring (an SVG arc), as in the sketch.
   part('app--stats').innerHTML = `
+    <svg class="wstats__arc ${energyChanged ? 'is-changed' : ''}" viewBox="0 0 297 297" aria-hidden="true">
+      <path id="watch-energy-arc" d="M 43 152 A 106 106 0 0 1 255 152" fill="none" />
+      <text><textPath href="#watch-energy-arc" startOffset="50%" text-anchor="middle">ENERGY ${stats.energy}/${stats.maxEnergy}</textPath></text>
+    </svg>
     <div class="wstats">
-      ${STATS.filter((s) => s.key !== 'energy').map((s) => `
-        <div class="wstat ${changes[s.key] ? 'is-changed' : ''}">
-          ${icon(s.key)}<b>${stats[s.key]}</b>${delta(s.key)}
-          <small>${s.label}</small>
-        </div>`).join('')}
-      <div class="wstat wstat--energy ${energyChanged ? 'is-changed' : ''}">
-        ${icon('energy')}<b>${stats.energy}<i>/${stats.maxEnergy}</i></b>${delta('maxEnergy')}
-        <small>Energy</small>
+      <div class="wstats__money ${changes.money ? 'is-changed' : ''}" aria-label="Money">
+        ${icon('money')}<b>${moneyText(stats.money)}</b>${delta('money')}
       </div>
+      <div class="wstats__grid">
+        ${ATTRIBUTES.map((a) => `
+          <div class="wstat ${changes[a.key] ? 'is-changed' : ''}">
+            <b>${stats[a.key]}</b>${delta(a.key)}
+            <small>${a.label}</small>
+          </div>`).join('')}
+      </div>
+      <span class="wstats__energy-note">${energyDelta ? `Energy ${energyDelta}` : ''}</span>
     </div>`;
 
   part('ring').style.setProperty('--ring', ringPicture(stats, ring));

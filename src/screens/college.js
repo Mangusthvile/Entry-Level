@@ -24,6 +24,7 @@ import {
   gainsOf, gainChips, resultInfo, yearInfo,
 } from '../ui/collegeParts.js';
 import { newsText } from '../ui/collegeController.js';
+import { signedMoney } from '../ui/format.js';
 
 export const collegeScreen = {
   bg: 'college',
@@ -64,7 +65,7 @@ function render(s, ui) {
         ${youPanel(s, { note: `Point at the watch for stats. Its ring is this year's time: ${y.left} left.` })}
         <section class="plan-build panel panel--tight">
           <span class="plan-build__title"><span>your build</span>
-            ${probation(s).active ? `<em data-tip="Graduate with Grades below ${probation(s).need} and The Job Hunt gets 30% more health.">${icon('alert')} probation risk</em>` : ''}</span>
+            ${probation(s).active ? `<em data-tip="Graduate with Coursework below ${probation(s).need} and The Job Hunt gets 30% more health.">${icon('alert')} probation risk</em>` : ''}</span>
           ${buildList(s).map((b) => `
             <div class="plan-ab ${b.unlocked ? 'is-on' : ''}" data-tip="${b.ability.name}: ${b.ability.text}">
               <span class="plan-ab__box">${icon(b.unlocked ? b.ability.icon : 'lock')}</span>
@@ -87,7 +88,7 @@ function row(s, yr, ui) {
   const used = (job?.time ?? 0) + acts.reduce((sum, e) => sum + e.act.time, 0);
 
   const bars = [];
-  if (job) bars.push(`<span class="plan-bar plan-bar--job" style="flex:${job.time}" data-tip="Locked into your job: +${job.money} money a year">${icon('lock')}<b>job</b></span>`);
+  if (job) bars.push(`<span class="plan-bar plan-bar--job" style="flex:${job.time}" data-tip="Locked into your job: ${signedMoney(job.money)} a year">${icon('lock')}<b>job</b></span>`);
   for (const e of acts) {
     bars.push(`<span class="plan-bar plan-bar--act ${e === ui.last ? 'is-new' : ''}" style="flex:${e.act.time}; --c:${ACT_COLOR[e.id]}">
       ${icon(e.act.icon)}<b>${e.act.name}</b>${e.kept ? `<em>${e.kept}</em>` : ''}</span>`);

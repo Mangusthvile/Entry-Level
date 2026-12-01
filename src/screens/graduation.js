@@ -8,7 +8,7 @@ import { showScreen } from '../ui/router.js';
 import { renderWatch, dockWatch } from '../ui/watch.js';
 import { youPanel } from '../ui/youPanel.js';
 import { icon } from '../ui/icons.js';
-import { escapeHtml, formatEffect } from '../ui/format.js';
+import { escapeHtml, formatEffect, moneyText } from '../ui/format.js';
 import { bossList } from '../ui/ladder.js';
 import { beginCareer } from '../ui/careerController.js';
 import { buildList, probation, ACT_COLOR } from '../ui/collegeParts.js';
@@ -50,15 +50,15 @@ export const graduationScreen = {
               ${data.stats.map((st) => `
                 <div class="grad__stat" data-tip="${st.tip}">
                   ${icon(st.key)}<span>${st.label}</span>
-                  <b>${st.key === 'energy' ? `${s.stats.energy}/${s.stats.maxEnergy}` : s.stats[st.key]}</b>
+                  <b>${st.key === 'energy' ? `${s.stats.energy}/${s.stats.maxEnergy}` : st.key === 'money' ? moneyText(s.stats.money) : s.stats[st.key]}</b>
                 </div>`).join('')}
             </div>
             <div class="grad__counters">
               ${data.counters.map((k) => `<span class="chip" data-tip="${k.label}">${k.short} <b>${s.counters[k.key]}</b></span>`).join('')}
             </div>
             ${prob.active
-              ? `<div class="grad__prob">${icon('alert')} <span><b>Academic Probation.</b> Grades ${prob.have}, under ${prob.need}. The Job Hunt starts with 30% more health.</span></div>`
-              : `<div class="grad__ok">${icon('check')} Grades ${prob.have}: no probation.</div>`}
+              ? `<div class="grad__prob">${icon('alert')} <span><b>Academic Probation.</b> Coursework ${prob.have}, under ${prob.need}. The Job Hunt starts with 30% more health.</span></div>`
+              : `<div class="grad__ok">${icon('check')} Coursework ${prob.have}: no probation.</div>`}
           </section>
           </div>
 

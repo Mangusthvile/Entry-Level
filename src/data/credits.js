@@ -3,7 +3,7 @@
   someone else made. The Credits screen (src/screens/credits.js) draws this
   list; nothing about the credits is written in the screen itself.
 
-    group    Art, Sound, Fonts, Icons, Characters, Game
+    group    Art, Sound, Fonts, Icons, Characters, Research, Game
     what     the thing, as its maker names it
     by       who made it
     where    where the game uses it
@@ -118,5 +118,13 @@ export const CREDITS = [
     where: 'Every icon',
     license: 'ISC License',
     link: 'lucide.dev',
+  },
+  {
+    group: 'Research',
+    what: 'Interview for my Software Development Report',
+    by: 'Ryan Aljaari, cloud engineer',
+    where: 'His advice on projects, internships, clubs, tools and AI',
+    license: 'Used with thanks',
+    link: '',
   },
 ];

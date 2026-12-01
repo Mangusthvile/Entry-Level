@@ -4,7 +4,7 @@
     npm run sim                              the "balanced" build, 2000 runs
     npm run sim -- --build classesOnly       another build (see scripts/sim-builds.js)
     npm run sim -- --all                     every build, one line each
-    npm run sim -- --stats skill=6,portfolio=4,clubs=2
+    npm run sim -- --stats knowledge=6,projects=4,clubs=2
                                              one exact character instead of a build
     npm run sim -- --boss techInterview      only that fight, at full Energy
     npm run sim -- --log                     also print run 1, fight by fight
@@ -41,8 +41,9 @@ npm run sim -- [options]
   --build NAME       a named build: ${Object.keys(BUILDS).join(', ')}
   --all              run every build and print one line each
   --stats LIST       an exact character instead of a build, e.g.
-                     skill=6,portfolio=4,network=3,grades=5,maxEnergy=72,
-                     clubs=2,internships=1,users=1,aiShortcuts=0
+                     knowledge=6,charisma=3,experience=2,discipline=1,
+                     creativity=2,adaptability=1,maxEnergy=72,
+                     projects=4,grades=5,clubs=2,internships=1,users=1,aiShortcuts=0
                      (anything left out keeps its starting value)
   --interest ID      games or software
   --finance ID       ${data.financeTiers.map((t) => t.id).join(', ')}
@@ -356,7 +357,7 @@ function printFull(o, name, build, t) {
   const stat = (k) => `${data.stats.find((x) => x.key === k)?.label ?? 'Max Energy'} ${avg(g.stats[k], t.runs)}`;
   const ctr = (k) => `${data.counters.find((x) => x.key === k).short} ${avg(g.counters[k], t.runs)}`;
   console.log(`\nAt graduation (average):`);
-  console.log(`  ${['skill', 'portfolio', 'network', 'grades', 'maxEnergy', 'money'].map(stat).join(' · ')}`);
+  console.log(`  ${[...data.attributes.map((a) => a.key), 'maxEnergy', 'money'].map(stat).join(' · ')}`);
   console.log(`  ${data.counters.map((c) => ctr(c.key)).join(' · ')}`);
   const abil = data.abilities.filter((a) => a.requires).map((a) => `${a.name} ${pctOf(g.abilities[a.id] ?? 0, t.runs)}`);
   console.log(`  Unlocked: ${abil.join(' · ')}`);
@@ -403,7 +404,7 @@ function printLog(t) {
   console.log(`\nRun 1 in full:`);
   const g = run.graduate;
   const has = g.build.filter((b) => b.unlocked).map((b) => b.ability.name);
-  console.log(`  Graduated with Skill ${g.stats.skill}, Portfolio ${g.stats.portfolio}, Network ${g.stats.network}, Grades ${g.stats.grades}, Max Energy ${g.stats.maxEnergy}, Money ${g.stats.money}.`);
+  console.log(`  Graduated with ${data.attributes.map((a) => `${a.label} ${g.stats[a.key]}`).join(', ')}, Projects ${g.counters.projects}, Coursework ${g.counters.grades}, Max Energy ${g.stats.maxEnergy}, Money ${g.stats.money}.`);
   console.log(`  Abilities: ${has.join(', ')}.${g.penalties.some((p) => p.active) ? ' On Academic Probation.' : ''}`);
   for (const f of run.fights) {
     const sum = battle.summary(f);

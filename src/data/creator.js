@@ -2,8 +2,8 @@
   Character creator choices (PLAN.md section 5).
 
   How effects are written, here and in every data file:
-    { skill: 1, maxEnergy: -3 }   means Skill +1 and Max Energy -3.
-  Keys are stat names (stats.js) or hidden counter names.
+    { knowledge: 1, maxEnergy: -3 }   means Knowledge +1 and Max Energy -3.
+  Keys are attribute or resource names (stats.js) or hidden counter names.
 */
 
 // Interest = game mode. Decides the final boss and swaps some flavor text.
@@ -12,7 +12,7 @@ export const INTERESTS = [
     id: 'games',
     name: 'Games',
     description: 'You want to make video games.',
-    startBonus: { portfolio: 1 },
+    startBonus: { creativity: 1 }, // Portfolio +1 before Version 1.1
     finalBoss: 'pitchMeeting',
     // DRAFT flavor text: rewrite in your own voice.
     flavor: {
@@ -25,7 +25,7 @@ export const INTERESTS = [
     id: 'software',
     name: 'Software',
     description: 'You want to build apps and the systems behind them.',
-    startBonus: { skill: 1 },
+    startBonus: { knowledge: 1 }, // Skill +1 before Version 1.1
     finalBoss: 'productionOutage',
     // DRAFT flavor text: rewrite in your own voice.
     flavor: {
@@ -40,6 +40,12 @@ export const INTERESTS = [
 // The screen never says "easy" or "hard"; "difficulty" is only for code and
 // the simulator. Numbers are starting points: balance in Stage 7.
 // lockedJob: time locked into a job every year, and the money it pays.
+// familyHelp (Version 1.1): what happens when a required payment (tuition, rent,
+// a debt) can't be paid. Each time, family covers what is missing and adds up to
+// `amount` more, at most `times` times in a run. After that the run ends with the
+// money-trouble ending. `unlimited` (the 1%): running out never ends the run.
+// No payment is required yet; tuition (1.3) and rent (1.5) will use this.
+// The numbers are a first guess, balanced in Version 1.11.
 export const FINANCE_TIERS = [
   {
     id: 'poor',
@@ -51,6 +57,7 @@ export const FINANCE_TIERS = [
     moneyPerYear: 0,
     freeTime: 4,
     lockedJob: { time: 2, money: 4 }, // paid 3 before Stage 7
+    familyHelp: { times: 0, amount: 0 },
   },
   {
     id: 'workingClass',
@@ -62,6 +69,7 @@ export const FINANCE_TIERS = [
     moneyPerYear: 0,
     freeTime: 5,
     lockedJob: { time: 1, money: 2 },
+    familyHelp: { times: 1, amount: 1 },
   },
   {
     id: 'middleClass',
@@ -73,6 +81,7 @@ export const FINANCE_TIERS = [
     moneyPerYear: 1,
     freeTime: 6,
     lockedJob: null,
+    familyHelp: { times: 2, amount: 2 },
   },
   {
     id: 'upperClass',
@@ -84,6 +93,7 @@ export const FINANCE_TIERS = [
     moneyPerYear: 2,
     freeTime: 6,
     lockedJob: null,
+    familyHelp: { times: 3, amount: 3 },
   },
   {
     id: 'onePercent',
@@ -95,6 +105,7 @@ export const FINANCE_TIERS = [
     moneyPerYear: 4,
     freeTime: 6,
     lockedJob: null,
+    familyHelp: { unlimited: true, amount: 4 },
   },
 ];
 

@@ -2,12 +2,14 @@
   Small helpers for turning data into text on screen.
 
   Use:
-    formatEffect({ portfolio: 1 })            -> 'Portfolio +1'
-    formatEffect({ skill: 1, maxEnergy: -3 }) -> 'Skill +1, Max Energy -3'
+    formatEffect({ projects: 1 })                 -> 'Projects +1'
+    formatEffect({ knowledge: 1, maxEnergy: -3 }) -> 'Knowledge +1, Max Energy -3'
+    formatEffect({ money: -2 })                   -> 'Money -$200'
+    moneyText(12)                                 -> '$1.2K'
     escapeHtml('<b>Sam</b>')                  -> '&lt;b&gt;Sam&lt;/b&gt;'
 */
 
-import { STATS, MAX_ENERGY, COUNTERS } from '../data/stats.js';
+import { STATS, MAX_ENERGY, COUNTERS, MONEY_UNIT } from '../data/stats.js';
 
 // Every key an effect can use, with the name the player sees.
 const LABELS = Object.fromEntries(
@@ -23,9 +25,27 @@ export function signed(n) {
   return n < 0 ? `${n}` : `+${n}`;
 }
 
+// Money is kept in small numbers and shown in dollars (data/stats.js MONEY_UNIT):
+// 3 -> "$300", 12 -> "$1.2K", 40 -> "$4K".
+export function moneyText(n) {
+  const dollars = Math.abs(n) * MONEY_UNIT;
+  const text = dollars >= 1000 ? `$${(dollars / 1000).toFixed(1).replace(/\.0$/, '')}K` : `$${dollars}`;
+  return n < 0 ? `-${text}` : text;
+}
+
+// "+$300" or "-$200".
+export function signedMoney(n) {
+  return n < 0 ? moneyText(n) : `+${moneyText(n)}`;
+}
+
+// The change to one key, as the screen shows it: "+2", or "+$300" for money.
+export function signedFor(key, n) {
+  return key === 'money' ? signedMoney(n) : signed(n);
+}
+
 export function formatEffect(effect) {
   return Object.entries(effect)
-    .map(([key, amount]) => `${statLabel(key)} ${signed(amount)}`)
+    .map(([key, amount]) => `${statLabel(key)} ${signedFor(key, amount)}`)
     .join(', ');
 }
 

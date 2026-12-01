@@ -2,16 +2,21 @@
   Icons for the main game: Lucide outline icons (npm package "lucide-static",
   ISC licence). Each one is drawn in the colour of the text around it.
 
-  Use:  icon('skill')  or  icon('skill', 'icon--lg')
+  Use:  icon('knowledge')  or  icon('knowledge', 'icon--lg')
 
   To add an icon: find its name at https://lucide.dev/icons, import the file
   below, and add it to ICONS. PLAN.md section 12 lists the picks for
   abilities, items and the rest.
 */
 
-import skill from 'lucide-static/icons/cpu.svg?url';
-import portfolio from 'lucide-static/icons/folder-git-2.svg?url';
-import network from 'lucide-static/icons/share-2.svg?url';
+// The six attributes (Version 1.1), then the hidden counters and resources.
+import charisma from 'lucide-static/icons/message-circle-heart.svg?url';
+import knowledge from 'lucide-static/icons/brain.svg?url';
+import experience from 'lucide-static/icons/wrench.svg?url';
+import discipline from 'lucide-static/icons/target.svg?url';
+import creativity from 'lucide-static/icons/lightbulb.svg?url';
+import adaptability from 'lucide-static/icons/shuffle.svg?url';
+import projects from 'lucide-static/icons/folder-git-2.svg?url';
 import grades from 'lucide-static/icons/graduation-cap.svg?url';
 import energy from 'lucide-static/icons/battery-medium.svg?url';
 import money from 'lucide-static/icons/wallet.svg?url';
@@ -96,7 +101,7 @@ import pipette from 'lucide-static/icons/pipette.svg?url';
 const ICONS = {
   library, laptop, store, house: middleClass, close, restart, 'map-pin': mapPin,
   'volume-2': volumeOn, 'volume-x': volumeOff,
-  skill, portfolio, network, grades, energy, money,
+  charisma, knowledge, experience, discipline, creativity, adaptability, projects, grades, energy, money,
   games, software, poor, workingClass, middleClass, upperClass, onePercent, user, boss, time, check,
   'notebook-pen': notebookPen, hammer, rocket, flag, mail, zap, 'hand-coins': handCoins, bed, bot,
   briefcase: workingClass,

@@ -1,0 +1,59 @@
+/*
+  Resource rules (Version 1.1; design document "Statistic System").
+  No browser code, so the simulator and npm run check can use them.
+
+  Money
+    Spending down to $0 by choice is fine. Trouble only comes when a REQUIRED
+    payment (tuition, rent, a debt) can't be paid. Then family covers it, a
+    limited number of times by finances (data/creator.js familyHelp). When that
+    help is gone, the run ends (s.brokeOut = true). The 1% never run out.
+    Nothing calls payRequired yet: tuition arrives in 1.3 and rent in 1.5.
+
+  Energy
+    In a fight, 0 Energy loses (engine/battle.js). In college and prep, 0 Energy
+    means you have to rest before anything demanding (mustRest). College Energy
+    doesn't go down yet; that arrives with the new college in 1.3.
+*/
+
+import { data, byId } from '../data/index.js';
+import { record } from './score.js';
+
+function tier(s) {
+  return byId(data.financeTiers, s.character.finance);
+}
+
+// How many more times family can help ("unlimited" for the 1%).
+export function familyHelpLeft(s) {
+  const help = tier(s).familyHelp;
+  if (help.unlimited) return Infinity;
+  return Math.max(0, help.times - (s.familyHelpUsed ?? 0));
+}
+
+/*
+  Pay a required amount. Returns what happened:
+    { paid: true }                         paid from your own money
+    { paid: true, helped: n }              family added n so it could be paid
+    { paid: false, brokeOut: true }        couldn't pay and no help left: the run ends
+*/
+export function payRequired(s, amount, reason = '') {
+  if (s.stats.money >= amount) {
+    s.stats.money -= amount;
+    return { paid: true };
+  }
+  if (familyHelpLeft(s) > 0) {
+    const short = amount - s.stats.money;
+    const helped = short + tier(s).familyHelp.amount;
+    s.familyHelpUsed = (s.familyHelpUsed ?? 0) + 1;
+    s.stats.money = s.stats.money + helped - amount;
+    record(s, 'familyHelp', reason);
+    return { paid: true, helped };
+  }
+  s.brokeOut = true;
+  record(s, 'financialMiss', reason);
+  return { paid: false, brokeOut: true };
+}
+
+// True when Energy is out and the next demanding thing must be rest (college, prep).
+export function mustRest(s) {
+  return s.stats.energy <= 0;
+}

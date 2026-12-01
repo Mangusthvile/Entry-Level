@@ -13,7 +13,7 @@ export const SOURCES = [
   { id: 'bls', name: 'Bureau of Labor Statistics' },
   { id: 'onet', name: 'O*NET OnLine' },
   { id: 'gray', name: 'Kevin Gray, National Association of Colleges and Employers' },
-  { id: 'ryan', name: 'Interview with Ryan, a cloud engineer' },
+  { id: 'ryan', name: 'Interview with Ryan Aljaari, a cloud engineer' },
   { id: 'ghag', name: 'Akshay Ghag, senior game designer (interview in The Interview Portal)' },
   { id: 'mearian', name: 'Lucas Mearian, Computerworld' },
   { id: 'mockRusso', name: 'Mock and Russo, study on AI and test-driven development' },
@@ -87,7 +87,7 @@ export const FACTS = [
     text: '24.3% named unpaid internships as a barrier.',
   },
 
-  // Ryan, cloud engineer (first name only in the game)
+  // Ryan Aljaari, cloud engineer (full name allowed since Version 1.1; he is on the Credits screen)
   {
     id: 'ryan200Apps',
     source: 'ryan',

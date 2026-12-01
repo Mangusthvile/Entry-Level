@@ -7,7 +7,7 @@
 
 import { data } from '../data/index.js';
 import * as college from '../engine/college.js';
-import { formatEffect, signed, statLabel } from './format.js';
+import { formatEffect, signed, signedFor, signedMoney, statLabel } from './format.js';
 import { icon } from './icons.js';
 
 // One colour per activity, used for its time blocks and highlights.
@@ -32,7 +32,7 @@ export function activityInfo(s, act) {
     ...st,
     color: ACT_COLOR[act.id] ?? 'var(--accent)',
     gainText: gainText(act, st),
-    moneyText: st.money ? `${signed(st.money)} money` : '',
+    moneyText: st.money ? signedMoney(st.money) : '',
     rollText: act.rolled ? (st.twice ? 'Roll 2 dice, keep the better' : 'Roll 1 die') : 'No roll',
   };
 }
@@ -41,11 +41,11 @@ export function activityList(s) {
   return data.activities.map((a) => activityInfo(s, a));
 }
 
-// "Grades +2, Skill +1". Money is shown on its own (moneyText), so a job's gain
-// reads "Money +3" and an internship adds its offer: "Unpaid offer: Money -3".
+// "Coursework +2, Knowledge +1". Money is shown on its own (moneyText), so a job's gain
+// reads "Money +$300" and an internship adds its offer: "Unpaid offer: Money -$300".
 function gainText(act, st) {
   const parts = [formatEffect(act.gain)].filter(Boolean);
-  if (st.money) parts.push(`Money ${signed(st.money)}`);
+  if (st.money) parts.push(`Money ${signedMoney(st.money)}`);
   const text = parts.join(', ');
   return st.offer?.offer ? `${st.offer.label}. ${text}` : text;
 }
@@ -75,7 +75,7 @@ export function timeBlocks(s) {
   const c = s.college;
   const out = [];
   const job = college.finance(s).lockedJob;
-  if (job) out.push({ kind: 'job', time: job.time, color: JOB_COLOR, label: `Job (locked): ${signed(job.money)} money` });
+  if (job) out.push({ kind: 'job', time: job.time, color: JOB_COLOR, label: `Job (locked): ${signedMoney(job.money)}` });
   for (const entry of c.log) {
     if (entry.year === c.year && entry.kind === 'activity') {
       out.push({ kind: 'act', time: entry.act.time, act: entry.act, color: ACT_COLOR[entry.id], label: entry.act.name, entry });
@@ -158,13 +158,15 @@ export function diceSentence(r) {
 
 // Short names for small spaces ("Users 0/1", "+1 Clubs").
 const SHORT = {
-  skill: 'Skill', portfolio: 'Portfolio', network: 'Network', grades: 'Grades', money: 'Money',
+  charisma: 'Charisma', knowledge: 'Knowledge', experience: 'Experience', discipline: 'Discipline',
+  creativity: 'Creativity', adaptability: 'Adaptability', projects: 'Projects', grades: 'Coursework', money: 'Money',
   maxEnergy: 'Max Energy', clubs: 'Clubs', users: 'Users', internships: 'Internships', aiShortcuts: 'AI shortcuts',
 };
 // Icon for each thing a gain can change. The hidden counters use the icon of
 // the ability they unlock (Clubs -> Teammate, and so on).
 const GAIN_ICON = {
-  skill: 'skill', portfolio: 'portfolio', network: 'network', grades: 'grades', money: 'money',
+  charisma: 'charisma', knowledge: 'knowledge', experience: 'experience', discipline: 'discipline',
+  creativity: 'creativity', adaptability: 'adaptability', projects: 'projects', grades: 'grades', money: 'money',
   maxEnergy: 'energy', clubs: 'users', users: 'messages-square', internships: 'briefcase', aiShortcuts: 'bot',
 };
 
@@ -172,17 +174,17 @@ const GAIN_ICON = {
 export function gainList(effect, main = null) {
   return Object.entries(effect)
     .filter(([, amount]) => amount !== 0)
-    .map(([key, amount]) => ({ key, amount, label: SHORT[key] ?? key, text: signed(amount), main: key === main }));
+    .map(([key, amount]) => ({ key, amount, label: key === 'money' ? '' : SHORT[key] ?? key, text: signedFor(key, amount), main: key === main }));
 }
 
 // What an activity gives (with its money), from activityInfo().
 export function gainsOf(a) {
   const list = gainList(a.act.gain, a.act.rolled ? a.act.main : null);
-  if (a.money) list.push({ key: 'money', amount: a.money, label: 'Money', text: signed(a.money), main: false });
+  if (a.money) list.push({ key: 'money', amount: a.money, label: '', text: signedMoney(a.money), main: false });
   return list;
 }
 
-// Small chips: [icon +2 Grades]
+// Small chips: [icon +2 Coursework]
 export function gainChips(list) {
   return list
     .map((g) => `<span class="gchip ${g.amount < 0 ? 'is-neg' : ''}">${icon(GAIN_ICON[g.key])}<b>${g.text}</b> ${g.label}</span>`)

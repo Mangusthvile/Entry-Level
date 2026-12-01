@@ -113,7 +113,8 @@ export function createFight(s, bossId, { rng = Math.random } = {}) {
       health: hp.health,
       maxHealth: hp.health,
       charge: 0,
-      interval: data.fight.bossInterval,
+      // Adaptability makes the other side's bar fill more slowly (TEMPORARY until 1.6).
+      interval: data.fight.bossInterval * pct(attributePct(s.stats, 'adaptability')),
       next: null, // the attack it is charging
       uses: {}, // attack id -> times used (for Crunch)
     },
@@ -143,6 +144,22 @@ function pickNextAttack(f) {
 const pct = (n) => 1 + n / 100;
 const round = (n) => Math.round(n);
 
+// TEMPORARY (until Version 1.6): the percentage an attribute gives in a fight,
+// per point and capped (data/stats.js ATTRIBUTE_BATTLE). 0 if it has none.
+function attributePct(stats, key) {
+  const rule = data.attributeBattle[key];
+  if (!rule) return 0;
+  return Math.min(rule.cap, rule.pct * (stats[key] ?? 0));
+}
+
+// The base of an ability's hit: base + per x stat, plus any extra attributes
+// (Show Portfolio adds 0.5 x Creativity).
+function baseDamage(f, d) {
+  let damage = d.base + d.per * statValue(f, d.stat);
+  for (const [key, per] of Object.entries(d.plus ?? {})) damage += per * statValue(f, key);
+  return damage;
+}
+
 function abilityById(id) {
   return byId(data.abilities, id);
 }
@@ -157,6 +174,8 @@ function sideMultipliers(f) {
   if (f.has.has('realExperience')) {
     out.push({ label: 'Real Experience', x: pct(abilityById('realExperience').effect.damageBonusPct) });
   }
+  const exp = attributePct(f.stats, 'experience');
+  if (exp) out.push({ label: 'Experience', x: pct(exp) });
   for (const b of f.bonuses) {
     if (b.damageBonusPct && (!b.bosses || b.bosses.includes(f.boss.id))) {
       out.push({ label: b.label, x: pct(b.damageBonusPct) });
@@ -183,8 +202,7 @@ export function previewPlayerHit(f) {
       ? portfolio
       : abilityById('writeCode');
 
-  const d = ability.damage;
-  let damage = d.base + d.per * statValue(f, d.stat);
+  let damage = baseDamage(f, ability.damage);
   const parts = [];
 
   if (f.botActive) {
@@ -208,8 +226,7 @@ export function previewPlayerHit(f) {
 
 export function previewTeammateHit(f) {
   const ability = abilityById('teammate');
-  const d = ability.damage;
-  let damage = d.base + d.per * statValue(f, d.stat);
+  let damage = baseDamage(f, ability.damage);
   const parts = [];
   for (const b of f.bonuses) {
     if (b.teammateDamagePct) parts.push({ label: b.label, x: pct(b.teammateDamagePct) });
@@ -246,6 +263,8 @@ export function previewBossHit(f, attack = f.foe.next) {
       parts.push({ label: `being ${b.label}`, x: pct(b.damageTakenPct) });
     }
   }
+  const disc = attributePct(f.stats, 'discipline');
+  if (disc) parts.push({ label: 'Discipline', x: pct(-disc) });
   for (const p of parts) if (p.add) damage += p.add;
   for (const p of parts) if (p.x) damage *= p.x;
   return { attack, damage: round(damage), heal: 0, parts };

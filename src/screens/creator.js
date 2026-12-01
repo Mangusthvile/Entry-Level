@@ -21,7 +21,7 @@ import { youCard } from '../ui/youPanel.js';
 import { avatarPage, paintAvatar, avatarClick, avatarColourDrag, newAvatarUi } from './creatorAvatar.js';
 import { onPortraitsReady, portraitsReady } from '../ui/portrait.js';
 import { icon } from '../ui/icons.js';
-import { formatEffect, signed, escapeHtml } from '../ui/format.js';
+import { formatEffect, signed, signedMoney, moneyText, escapeHtml } from '../ui/format.js';
 import { data, byId } from '../data/index.js';
 import { DEFAULT_CHOICES } from '../state.js';
 import {
@@ -226,8 +226,8 @@ const PAGES = {
           <span class="cr__big">${f.name}</span>
           <span class="cr__desc">${f.description}</span>
           <span class="cr__nums">
-            <span><b>${f.startMoney}</b>money now</span>
-            <span><b>${signed(f.moneyPerYear)}</b>a year</span>
+            <span><b>${moneyText(f.startMoney)}</b>money now</span>
+            <span><b>${signedMoney(f.moneyPerYear)}</b>a year</span>
             <span><b>${f.freeTime}</b>free time</span>
           </span>
           <span class="cr__job">${jobNote(f) || 'No job needed.'}</span>

@@ -18,3 +18,7 @@ public/assets/sfx/*.mp3
 # Portrait parts: lyime's licence forbids sharing the assets, so `npm run portraits`
 # unpacks them from assets-src/ on each computer (scripts/build-portraits.js)
 public/assets/portrait/
+
+# The two original papers (read by Claude for the facts). Kept out of the public
+# repository on purpose: they are the author's essays and include an interview.
+docs/sources/

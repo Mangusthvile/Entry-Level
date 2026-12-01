@@ -15,6 +15,8 @@
 */
 
 import { data, byId } from '../data/index.js';
+import { record, recordAttributeGains } from './score.js';
+import { moneyText } from '../ui/format.js';
 import { personalityType } from '../state.js';
 
 // ---------------------------------------------------------------- small helpers
@@ -69,7 +71,7 @@ export function diceResult(die) {
   return data.dice.results.find((r) => die >= r.min && die <= r.max);
 }
 
-// Add an effect ({ skill: 1, maxEnergy: -3 }) to the state.
+// Add an effect ({ knowledge: 1, maxEnergy: -3 }) to the state.
 // Nothing goes below 0. During college Energy is always full, so a change to
 // Max Energy moves Energy with it. Returns what was actually added.
 export function applyEffect(s, effect) {
@@ -86,7 +88,7 @@ export function applyEffect(s, effect) {
 
 // ---------------------------------------------------------------- internships
 
-// Portfolio + Network decides the offer. Returns the INTERNSHIP.offers entry plus the score.
+// Projects + Charisma decides the offer. Returns the INTERNSHIP.offers entry plus the score.
 export function internshipOffer(s) {
   const score = data.internship.scoreStats.reduce((sum, key) => sum + valueOf(s, key), 0);
   const offer = data.internship.offers.find((o) => score >= o.minScore);
@@ -128,6 +130,8 @@ export function finishYear(s) {
   const c = s.college;
   if (c.year >= data.college.years) {
     s.phase = 'graduation';
+    record(s, 'graduated');
+    if (s.counters.grades < data.college.probationBelowGrades) record(s, 'graduatedPoorStanding');
     return { graduated: true };
   }
   c.year += 1;
@@ -209,6 +213,15 @@ export function doActivity(s, activityId, rng = Math.random) {
   if (status.money) effect.money = status.money;
   const applied = applyEffect(s, effect);
 
+  // The score ledger (engine/score.js): what this activity will be worth in 1.8.
+  record(s, 'activityDone', act.name);
+  recordAttributeGains(s, applied, act.name);
+  if (act.id === 'classes' && kept === data.dice.sides) record(s, 'classExcellent', act.name);
+  if (act.id === 'classes' && kept === 1) record(s, 'classFailed', act.name);
+  if (act.id === 'personalProject') record(s, 'projectDone');
+  if (act.id === 'shipIt') record(s, 'projectShipped');
+  if (act.id === 'internship') record(s, 'internshipDone', status.offer?.label ?? '');
+
   const done = {
     year: c.year,
     kind: 'activity',
@@ -261,7 +274,7 @@ export function eventChoiceStatus(s, ev, index) {
     ignored,
     roll: choice.roll ?? null,
     ok,
-    why: ok ? '' : `Needs ${-money} money (you have ${s.stats.money})`,
+    why: ok ? '' : `Needs ${moneyText(-money)} (you have ${moneyText(s.stats.money)})`,
   };
 }
 
@@ -278,6 +291,8 @@ export function chooseEvent(s, ev, index, rng = Math.random) {
   }
   const applied = success ? applyEffect(s, st.effect) : {};
   s.college.eventDone = true;
+  record(s, 'eventAnswered', ev.name);
+  recordAttributeGains(s, applied, ev.name);
 
   const out = {
     year: s.college.year,
@@ -312,13 +327,13 @@ export function buildStatus(s) {
   });
 }
 
-// Penalties that apply right now (Academic Probation if Grades are below 4).
+// Penalties that apply right now (Academic Probation if Coursework is below 4).
 export function penaltyStatus(s) {
   const below = data.college.probationBelowGrades;
   return data.penalties.map((p) => ({
     penalty: p,
-    active: p.id === 'academicProbation' ? s.stats.grades < below : false,
-    have: s.stats.grades,
+    active: p.id === 'academicProbation' ? s.counters.grades < below : false,
+    have: s.counters.grades,
     need: below,
   }));
 }

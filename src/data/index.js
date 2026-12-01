@@ -7,7 +7,11 @@
   No browser code anywhere in src/data/: the Stage 4 simulator imports it from Node.
 */
 
-import { STATS, MAX_ENERGY, COUNTERS, STARTING_STATS } from './stats.js';
+import {
+  STATS, ATTRIBUTES, RESOURCES, MAX_ENERGY, COUNTERS, STARTING_STATS, STARTING_COUNTERS,
+  ATTRIBUTE_BATTLE, MONEY_UNIT,
+} from './stats.js';
+import { SCORE_LINES } from './score.js';
 import { INTERESTS, FINANCE_TIERS, PERSONALITY_AXES, PERSONALITY_GROUPS, PERSONALITY_TYPES } from './creator.js';
 import { COLLEGE, DICE, ACTIVITIES, INTERNSHIP } from './college.js';
 import { ABILITIES, PENALTIES } from './abilities.js';
@@ -20,10 +24,16 @@ import { SOURCES, FACTS } from './facts.js';
 import { CREDITS } from './credits.js';
 
 export const data = {
-  stats: STATS,
+  stats: STATS, // the six attributes, then money and energy
+  attributes: ATTRIBUTES,
+  resources: RESOURCES,
   maxEnergy: MAX_ENERGY,
   counters: COUNTERS,
   startingStats: STARTING_STATS,
+  startingCounters: STARTING_COUNTERS,
+  attributeBattle: ATTRIBUTE_BATTLE, // TEMPORARY until Version 1.6
+  moneyUnit: MONEY_UNIT,
+  scoreLines: SCORE_LINES,
 
   interests: INTERESTS,
   financeTiers: FINANCE_TIERS,

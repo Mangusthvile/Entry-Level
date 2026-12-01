@@ -21,7 +21,7 @@ import { state } from '../state.js';
 import * as college from '../engine/college.js';
 import { renderWatch, openWatchEvent, dockWatch } from './watch.js';
 import { rollDice } from './collegeParts.js';
-import { formatEffect } from './format.js';
+import { formatEffect, signedMoney } from './format.js';
 
 export function mountCollege(root, { render, bind, onGraduate }) {
   const s = state;
@@ -140,6 +140,6 @@ export function replyText(st) {
 // "Year 2 begins: your job paid +3 money."
 export function newsText(news) {
   return (news ?? [])
-    .map((n) => (n.kind === 'job' ? `Your job paid +${n.money} money` : `Yearly money +${n.money}`))
+    .map((n) => (n.kind === 'job' ? `Your job paid ${signedMoney(n.money)}` : `Yearly money ${signedMoney(n.money)}`))
     .join('. ');
 }

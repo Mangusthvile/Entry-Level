@@ -271,7 +271,7 @@ export const dataViewerScreen = {
               </div>
               <div class="row">
                 <span class="muted">Poke the state:</span>
-                <button class="btn btn--sm" data-action="skill">+1 Skill</button>
+                <button class="btn btn--sm" data-action="knowledge">+1 Knowledge</button>
                 <button class="btn btn--sm" data-action="ai">+1 AI shortcut</button>
                 <button class="btn btn--sm btn--danger" data-action="hurt">-10 Energy</button>
               </div>
@@ -368,7 +368,7 @@ export const dataViewerScreen = {
       $('[data-field="name"]').value = pick.name;
       drawBuilder();
     });
-    on('skill', () => (state.stats.skill += 1));
+    on('knowledge', () => (state.stats.knowledge += 1));
     on('ai', () => (state.counters.aiShortcuts += 1));
     on('hurt', () => (state.stats.energy = Math.max(0, state.stats.energy - 10)));
 

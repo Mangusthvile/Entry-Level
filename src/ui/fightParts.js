@@ -71,14 +71,16 @@ export function abilityView(f, s, ab) {
   if (ab.damage) {
     const hit = previewAbility(f, ab.id);
     const d = ab.damage;
-    const raw = d.base + d.per * valueOf(s, d.stat);
+    const plus = Object.entries(d.plus ?? {});
+    const raw = d.base + d.per * valueOf(s, d.stat) + plus.reduce((sum, [k, per]) => sum + per * valueOf(s, k), 0);
+    const plusText = plus.map(([k, per]) => ` + ${per} x ${label(k)} ${valueOf(s, k)}`).join('');
     const why = hit.parts.length ? `, then ${partsText(hit.parts)}` : '';
     return {
       ab,
       unlocked,
       kind: 'attack',
       badge: `+${hit.damage}`,
-      tip: `${ab.name}. ${ab.text} Now: ${d.base} + ${d.per} x ${label(d.stat)} ${valueOf(s, d.stat)} = ${num(raw)}${why}: +${hit.damage} ${data.scenes[f.boss.id].meter}.`,
+      tip: `${ab.name}. ${ab.text} Now: ${d.base} + ${d.per} x ${label(d.stat)} ${valueOf(s, d.stat)}${plusText} = ${num(raw)}${why}: +${hit.damage} ${data.scenes[f.boss.id].meter}.`,
     };
   }
   const e = ab.effect;

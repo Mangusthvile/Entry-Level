@@ -15,7 +15,7 @@ import { showScreen } from '../ui/router.js';
 import { escapeHtml } from '../ui/format.js';
 
 const h = escapeHtml;
-const GROUPS = ['Art', 'Characters', 'Sound', 'Fonts', 'Icons']; // "Game" goes in the header
+const GROUPS = ['Art', 'Characters', 'Sound', 'Fonts', 'Icons', 'Research']; // "Game" goes in the header
 
 const byGroup = (g) => data.credits.filter((c) => c.group === g);
 

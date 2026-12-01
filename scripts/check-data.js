@@ -19,6 +19,8 @@ import * as battle from '../src/engine/battle.js';
 import * as career from '../src/engine/career.js';
 import { makeRng } from '../src/engine/rng.js';
 import { whyFor } from '../src/engine/why.js';
+import * as resources from '../src/engine/resources.js';
+import { moneyText, signedMoney } from '../src/ui/format.js';
 
 let failures = 0;
 let warnings = 0;
@@ -195,7 +197,8 @@ check('Every id is unique within its list', [
   const p = [];
   for (const a of [...data.abilities, ...data.penalties]) {
     p.push(...badKeys(a.requires, requireKeys, `ability ${a.id} requires`));
-    if (a.damage && !statKeys.has(a.damage.stat)) p.push(`ability ${a.id}: damage stat "${a.damage.stat}" isn't a stat`);
+    if (a.damage && !requireKeys.has(a.damage.stat)) p.push(`ability ${a.id}: damage stat "${a.damage.stat}" isn't a stat or counter`);
+    for (const k of Object.keys(a.damage?.plus ?? {})) if (!statKeys.has(k)) p.push(`ability ${a.id}: damage plus "${k}" isn't a stat`);
     for (const b of a.effect.bosses ?? []) {
       if (!bossIds.has(b)) p.push(`${a.id}: boss "${b}" doesn't exist`);
     }
@@ -317,8 +320,13 @@ check('Every id is unique within its list', [
   }
   const games = createState({ interest: 'games' });
   const software = createState({ interest: 'software' });
-  if (games.stats.portfolio !== 1 || games.stats.skill !== 1) p.push('Games should start Skill 1, Portfolio 1');
-  if (software.stats.portfolio !== 0 || software.stats.skill !== 2) p.push('Software should start Skill 2, Portfolio 0');
+  if (games.stats.creativity !== 1 || games.stats.knowledge !== 1) p.push('Games should start Knowledge 1, Creativity 1');
+  if (software.stats.creativity !== 0 || software.stats.knowledge !== 2) p.push('Software should start Knowledge 2, Creativity 0');
+  for (const r of [games, software]) {
+    for (const a of data.attributes) if (!(a.key in r.stats)) p.push(`a new run has no ${a.label}`);
+    if (r.counters.grades !== 1 || r.counters.projects !== 0) p.push('a new run should start with Coursework 1 and Projects 0');
+    if (!Array.isArray(r.score) || r.score.length) p.push('a new run should start with an empty score ledger');
+  }
   const code = personalityCode(createState({ personality: { EI: 'E', SN: 'S', TF: 'F', JP: 'P' } }));
   if (code !== 'ESFP') p.push(`personality code came out "${code}"`);
   for (const t of data.personalityTypes) {
@@ -354,19 +362,22 @@ check('Every id is unique within its list', [
   // A flop takes 1 off the main gain. ISTJ rolls twice on Classes and keeps the better.
   const r1 = college.doActivity(poor, 'classes', loaded(1, 1));
   if (r1.dice.length !== 2) p.push('ISTJ should roll two dice on Classes');
-  if (poor.stats.grades !== 2) p.push(`Classes with a flop should give Grades +1 (Grades is ${poor.stats.grades})`);
+  if (poor.counters.grades !== 2) p.push(`Classes with a flop should give Coursework +1 (it is ${poor.counters.grades})`);
+  if (poor.stats.knowledge !== 2) p.push(`Classes should give Knowledge +1 (it is ${poor.stats.knowledge})`);
+  if (!poor.score.some((l) => l.id === 'activityDone') || !poor.score.some((l) => l.id === 'attributeUp')) p.push('Classes should write activity and attribute lines to the score ledger');
   if (college.activityStatus(poor, byId(data.activities, 'classes')).ok) p.push('Classes could be taken twice in one year');
   if (college.activityStatus(poor, byId(data.activities, 'internship')).ok) p.push('Internship was open in year 1');
 
-  // Ship It opens in the same year once a Personal Project brings Portfolio to 3.
+  // Ship It opens in the same year once a Personal Project that went great brings Projects to 3.
   const games = start({ interest: 'games', personality: lettersFromCode('ENFP') });
   const ship = byId(data.activities, 'shipIt');
-  if (college.activityStatus(games, ship).ok) p.push('Ship It was open with Portfolio 1');
-  college.doActivity(games, 'personalProject', loaded(4));
-  if (!college.activityStatus(games, ship).ok) p.push('Ship It stayed locked at Portfolio 3');
+  if (college.activityStatus(games, ship).ok) p.push('Ship It was open with Projects 0');
+  college.doActivity(games, 'personalProject', loaded(6));
+  if (!college.activityStatus(games, ship).ok) p.push('Ship It stayed locked at Projects 3');
   const shipped = college.doActivity(games, 'shipIt', loaded(1, 1));
-  if (shipped.effect.portfolio !== 0) p.push('a flop on Ship It should give Portfolio +0, not below');
-  if (shipped.effect.users !== 1) p.push('Ship It always gives Users +1 (the dice change Portfolio)');
+  if (shipped.effect.projects !== 0) p.push('a flop on Ship It should give Projects +0, not below');
+  if (shipped.effect.users !== 1) p.push('Ship It always gives Users +1 (the dice change Projects)');
+  if (!games.score.some((l) => l.id === 'projectShipped')) p.push('Ship It should write projectShipped to the score ledger');
 
   // P types ignore the bad side of events.
   const laptop = byId(data.collegeEvents, 'laptopDies');
@@ -414,12 +425,12 @@ check('Every id is unique within its list', [
   const expect = (what, got, want) => {
     if (got !== want) p.push(`${what}: got ${got}, expected ${want}`);
   };
-  // A character with exactly these stats, ready to fight. Grades 5 so there is
+  // A character with exactly these stats, ready to fight. Coursework 5 so there is
   // no Academic Probation unless a check asks for it. ISFP: no Thinking bonus,
   // no Judging bonus, so the plain numbers show.
   const hero = (stats = {}, type = 'ISFP', items = []) => {
     const s = createState({ personality: lettersFromCode(type) });
-    Object.assign(s.stats, { grades: 5 });
+    s.counters.grades = 5;
     for (const [k, v] of Object.entries(stats)) (k in s.counters ? s.counters : s.stats)[k] = v;
     s.stats.energy = s.stats.maxEnergy;
     s.career.items = items;
@@ -429,38 +440,52 @@ check('Every id is unique within its list', [
   const always = (n) => () => n; // loaded "dice" for the boss's attack pick
   const playerLines = (f) => f.log.filter((l) => l.side === 'player');
 
-  // Write Code: 3 + 1.2 x Skill. Skill 5 = 9.
-  let f = battle.createFight(hero({ skill: 5 }), 'jobHunt');
-  expect('Write Code at Skill 5', battle.previewPlayerHit(f).damage, 9);
+  // Write Code: 3 + 1.2 x Knowledge. Knowledge 5 = 9.
+  let f = battle.createFight(hero({ knowledge: 5 }), 'jobHunt');
+  expect('Write Code at Knowledge 5', battle.previewPlayerHit(f).damage, 9);
 
   // Show Portfolio on the 3rd action: (4 + 1.6 x 4) x 1.5 weak spot = 15.6 -> 16.
-  f = battle.createFight(hero({ skill: 5, portfolio: 4 }), 'jobHunt');
+  f = battle.createFight(hero({ knowledge: 5, projects: 4 }), 'jobHunt');
   battle.advance(f, 6);
   const pl = playerLines(f);
   expect('Actions 1 and 2 are Write Code', `${pl[0]?.source},${pl[1]?.source}`, 'writeCode,writeCode');
   expect('Action 3 is Show Portfolio', pl[2]?.source, 'showPortfolio');
-  expect('Show Portfolio at Portfolio 4 on The Job Hunt', pl[2]?.amount, 16);
+  expect('Show Portfolio at Projects 4 on The Job Hunt', pl[2]?.amount, 16);
 
   // Real Experience: 9 x 1.15 x 2 = 20.7 -> 21 first, then 9 x 1.15 = 10.35 -> 10.
-  f = battle.createFight(hero({ skill: 5, internships: 1 }), 'jobHunt');
+  f = battle.createFight(hero({ knowledge: 5, internships: 1 }), 'jobHunt');
   battle.advance(f, 4);
   expect('Real Experience first hit', playerLines(f)[0]?.amount, 21);
   expect('Real Experience second hit', playerLines(f)[1]?.amount, 10);
 
-  // User Feedback: +0, +1, +2 ... capped at +8. Skill 0: Write Code 3.
-  f = battle.createFight(hero({ skill: 0, users: 1, maxEnergy: 999 }), 'jobHunt');
+  // User Feedback: +0, +1, +2 ... capped at +8. Knowledge 0: Write Code 3.
+  f = battle.createFight(hero({ knowledge: 0, users: 1, maxEnergy: 999 }), 'jobHunt');
   battle.advance(f, 22);
   expect('User Feedback hits 1, 2, 10, 11', playerLines(f).filter((_, i) => [0, 1, 9, 10].includes(i)).map((l) => l.amount).join(','), '3,4,11,11');
 
   // Boss health: Referral -25%, Probation +30%, both add up to +5%.
   expect('Job Hunt base health', battle.createFight(hero(), 'jobHunt').foe.health, 800);
-  expect('Job Hunt with Referral', battle.createFight(hero({ network: 6 }), 'jobHunt').foe.health, 600);
+  expect('Job Hunt with Referral', battle.createFight(hero({ charisma: 6 }), 'jobHunt').foe.health, 600);
   expect('Job Hunt on Probation', battle.createFight(hero({ grades: 3 }), 'jobHunt').foe.health, 1040);
-  expect('Job Hunt with both', battle.createFight(hero({ network: 6, grades: 3 }), 'jobHunt').foe.health, 840);
-  expect('Referral does not touch boss 3', battle.createFight(hero({ network: 6 }), 'legacyCodebase').foe.health, 1000);
+  expect('Job Hunt with both', battle.createFight(hero({ charisma: 6, grades: 3 }), 'jobHunt').foe.health, 840);
+  expect('Referral does not touch boss 3', battle.createFight(hero({ charisma: 6 }), 'legacyCodebase').foe.health, 1000);
+
+  // The new attributes in a fight (TEMPORARY until 1.6). Show Portfolio adds 0.5 x Creativity:
+  // (4 + 1.6 x 4 + 0.5 x 4) x 1.5 = 18.6 -> 19.
+  f = battle.createFight(hero({ knowledge: 5, projects: 4, creativity: 4 }), 'jobHunt');
+  battle.advance(f, 6.01);
+  expect('Show Portfolio with Creativity 4', playerLines(f)[2]?.amount, 19);
+  // Experience +1.5% a point: Write Code at Knowledge 10 (15) x 1.15 = 17.25 -> 17.
+  expect('Write Code with Experience 10', battle.previewPlayerHit(battle.createFight(hero({ knowledge: 10, experience: 10 }), 'jobHunt')).damage, 17);
+  // Discipline -1.5% a point: Entry Level 8 x 0.85 = 6.8 -> 7; capped at 30%: 8 x 0.7 = 5.6 -> 6.
+  const entry = byId(data.bosses, 'jobHunt').attacks[1];
+  expect('Entry Level with Discipline 10', battle.previewBossHit(battle.createFight(hero({ discipline: 10 }), 'jobHunt'), entry).damage, 7);
+  expect('Discipline caps at 30%', battle.previewBossHit(battle.createFight(hero({ discipline: 40 }), 'jobHunt'), entry).damage, 6);
+  // Adaptability +1.5% a point on the other side's interval: 4.0 s x 1.15 = 4.6 s.
+  expect('Boss interval with Adaptability 10', battle.createFight(hero({ adaptability: 10 }), 'jobHunt').foe.interval, data.fight.bossInterval * 1.15);
 
   // Explain Your Code: 6 + 4 per AI shortcut, then Boilerplate Bot is off. The boss acts at 4 s.
-  f = battle.createFight(hero({ skill: 5, aiShortcuts: 2 }), 'techInterview', { rng: always(0.99) });
+  f = battle.createFight(hero({ knowledge: 5, aiShortcuts: 2 }), 'techInterview', { rng: always(0.99) });
   expect('Write Code with Bot (2 shortcuts), weak spot', battle.previewPlayerHit(f).damage, 16); // (9 + 4) x 1.25 = 16.25
   battle.advance(f, 4);
   const explain = f.log.find((l) => l.source === 'explainYourCode' && l.kind === 'hit');
@@ -482,14 +507,14 @@ check('Every id is unique within its list', [
     expect(`Crunch x3 as ${type}`, f.log.filter((l) => l.source === 'crunch').map((l) => l.amount).join(','), want);
   }
 
-  // Teammate: first hit at 3.2 s. Clubs 2, Network 0: 2 damage. Feeling +25%, Network 5: (2 + 4) x 1.25 = 7.5 -> 8.
+  // Teammate: first hit at 3.2 s. Clubs 2, Charisma 0: 2 damage. Feeling +25%, Charisma 5: (2 + 4) x 1.25 = 7.5 -> 8.
   f = battle.createFight(hero({ clubs: 2 }, 'ISTP'), 'jobHunt');
   battle.advance(f, 3.2);
   const mate = f.log.find((l) => l.side === 'teammate');
   expect('Teammate first hit time', mate?.t, 3.2);
-  expect('Teammate damage at Network 0', mate?.amount, 2);
-  f = battle.createFight(hero({ clubs: 2, network: 5 }, 'ISFP'), 'jobHunt');
-  expect('Teammate with Feeling at Network 5', battle.previewTeammateHit(f).damage, 8);
+  expect('Teammate damage at Charisma 0', mate?.amount, 2);
+  f = battle.createFight(hero({ clubs: 2, charisma: 5 }, 'ISFP'), 'jobHunt');
+  expect('Teammate with Feeling at Charisma 5', battle.previewTeammateHit(f).damage, 8);
 
   // Items.
   f = battle.createFight(hero({ maxEnergy: 999 }, 'ISFP', ['coffee']), 'jobHunt');
@@ -510,14 +535,14 @@ check('Every id is unique within its list', [
   expect('Day Off never goes over max Energy', f.player.energy, 60);
 
   // Ties: at 16 s you, your Teammate and the boss all act. You go first, the boss last.
-  f = battle.createFight(hero({ skill: 0, clubs: 2, maxEnergy: 999 }), 'deadline', { rng: always(0.99) });
+  f = battle.createFight(hero({ knowledge: 0, clubs: 2, maxEnergy: 999 }), 'deadline', { rng: always(0.99) });
   battle.advance(f, 16);
   expect('Tie at 16 s', f.log.filter((l) => l.t === 16).map((l) => l.side).join(','), 'player,teammate,boss');
 
   // The step size doesn't change the result.
-  const big = battle.createFight(hero({ skill: 6, portfolio: 5, clubs: 2, network: 4 }), 'deadline', { rng: makeRng(9) });
+  const big = battle.createFight(hero({ knowledge: 6, projects: 5, clubs: 2, charisma: 4 }), 'deadline', { rng: makeRng(9) });
   battle.runToEnd(big);
-  const small = battle.createFight(hero({ skill: 6, portfolio: 5, clubs: 2, network: 4 }), 'deadline', { rng: makeRng(9) });
+  const small = battle.createFight(hero({ knowledge: 6, projects: 5, clubs: 2, charisma: 4 }), 'deadline', { rng: makeRng(9) });
   while (!small.over) battle.advance(small, 1 / 60);
   expect('Same fight in one step and in 1/60 s steps', JSON.stringify(small.log), JSON.stringify(big.log));
 
@@ -525,7 +550,7 @@ check('Every id is unique within its list', [
   expect('Stars', [45, 44, 20, 19, 1].map((e) => battle.starsFor(e, 100)).join(','), '3,2,2,1,1');
 
   // After a win: 40% Energy back (of max), +3 money, next boss.
-  const s = hero({ skill: 30 });
+  const s = hero({ knowledge: 30 });
   f = battle.createFight(s, 'jobHunt', { rng: always(0) });
   battle.runToEnd(f);
   const energyLeft = f.player.energy;
@@ -549,7 +574,7 @@ check('Every id is unique within its list', [
   for (let n = 0; n < 2000; n++) {
     const r = (max) => Math.floor(rng() * (max + 1));
     const h = hero(
-      { skill: r(12), portfolio: r(10), network: r(10), grades: r(10), maxEnergy: 50 + r(40), clubs: r(3), internships: r(1), users: r(2), aiShortcuts: r(4) },
+      { knowledge: r(12), projects: r(10), charisma: r(10), grades: r(10), experience: r(8), discipline: r(8), creativity: r(8), adaptability: r(8), maxEnergy: 50 + r(40), clubs: r(3), internships: r(1), users: r(2), aiShortcuts: r(4) },
       data.personalityTypes[n % 16].code,
       ['coffee', 'rubberDuck', 'mentorCall'].slice(0, r(3)),
     );
@@ -567,6 +592,52 @@ check('Every id is unique within its list', [
   }
 
   check('Fight rules: exact-number checks, plus 2000 random fights and their "why" cards', [...new Set(p)]);
+}
+
+// ---------------------------------------------------------------- resources (Version 1.1)
+// Money trouble only comes from a REQUIRED payment that can't be made; family
+// helps a limited number of times by finances; the 1% never run out.
+{
+  const p = [];
+  const run = (finance, money) => {
+    const s = createState({ finance });
+    s.stats.money = money;
+    return s;
+  };
+  // Enough money: pays, no help used.
+  let s = run('middleClass', 5);
+  let r = resources.payRequired(s, 3, 'test');
+  if (!r.paid || r.helped || s.stats.money !== 2) p.push('paying 3 from 5 should leave 2 with no help');
+  // Short: Middle Class family covers the gap plus 2 more, twice; the third time the run ends.
+  s = run('middleClass', 1);
+  r = resources.payRequired(s, 3, 'test');
+  if (!r.paid || r.helped !== 4 || s.stats.money !== 2) p.push(`Middle Class help should cover 2 short + 2 more (money ${s.stats.money})`);
+  s.stats.money = 0;
+  resources.payRequired(s, 3, 'test');
+  s.stats.money = 0;
+  r = resources.payRequired(s, 3, 'test');
+  if (r.paid || !s.brokeOut) p.push('Middle Class should run out of help after 2 times');
+  if (!s.score.some((l) => l.id === 'financialMiss')) p.push('running out should write financialMiss to the score ledger');
+  // Poor: no help at all.
+  s = run('poor', 0);
+  r = resources.payRequired(s, 1, 'test');
+  if (r.paid || !s.brokeOut) p.push('Poor has no family help: a missed payment ends the run');
+  // 1%: never runs out.
+  s = run('onePercent', 0);
+  for (let i = 0; i < 20; i++) { s.stats.money = 0; resources.payRequired(s, 5, 'test'); }
+  if (s.brokeOut) p.push('the 1% should never run out of money');
+  for (const tier of data.financeTiers) {
+    if (!tier.familyHelp) p.push(`${tier.id}: no familyHelp`);
+  }
+  // Energy at 0 outside a fight means rest first.
+  s = createState();
+  s.stats.energy = 0;
+  if (!resources.mustRest(s)) p.push('0 Energy should mean you must rest');
+  // Money on screen is in dollars.
+  if (moneyText(3) !== '$300' || moneyText(12) !== '$1.2K' || moneyText(40) !== '$4K' || signedMoney(-2) !== '-$200') {
+    p.push(`money text: ${moneyText(3)} ${moneyText(12)} ${moneyText(40)} ${signedMoney(-2)}`);
+  }
+  check('Resources: family help, running out of money, Energy and dollars', p);
 }
 
 // ---------------------------------------------------------------- where facts go

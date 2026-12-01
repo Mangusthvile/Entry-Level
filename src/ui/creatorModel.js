@@ -12,7 +12,7 @@
 
 import { data, byId } from '../data/index.js';
 import { createState, newRun, lettersFromCode, DEFAULT_CHOICES } from '../state.js';
-import { signed, statLabel } from './format.js';
+import { signed, signedMoney, moneyText, statLabel } from './format.js';
 import { STARTER_AVATAR } from '../data/avatars.js';
 
 export const NAME_MAX = 20;
@@ -79,6 +79,7 @@ export function statRows(d, stats = previewStats(d)) {
       value = `${stats.energy}/${stats.maxEnergy}`;
       why = 'everyone starts full';
     } else if (s.key === 'money') {
+      value = typeof value === 'number' ? moneyText(value) : value;
       why = finance ? `from ${finance.name}` : 'pick finances';
     } else {
       const base = data.startingStats[s.key] ?? 0;
@@ -104,8 +105,8 @@ export function yearRows(d) {
     {
       key: 'money',
       label: 'Money',
-      value: signed(f.moneyPerYear + (job?.money ?? 0)),
-      why: job ? `${signed(f.moneyPerYear)}, plus ${signed(job.money)} from your job` : 'from family or savings',
+      value: signedMoney(f.moneyPerYear + (job?.money ?? 0)),
+      why: job ? `${signedMoney(f.moneyPerYear)}, plus ${signedMoney(job.money)} from your job` : 'from family or savings',
     },
   ];
 }
@@ -113,7 +114,7 @@ export function yearRows(d) {
 // The finance card's job line, or '' for tiers without a job.
 export function jobNote(tier) {
   const job = tier.lockedJob;
-  return job ? `You also work a job. It takes ${job.time} more time each year and pays ${signed(job.money)} money.` : '';
+  return job ? `You also work a job. It takes ${job.time} more time each year and pays ${signedMoney(job.money)}.` : '';
 }
 
 // The five boss slots. Boss 5 is a list of both options until an interest is picked.

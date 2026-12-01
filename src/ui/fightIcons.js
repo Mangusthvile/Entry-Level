@@ -12,7 +12,9 @@ import { icon } from './icons.js';
 
 const NAMES = {
   // stats
-  skill: 'skill', portfolio: 'portfolio', network: 'network', grades: 'grades', energy: 'energy', money: 'money',
+  charisma: 'charisma', knowledge: 'knowledge', experience: 'experience', discipline: 'discipline',
+  creativity: 'creativity', adaptability: 'adaptability', projects: 'projects', grades: 'grades',
+  energy: 'energy', money: 'money',
   // everything else the fight shows
   info: 'info', skull: 'skull', lock: 'lock', boss: 'boss', avatar: 'user', star: 'star', clock: 'time',
   play: 'play', fast: 'fast-forward', skip: 'skip-forward', warning: 'alert', trophy: 'trophy',

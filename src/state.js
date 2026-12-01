@@ -11,7 +11,7 @@
     newRun({ name: 'Sam', interest: 'games', finance: 'middleClass',
              personality: { EI: 'I', SN: 'N', TF: 'T', JP: 'J' },
              avatar: { ... } });   // the portrait (data/avatars.js); left out = the starter one
-    state.stats.skill += 1;
+    state.stats.knowledge += 1;
 */
 
 import { data, byId } from './data/index.js';
@@ -39,9 +39,12 @@ export function createState(choices = {}) {
     ...data.startingStats,
     money: finance.startMoney,
   };
-  // Interest bonus: Games gives Portfolio +1, Software gives Skill +1.
+  // Hidden counters (data/stats.js COUNTERS), most starting at 0.
+  const counters = Object.fromEntries(data.counters.map((k) => [k.key, data.startingCounters[k.key] ?? 0]));
+  // Interest bonus: Games gives Creativity +1, Software gives Knowledge +1.
   for (const [key, amount] of Object.entries(interest.startBonus)) {
-    stats[key] += amount;
+    if (key in counters) counters[key] += amount;
+    else stats[key] += amount;
   }
   stats.energy = stats.maxEnergy;
 
@@ -60,8 +63,16 @@ export function createState(choices = {}) {
 
     stats,
 
-    // Hidden counters (data/stats.js COUNTERS).
-    counters: Object.fromEntries(data.counters.map((k) => [k.key, 0])),
+    counters,
+
+    // Money help from family (data/creator.js familyHelp): how many times it has
+    // been used, and whether the run ended because money ran out (engine/resources.js).
+    familyHelpUsed: 0,
+    brokeOut: false,
+
+    // The score ledger (engine/score.js): one line per thing that will earn or
+    // cost points. Version 1.8 gives the lines their points.
+    score: [],
 
     college: {
       year: 1,

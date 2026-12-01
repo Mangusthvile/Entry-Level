@@ -18,7 +18,7 @@
 
 import { data } from '../data/index.js';
 import { icon } from './icons.js';
-import { escapeHtml } from './format.js';
+import { escapeHtml, moneyText } from './format.js';
 import { ladderSteps } from './fightParts.js';
 
 const h = escapeHtml;
@@ -155,13 +155,13 @@ function shopBody(info) {
   return `
     ${head(info, 'Shop · does not use an action')}
     <p class="pp__about">${h(info.about)}</p>
-    <div class="pp__wallet"><span>${icon('money')} Money <b>${info.money}</b></span><span>Carrying <b>${info.carried.length} of ${info.max}</b></span></div>
+    <div class="pp__wallet"><span>${icon('money')} Money <b>${moneyText(info.money)}</b></span><span>Carrying <b>${info.carried.length} of ${info.max}</b></span></div>
     <ul class="pp__shop">
       ${info.items.map((row) => `
         <li class="${row.ok ? '' : 'is-off'}">
           <span class="pp__shopico">${icon(row.item.icon)}</span>
           <span class="pp__shoptxt"><b>${h(row.item.name)}</b><small>${h(row.ok ? row.item.text : row.why)}</small></span>
-          <button class="btn btn--sm" data-buy="${row.item.id}" ${row.ok ? '' : 'disabled'}>Buy · ${row.item.cost} ${icon('money')}</button>
+          <button class="btn btn--sm" data-buy="${row.item.id}" ${row.ok ? '' : 'disabled'}>Buy · ${moneyText(row.item.cost)}</button>
         </li>`).join('')}
     </ul>
     ${bagChips(info.carried, info.max)}

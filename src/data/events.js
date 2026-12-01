@@ -24,8 +24,8 @@ export const COLLEGE_EVENTS = [
     sender: "Your group", // DRAFT
     lead: "Four people, one project, and only you have opened the doc.", // DRAFT
     choices: [
-      { label: 'Carry the team', effect: { skill: 1, maxEnergy: -3 } },
-      { label: 'Split the work and communicate', effect: { network: 1 } },
+      { label: 'Carry the team', effect: { discipline: 1, maxEnergy: -3 } },
+      { label: 'Split the work and communicate', effect: { charisma: 1 } },
     ],
     fact: 'onetTeamwork', // PICK
   },
@@ -35,7 +35,7 @@ export const COLLEGE_EVENTS = [
     sender: "A friend", // DRAFT
     lead: "They want an app built. They can't pay, but it will be \"great exposure\".", // DRAFT
     choices: [
-      { label: "Build a friend's app for free", effect: { portfolio: 1, money: -1 } },
+      { label: "Build a friend's app for free", effect: { projects: 1, money: -1 } },
       { label: 'Pick up a shift instead', effect: { money: 2 } },
     ],
     fact: 'grayCurrentJobs', // PICK
@@ -47,7 +47,7 @@ export const COLLEGE_EVENTS = [
     lead: "The assignment is due at midnight and the AI could write it in a minute.", // DRAFT
     choices: [
       { label: 'Submit it', effect: { grades: 1, aiShortcuts: 1 } },
-      { label: 'Use it to learn, then write it yourself', effect: { skill: 1 } },
+      { label: 'Use it to learn, then write it yourself', effect: { knowledge: 1 } },
     ],
     fact: 'mockRusso', // PICK
   },
@@ -57,7 +57,7 @@ export const COLLEGE_EVENTS = [
     sender: "The quad", // DRAFT
     lead: "Fifty tables, free stickers, and someone is yelling about the AI Club.", // DRAFT
     choices: [
-      { label: 'Sign up for the AI Club', effect: { network: 1, clubs: 1 } },
+      { label: 'Sign up for the AI Club', effect: { charisma: 1, clubs: 1 } },
       { label: 'Walk past and go play games', effect: { maxEnergy: 3 } },
     ],
     fact: 'ryanAdvice', // PICK
@@ -68,7 +68,7 @@ export const COLLEGE_EVENTS = [
     sender: "Yourself", // DRAFT
     lead: "You copy the same thing by hand every week. There has to be a script for this.", // DRAFT
     choices: [
-      { label: 'Automate it', effect: { portfolio: 1, skill: 1, maxEnergy: -2 } },
+      { label: 'Automate it', effect: { projects: 1, creativity: 1, maxEnergy: -2 } },
       { label: 'Live with it', effect: {} },
     ],
     fact: 'ryanAdvice', // PICK
@@ -90,7 +90,7 @@ export const COLLEGE_EVENTS = [
     sender: "Your outbox", // DRAFT
     lead: "An alum works at your dream company. Their email is right there.", // DRAFT
     choices: [
-      { label: 'Message an alum', roll: { atLeast: 3 }, effect: { network: 2 } },
+      { label: 'Message an alum', roll: { atLeast: 3 }, effect: { charisma: 2 } },
       { label: "Don't bother", effect: {} },
     ],
     fact: 'ryanReachOut', // PICK
@@ -100,10 +100,10 @@ export const COLLEGE_EVENTS = [
     name: 'Your App Has a User',
     sender: "A stranger", // DRAFT
     lead: "Someone actually uses your app. They found a bug.", // DRAFT
-    needs: { portfolio: 2 },
+    needs: { projects: 2 },
     choices: [
       { label: 'Fix their bug and ask for feedback', effect: { users: 1 } },
-      { label: 'Start a shinier project', effect: { portfolio: 1 } },
+      { label: 'Start a shinier project', effect: { projects: 1 } },
     ],
     fact: 'ryanUserBase', // PICK
   },
@@ -127,7 +127,7 @@ export const CAREER_EVENTS = [
     sender: "A recruiter", // DRAFT
     lead: "Your inbox has nine messages about a \"rockstar ninja\" role. You are neither.", // DRAFT
     choices: [
-      { label: 'Reply politely', effect: { network: 1 } },
+      { label: 'Reply politely', effect: { charisma: 1 } },
       { label: 'Ignore it', effect: { energy: 5 } },
     ],
     fact: 'mearianDemonstrated', // PICK
@@ -139,7 +139,7 @@ export const CAREER_EVENTS = [
     lead: "Production is broken and the AI just wrote a fix in four seconds. Nobody has tested it.", // DRAFT
     choices: [
       { label: 'Ship the AI patch untested', effect: { energy: 8, aiShortcuts: 1 } },
-      { label: 'Write tests first', effect: { skill: 1, energy: -5 } },
+      { label: 'Write tests first', effect: { knowledge: 1, energy: -5 } },
     ],
     fact: 'mockRusso', // PICK
   },
@@ -149,7 +149,7 @@ export const CAREER_EVENTS = [
     sender: "The standup", // DRAFT
     lead: "The 15-minute standup is on minute 40. Someone is sharing their screen again.", // DRAFT
     choices: [
-      { label: 'Speak up to get it on track', effect: { network: 1 } },
+      { label: 'Speak up to get it on track', effect: { charisma: 1 } },
       { label: 'Zone out', effect: { energy: 5 } },
     ],
     fact: 'onetContact', // PICK
@@ -160,7 +160,7 @@ export const CAREER_EVENTS = [
     sender: "Your manager", // DRAFT
     lead: "The team is switching frameworks on Monday. You have one weekend.", // DRAFT
     choices: [
-      { label: 'Spend the weekend learning', effect: { skill: 1, energy: -5 } },
+      { label: 'Spend the weekend learning', effect: { adaptability: 1, energy: -5 } },
       { label: 'Rest', effect: { energy: 10 } },
     ],
     fact: 'ryanTools', // PICK
@@ -171,8 +171,8 @@ export const CAREER_EVENTS = [
     sender: "The producer", // DRAFT
     lead: "There is a spreadsheet. It has 40 tabs. It needs a developer.", // DRAFT
     choices: [
-      { label: 'Help balance the numbers', effect: { portfolio: 1 } },
-      { label: '"Not my job"', effect: { network: -1 } },
+      { label: 'Help balance the numbers', effect: { experience: 1 } },
+      { label: '"Not my job"', effect: { charisma: -1 } },
     ],
     fact: 'ghagJob', // PICK
   },
@@ -182,7 +182,7 @@ export const CAREER_EVENTS = [
     sender: "Group chat", // DRAFT
     lead: "Someone saw a calendar invite called \"Org Update\". Everyone is whispering.", // DRAFT
     choices: [
-      { label: 'Update your portfolio', effect: { portfolio: 1 } },
+      { label: 'Update your portfolio', effect: { projects: 1 } },
       { label: 'Doomscroll', effect: { energy: -5 } },
     ],
     fact: 'blsGrowth', // PICK
@@ -194,7 +194,7 @@ export const CAREER_EVENTS = [
     lead: "Review season. You can push for money or for a spotlight project.", // DRAFT
     choices: [
       { label: 'Negotiate', effect: { money: 3 } },
-      { label: 'Take the high-profile project', effect: { network: 1 } },
+      { label: 'Take the high-profile project', effect: { charisma: 1 } },
     ],
     fact: 'blsWages', // PICK
   },

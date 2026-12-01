@@ -7,7 +7,7 @@
     gain      effect when it goes fine (see creator.js for the effect format)
     main      which key in "gain" the dice change (rolled activities only)
     rolled    true = roll a d6 (see DICE)
-    needs     minimum stats or counters to pick it, e.g. { portfolio: 3 }
+    needs     minimum stats or counters to pick it, e.g. { projects: 3 }
     years     which years it is available (missing = every year)
     facts     fact ids shown with it (facts.js)
     icon      Lucide icon (src/ui/icons.js). Picked so no activity shares an icon
@@ -22,7 +22,7 @@ export const COLLEGE = {
   yearNames: ['Freshman', 'Sophomore', 'Junior', 'Senior'],
   oncePerYear: true, // each activity can be taken once per year
   eventsPerYear: 1,
-  // Graduating with Grades below this adds Academic Probation (abilities.js).
+  // Graduating with Coursework (the grades counter) below this adds Academic Probation (abilities.js).
   probationBelowGrades: 4,
 };
 
@@ -43,7 +43,7 @@ export const ACTIVITIES = [
     icon: 'notebook-pen',
     time: 2,
     money: 0,
-    gain: { grades: 2, skill: 1 },
+    gain: { grades: 2, knowledge: 1 },
     main: 'grades',
     rolled: true,
   },
@@ -53,8 +53,8 @@ export const ACTIVITIES = [
     icon: 'hammer',
     time: 2,
     money: 0,
-    gain: { portfolio: 2, skill: 1 },
-    main: 'portfolio',
+    gain: { projects: 2, knowledge: 1, creativity: 1 }, // Portfolio +2, Skill +1 before 1.1
+    main: 'projects',
     rolled: true,
   },
   {
@@ -64,14 +64,14 @@ export const ACTIVITIES = [
     icon: 'rocket',
     time: 2,
     money: 0,
-    gain: { users: 1, portfolio: 1, network: 1 },
-    // The dice change Portfolio, not Users: shipping always gets you a user.
+    gain: { users: 1, projects: 1, charisma: 1 },
+    // The dice change Projects (was Portfolio), not Users: shipping always gets you a user.
     // (Until Stage 7 a flop gave Users +0, which cost User Feedback for the
     // whole career on one roll and made Feeling types, who roll twice here,
     // much stronger than the others.)
-    main: 'portfolio',
+    main: 'projects',
     rolled: true,
-    needs: { portfolio: 3 },
+    needs: { projects: 3 },
   },
   {
     id: 'club',
@@ -79,8 +79,8 @@ export const ACTIVITIES = [
     icon: 'flag',
     time: 1,
     money: 0,
-    gain: { network: 1, clubs: 1 },
-    main: 'network',
+    gain: { charisma: 1, clubs: 1 },
+    main: 'charisma',
     rolled: true,
   },
   {
@@ -90,8 +90,8 @@ export const ACTIVITIES = [
     icon: 'mail',
     time: 1,
     money: 0,
-    gain: { network: 2 },
-    main: 'network',
+    gain: { charisma: 2 },
+    main: 'charisma',
     rolled: true,
   },
   {
@@ -100,8 +100,8 @@ export const ACTIVITIES = [
     icon: 'zap',
     time: 1,
     money: -1,
-    gain: { portfolio: 1, network: 1 },
-    main: 'portfolio',
+    gain: { projects: 1, charisma: 1, adaptability: 1 }, // Portfolio +1, Network +1 before 1.1
+    main: 'projects',
     rolled: true,
   },
   {
@@ -110,7 +110,7 @@ export const ACTIVITIES = [
     icon: 'hand-coins',
     time: 2,
     money: 3,
-    gain: {},
+    gain: { discipline: 1 },
     rolled: false,
   },
   {
@@ -139,7 +139,7 @@ export const ACTIVITIES = [
     icon: 'briefcase',
     time: 3,
     money: 0, // set by INTERNSHIP rules below
-    gain: { skill: 2, network: 1, portfolio: 1, internships: 1 },
+    gain: { knowledge: 2, experience: 2, charisma: 1, projects: 1, internships: 1 }, // Skill +2, Network +1, Portfolio +1 before 1.1
     rolled: false,
     years: [2, 3, 4],
     facts: ['grayCourseLoad', 'grayCurrentJobs', 'grayUnpaid'],
@@ -147,11 +147,11 @@ export const ACTIVITIES = [
 ];
 
 /*
-  Internship offers depend on Portfolio + Network. This is where the
+  Internship offers depend on Projects + Charisma (Portfolio + Network before Version 1.1). This is where the
   finance tier bites. Tiers are checked from the top; the first match wins.
 */
 export const INTERNSHIP = {
-  scoreStats: ['portfolio', 'network'],
+  scoreStats: ['projects', 'charisma'],
   offers: [
     { minScore: 8, offer: 'paid', label: 'Paid offer', money: 2 },
     { minScore: 5, offer: 'unpaid', label: 'Unpaid offer', money: -3 },

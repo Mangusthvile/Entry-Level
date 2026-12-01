@@ -16,6 +16,8 @@
 import { data, byId } from '../data/index.js';
 import { eventChoiceStatus, missing, rollDie } from './college.js';
 import { summary } from './battle.js';
+import { record, recordAttributeGains } from './score.js';
+import { moneyText } from '../ui/format.js';
 
 // Add an effect during the career. Energy stays between 1 and max Energy
 // (an event can't knock you out before a fight starts); nothing else goes below 0.
@@ -59,6 +61,8 @@ export function doPrepAction(s, actionId) {
   const { energyRestorePct, ...rest } = act.effect;
   const applied = energyRestorePct ? restorePct(s, energyRestorePct) : {};
   Object.assign(applied, applyCareerEffect(s, rest));
+  record(s, 'prepAction', act.name);
+  recordAttributeGains(s, applied, act.name);
   return { act, effect: applied };
 }
 
@@ -70,7 +74,7 @@ export function itemShopStatus(s, itemId) {
     return { item, ok: false, why: `You can carry ${data.shop.maxCarried}` };
   }
   if (s.stats.money < item.cost) {
-    return { item, ok: false, why: `Needs ${item.cost} money (you have ${s.stats.money})` };
+    return { item, ok: false, why: `Needs ${moneyText(item.cost)} (you have ${moneyText(s.stats.money)})` };
   }
   return { item, ok: true, why: '' };
 }
@@ -80,6 +84,7 @@ export function buyItem(s, itemId) {
   if (!st.ok) throw new Error(`Can't buy ${st.item.name}: ${st.why}`);
   s.stats.money -= st.item.cost;
   s.career.items.push(itemId);
+  record(s, 'itemBought', st.item.name);
   return st.item;
 }
 
@@ -111,6 +116,8 @@ export function chooseCareerEvent(s, ev, index, rng = Math.random) {
     success = die >= st.roll.atLeast;
   }
   const effect = success ? applyCareerEffect(s, st.effect) : {};
+  record(s, 'eventAnswered', ev.name);
+  recordAttributeGains(s, effect, ev.name);
   return { event: ev, choice: st.choice, index, die, success, effect, ignored: st.ignored, fact: ev.fact };
 }
 
@@ -130,14 +137,19 @@ export function finishFight(s, fight) {
   if (sum.result !== 'won') {
     s.career.lostTo = fight.boss.id;
     s.phase = 'ending';
+    record(s, 'bossLost', fight.boss.name);
     return sum;
   }
   s.career.stars.push(sum.stars);
+  record(s, 'bossBeaten', `${fight.boss.name}, ${sum.stars} stars`);
   const after = data.fight.afterWin;
   const paid = { ...restorePct(s, after.energyRestorePct), ...applyCareerEffect(s, { money: after.money }) };
   s.career.bossIndex += 1;
   s.career.prepActionsLeft = data.prep.actionsPerBoss;
-  if (s.career.bossIndex >= s.career.ladder.length) s.phase = 'ending';
+  if (s.career.bossIndex >= s.career.ladder.length) {
+    s.phase = 'ending';
+    record(s, 'gameCompleted');
+  }
   return { ...sum, paid };
 }
 

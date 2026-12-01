@@ -8,7 +8,7 @@
   Attack fields:
     damage              base damage
     technical           true = Fundamentals reduces it
-    halvedIf            { ability: 'id' }  or  { min: { network: 6 } }
+    halvedIf            { ability: 'id' }  or  { min: { charisma: 6 } }
     perAiShortcut       extra damage for each AI shortcut taken
     growsPerUse         damage goes up by this much every time it is used
     heal                the boss heals instead of attacking
@@ -107,7 +107,7 @@ export const BOSSES = [
     health: 1200,
     attacks: [
       { id: 'isItFun', name: '"Is It Fun?"', damage: 12, halvedIf: { min: { users: 1 } } },
-      { id: 'willItSell', name: '"Will It Sell?"', damage: 12, halvedIf: { min: { network: 6 } } },
+      { id: 'willItSell', name: '"Will It Sell?"', damage: 12, halvedIf: { min: { charisma: 6 } } },
     ],
     weakTo: { ability: 'showPortfolio', multiplier: 1.5 },
     facts: ['ghagProducts', 'ghagJob'],
