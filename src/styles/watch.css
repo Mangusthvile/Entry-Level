@@ -154,7 +154,14 @@
 
 .wstat { display: flex; flex-direction: column; align-items: center; }
 .wstat small { font-size: 0.46em; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-muted); }
-.wstat em { right: calc(4 * var(--u)); top: calc(-3 * var(--u)); }
+/* A change ("+2") sits beside its number, never on top of it. */
+.wstat__num { position: relative; }
+.wstat em { left: 100%; top: 0.12em; margin-left: calc(3 * var(--u)); font-size: calc(13 * var(--u)); }
+
+/* Once the changes have been looked at, they fade away (watch.js seen()). */
+.wpiece em, .wpiece b { transition: opacity 400ms ease, color 400ms ease; }
+.watch__app--stats.is-seen .wpiece em { opacity: 0; }
+.watch__app--stats.is-seen .wpiece.is-changed b { color: inherit; }
 
 .wst__money { display: flex; align-items: center; gap: calc(5 * var(--u)); }
 .wst__money .icon { width: 0.85em; height: 0.85em; color: var(--text-muted); }

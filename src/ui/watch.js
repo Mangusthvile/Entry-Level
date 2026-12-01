@@ -10,7 +10,9 @@
       the Version 1.1 sketch (src/ui/watchStats.js): an Energy arc with Energy now
       and max Energy at its two ends, Money, then the six attributes in two
       columns, each number above its name. It grows around its slot and always stays fully on screen.
-    - When a stat changes it opens by itself for a moment, with the change marked.
+    - When a stat changes it opens by itself for a moment, with the change marked
+      ("+2" beside the number). Changes add up until you have looked at them
+      once (the watch opened, or you pointed at it); then they fade away.
     - On a screen that already lists your stats (the creator's last page,
       graduation) it is "still": it never grows, it only glows when something
       changes (dockWatch(slot, { expand: false })).
@@ -40,6 +42,8 @@ import { data } from '../data/index.js';
 
 // How long the watch stays open by itself after a stat changes (milliseconds).
 const POP_MS = 2600;
+// How long the "+2" marks stay once the stats are being looked at.
+const SEEN_MS = 1800;
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -48,6 +52,8 @@ let backdrop = null; // blocks clicks on the screen behind an event
 let last = null; // stats shown last time, to spot changes
 let who = { name: '', avatar: null }; // avatar: the portrait (state.character.avatar)
 let popTimer = null;
+let pending = {}; // changes not looked at yet: { knowledge: 2, money: -1 }
+let seenTimer = null;
 let showAfterEvent = false; // stats changed during an event: show them when it closes
 let inEvent = false;
 let slotEl = null; // the element the watch is docked on, if any
@@ -74,6 +80,9 @@ function build() {
   backdrop.className = 'watch-backdrop';
   backdrop.hidden = true;
   document.body.append(backdrop, el);
+  // Pointing at the watch (or tabbing to it) counts as looking at the changes.
+  el.addEventListener('pointerenter', seen);
+  el.addEventListener('focus', seen);
   return el;
 }
 
@@ -84,6 +93,8 @@ export function setWatchVisible(visible) {
   // Forget old values when hidden, so a new run doesn't mark every stat as "changed".
   if (!visible) {
     last = null;
+    pending = {};
+    clearTimeout(seenTimer);
     clearTimeout(popTimer);
     el.classList.remove('is-open');
   }
@@ -105,10 +116,20 @@ export function renderWatch(stats, person, { quiet = false, ring = null } = {}) 
     }
   }
   const changed = Object.keys(changes).length > 0;
+  // Add them to the changes that haven't been looked at yet. On a screen that
+  // already lists the stats (quiet or still: the creator, graduation) the player
+  // sees the change there, so it doesn't wait on the watch for later.
+  if (quiet || still) pending = {};
+  else {
+    for (const [key, n] of Object.entries(changes)) {
+      pending[key] = (pending[key] ?? 0) + n;
+      if (!pending[key]) delete pending[key];
+    }
+  }
 
   drawFace();
 
-  part('app--stats').innerHTML = statsHtml(stats, changes);
+  part('app--stats').innerHTML = statsHtml(stats, pending);
 
   part('ring').style.setProperty('--ring', ringPicture(stats, ring));
 
@@ -121,6 +142,24 @@ export function renderWatch(stats, person, { quiet = false, ring = null } = {}) 
   } else if (changed || first) {
     pop();
   }
+  // Already being looked at (the mouse is on it): the new marks count as seen too.
+  if (changed && el.matches(':hover')) seen();
+}
+
+// The stats are being looked at: let the "+2" marks show a moment longer, then
+// fade them out and forget them. Does nothing where the stats never show.
+function seen() {
+  if (still || inEvent || !Object.keys(pending).length) return;
+  clearTimeout(seenTimer);
+  seenTimer = setTimeout(() => {
+    const app = part('app--stats');
+    app.classList.add('is-seen');
+    pending = {};
+    seenTimer = setTimeout(() => {
+      if (last && !Object.keys(pending).length) app.innerHTML = statsHtml(last, {});
+      app.classList.remove('is-seen');
+    }, 450);
+  }, SEEN_MS);
 }
 
 // The watch at rest: your portrait, and (in the corner) your name.
@@ -143,6 +182,7 @@ function ping() {
 // Open the watch by itself for a moment.
 function pop(ms = POP_MS) {
   el.classList.add('is-open');
+  seen();
   clearTimeout(popTimer);
   popTimer = setTimeout(() => el.classList.remove('is-open'), ms);
 }

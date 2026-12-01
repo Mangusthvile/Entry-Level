@@ -76,8 +76,6 @@ export const creatorScreen = {
         <div class="cr">
           <div class="cr__top">
             <button class="btn btn--ghost btn--sm" data-go="${step - 1}" data-sound="back">← ${step === 0 ? 'Title' : 'Back'}</button>
-            <span class="cr__title">New Run</span>
-            <span class="cr__count">${step + 1} / ${SCREENS.length}</span>
           </div>
           <div class="cr__stage ${SCREENS[step] === 'avatar' ? 'cr__stage--avatar' : ''}">${SCREENS[step] === 'avatar' ? avatarPage(d, av) : PAGES[SCREENS[step]](d, hover)}</div>
           <div class="cr__dots">

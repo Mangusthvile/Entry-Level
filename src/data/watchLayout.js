@@ -21,8 +21,8 @@ export const WATCH_LAYOUT = {
   // "ENERGY", curved along the inside of the arc at the top. y is how far up it sits.
   energyLabel: { x: 0, y: -119, size: 12 },
   // The numbers at the two ends of the arc: Energy now (left), max Energy (right).
-  energyNow: { x: -66, y: 110, size: 17 },
-  energyMax: { x: 66, y: 110, size: 17 },
+  energyNow: { x: -58, y: 105, size: 17 },
+  energyMax: { x: 58, y: 105, size: 17 },
   money: { x: 0, y: -86, size: 21 },
   charisma: { x: -54, y: -44, size: 26 },
   knowledge: { x: 54, y: -44, size: 26 },

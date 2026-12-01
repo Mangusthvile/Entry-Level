@@ -69,7 +69,7 @@ export function statsHtml(stats, changes = {}, layout = WATCH_LAYOUT) {
       </div>
       ${ATTRIBUTES.map((a) => `
         <div class="wpiece wstat ${changes[a.key] ? 'is-changed' : ''}" data-piece="${a.key}" style="${place(layout[a.key])}">
-          <b>${stats[a.key]}</b>${delta(a.key)}
+          <span class="wstat__num"><b>${stats[a.key]}</b>${delta(a.key)}</span>
           <small>${a.label}</small>
         </div>`).join('')}
     </div>`;

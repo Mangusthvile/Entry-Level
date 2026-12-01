@@ -37,4 +37,3 @@
 .mute[data-tip]:focus-visible::after { transform: translate(0, 0); }
 
 /* Screens with something of their own in that corner make room. */
-.cr__count { margin-right: 34px; }   /* the creator's "1 / 5" */

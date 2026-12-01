@@ -17,11 +17,10 @@ body[data-screen='creator'] .screen { min-height: 0; overflow: hidden; padding: 
 }
 .cr h2, .cr h4, .cr .btn { font-family: var(--fredoka); }
 
-/* Top row: Back, title, "2 / 5" */
+/* Top row: just Back. (The dots at the bottom show which page you are on. The
+   middle of this row is kept free: the round number goes there in Version 1.5.) */
 .cr__top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 32px; }
 .cr__top .btn { justify-self: start; }
-.cr__title { font-size: var(--fs-sm); letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-faint); }
-.cr__count { justify-self: end; font-size: var(--fs-sm); color: var(--text-faint); }
 
 .cr__stage {
   flex: 1; min-height: 0;
