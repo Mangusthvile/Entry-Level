@@ -172,13 +172,14 @@ const VIEWS = {
     const slots = [];
     for (let i = 0; i < 9; i++) {
       const s = list[i];
-      const x = ((i % 3) - 1) * 43;
-      const y = (Math.floor(i / 3) - 1) * 43;
+      const x = ((i % 3) - 1) * 40;
+      const y = (Math.floor(i / 3) - 1) * 40;
       slots.push(s
         ? `<button class="inv__slot ${s === picked ? 'is-on' : ''}" data-item="${i}" style="--x:${x};--y:${y}" aria-label="${h(s.item.name)}">${icon(s.item.icon)}${s.count > 1 ? `<i>x${s.count}</i>` : ''}</button>`
         : `<span class="inv__slot is-empty" style="--x:${x};--y:${y}"></span>`);
     }
-    const RING = [[-43, -80], [0, -88], [43, -80], [43, 80], [0, 88], [-43, 80], [-82, -43], [-92, 0], [-82, 43], [82, -43], [92, 0], [82, 43]];
+    // The small empty slots around them (watch pixels from the middle of the board).
+    const RING = [[-40, -74], [0, -81], [40, -74], [40, 74], [0, 81], [-40, 74], [-76, -40], [-85, 0], [-76, 40], [76, -40], [85, 0], [76, 40]];
     return `
       <div class="wa wa--inv">
         <span class="inv__back">${back()}</span>

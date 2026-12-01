@@ -81,18 +81,19 @@
 
 /* ---------- inventory: Money on top, round slots, the picked item at the bottom ---------- */
 .wa--inv { width: 100%; height: 100%; display: block; }
-.inv__money { position: absolute; left: 50%; top: calc(50% - 123 * var(--u)); transform: translateX(-50%); display: flex; align-items: center; gap: calc(5 * var(--u)); font-family: var(--font-mono); font-size: calc(17 * var(--u)); color: var(--accent); white-space: nowrap; }
+/* Money sits above the slots with a clear gap (centred 117 watch pixels up). */
+.inv__money { position: absolute; left: 50%; top: calc(50% - 117 * var(--u)); transform: translate(-50%, -50%); display: flex; align-items: center; gap: calc(5 * var(--u)); font-family: var(--font-mono); font-size: calc(17 * var(--u)); color: var(--accent); white-space: nowrap; }
 .inv__money .icon { width: calc(14 * var(--u)); height: calc(14 * var(--u)); }
-.inv__board { position: absolute; left: 50%; top: calc(50% - 6 * var(--u)); }
+.inv__board { position: absolute; left: 50%; top: calc(50% - 2 * var(--u)); }
 .inv__slot, .inv__dot { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); transform: translate(-50%, -50%); border-radius: 50%; }
-.inv__slot { width: calc(34 * var(--u)); height: calc(34 * var(--u)); display: grid; place-items: center; padding: 0; color: var(--text); background: #111a26; border: calc(1.4 * var(--u)) dashed #c9d3de; cursor: pointer; transition: transform var(--fast), border-color var(--fast); }
+.inv__slot { width: calc(32 * var(--u)); height: calc(32 * var(--u)); display: grid; place-items: center; padding: 0; color: var(--text); background: #111a26; border: calc(1.4 * var(--u)) dashed #c9d3de; cursor: pointer; transition: transform var(--fast), border-color var(--fast); }
 .inv__slot .icon { width: calc(17 * var(--u)); height: calc(17 * var(--u)); color: var(--accent); }
 .inv__slot.is-on { transform: translate(-50%, -50%) scale(1.14); border-style: solid; border-color: var(--accent); background: #17263a; }
 .inv__slot.is-empty { cursor: default; border-color: #4a5566; }
 .inv__slot i:not(.icon) { position: absolute; right: calc(-4 * var(--u)); bottom: calc(-4 * var(--u)); font-style: normal; font-family: var(--font-mono); font-size: calc(8 * var(--u)); font-weight: 700; color: var(--text); }
-.inv__dot { width: calc(17 * var(--u)); height: calc(17 * var(--u)); border: calc(1 * var(--u)) dashed #3d4654; }
-.inv__back { position: absolute; left: 50%; top: calc(50% + 128 * var(--u)); transform: translate(-50%, -50%); }
-.inv__about { position: absolute; left: 50%; top: calc(50% + 96 * var(--u)); transform: translateX(-50%); width: calc(150 * var(--u)); margin: 0; font-size: calc(7.8 * var(--u)); line-height: 1.3; text-align: center; color: var(--text-muted); }
+.inv__dot { width: calc(16 * var(--u)); height: calc(16 * var(--u)); border: calc(1 * var(--u)) dashed #3d4654; }
+.inv__back { position: absolute; left: 50%; top: calc(50% + 121 * var(--u)); transform: translate(-50%, -50%); }
+.inv__about { position: absolute; left: 50%; top: calc(50% + 89 * var(--u)); transform: translateX(-50%); width: calc(136 * var(--u)); margin: 0; font-size: calc(7.8 * var(--u)); line-height: 1.3; text-align: center; color: var(--text-muted); }
 .inv__about b { color: var(--accent); font-weight: 600; }
 
 /* ---------- settings ---------- */
