@@ -52,3 +52,6 @@ initSound();
 initMute();
 loadPortraits(); // the portrait parts (a person icon shows until, or unless, they load)
 showScreen('title');
+
+// Dev mode (jump to any phase, drag things around): only with ?dev at the end of the address.
+if (new URLSearchParams(window.location.search).has('dev')) import('./dev/devMode.js');

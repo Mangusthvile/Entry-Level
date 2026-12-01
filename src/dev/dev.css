@@ -1,0 +1,39 @@
+/* Dev mode (src/dev/devMode.js). Only loaded with ?dev at the end of the address. */
+
+.devbar {
+  position: fixed; left: 50%; bottom: 4px; translate: -50% 0; z-index: 200;
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px 10px;
+  width: max-content; max-width: calc(100vw - 16px); padding: 4px 8px;
+  background: rgba(10, 14, 20, 0.94); border: 1px solid #f0b429; border-radius: 6px;
+  font: 11px/1.2 var(--font-mono); color: #d7dde5;
+}
+.devbar.is-small > .devbar__group { display: none; }
+.devbar__group { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.devbar i { font-style: normal; color: #7d8794; margin-left: 5px; }
+.devbar em { display: none; font-style: normal; color: #f0b429; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.dev-moving .devbar:not(.is-small) em { display: block; }
+.devbar button {
+  padding: 2px 5px; font: inherit; color: inherit; cursor: pointer;
+  background: #1d242e; border: 1px solid #39424e; border-radius: 4px;
+}
+.devbar button:hover { border-color: #f0b429; }
+.devbar button.is-on { background: #f0b429; color: #10151c; border-color: #f0b429; }
+
+/* The list of what was moved: this is what to screenshot. */
+.devlist {
+  position: fixed; right: 8px; top: 44px; z-index: 200; max-width: 470px; padding: 6px 10px;
+  background: rgba(10, 14, 20, 0.94); border: 1px solid #f0b429; border-radius: 6px;
+  font: 11px/1.45 var(--font-mono); color: #d7dde5; pointer-events: none;
+}
+.devlist b { display: block; color: #f0b429; }
+.devlist .is-picked { color: #fff; }
+
+body.dev-moving, body.dev-moving * { cursor: move !important; }
+body.dev-moving .devbar, body.dev-moving .devbar * { cursor: pointer !important; }
+.dev-picked { outline: 1px dashed #f0b429 !important; outline-offset: 1px; }
+
+/* On the watch the stats normally ignore the mouse. While moving things, each
+   piece can be grabbed on its own. */
+body.dev-moving .watch__app--stats .wpiece,
+body.dev-moving .watch__app--stats .wpiece *,
+body.dev-moving .watch__app--stats .wst__label { pointer-events: auto !important; }
