@@ -26,6 +26,7 @@
   Replies (choices) can be limited too:
     needsSkill   only shown if you have this skill (an unlocked reply)
     blockedBy    not available while you carry this hidden condition
+    needsItem    only shown if you own this item (a utility, Version 1.5)
 */
 
 import { data } from '../data/index.js';
@@ -125,6 +126,8 @@ export function activityEvent(s, act, rng = Math.random) {
 // Can this reply be seen, and can it be chosen? (Money is checked by the caller.)
 export function choiceOpen(s, choice) {
   if (choice.needsSkill && !hasSkill(s, choice.needsSkill)) return { shown: false, ok: false, why: '' };
+  // A utility you own (Version 1.5) unlocks a reply: the Backup Drive.
+  if (choice.needsItem && !(s.career?.items ?? []).includes(choice.needsItem)) return { shown: false, ok: false, why: '' };
   if (choice.blockedBy && hasHidden(s, choice.blockedBy)) return { shown: true, ok: false, why: "You can't bring yourself to." };
   return { shown: true, ok: true, why: '' };
 }

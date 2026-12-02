@@ -17,15 +17,22 @@
              required. A run that fails college (GPA under 2.0 after Senior year,
              or a bill nobody could pay) never reaches the career: it is counted
              and shown as "failed college".
-    prep    Rest if Energy is under 75% (change with --rest-below). Otherwise raise the stat behind your best
-             hit on this boss: Polish Portfolio if it's weak to Show Portfolio and
-             you have it, Coffee Chat if it's weak to Teammate and you have one,
-             else Practice.
-    items    Off unless --items. Then it buys what it can afford before each fight
-             (Rubber Duck, Day Off, Coffee, Mentor Call) and uses Coffee and Rubber
-             Duck at the start, Day Off when 25 or more below max Energy, and
-             Mentor Call when the next hit would drop you under 30%.
-    events   Career events are off unless --events (then a random reply).
+    prep    The city (Version 1.5), until the round's Time runs out: rest at the
+             Apartment if Energy is under 75% (change with --rest-below; with
+             --items it eats food first); work at the Employment Agency if the
+             rent isn't covered yet; make a friend at the Café if it has none;
+             Polish Portfolio if the boss is weak to Show Portfolio, Lunch with a
+             Friend if it is weak to Teammate; else study at the Library (Write
+             Code), with Cardio for Max Energy every other round. Rent is paid
+             as it leaves for the fight; a rent nobody can pay ends the run.
+    items    Off unless --items. Then it books a mentor once a round (a Mentor Call),
+             buys a Backup Drive and the Headphones when money is spare, and
+             before each fight buys what it can afford above the rent (Rubber
+             Duck, Energy Drink, Coffee). In the fight it uses Coffee and Rubber
+             Duck at the start, an Energy Drink when 10 or more below max Energy,
+             and Mentor Call when the next hit would drop you under 30%.
+    events   Career events are off unless --events (then a random reply). With
+             them on, one comes halfway through each round from round 2.
              College events always happen. They get a random reply, unless the
              build says otherwise (`reply` in scripts/sim-builds.js).
     --real   Plays like a real player: items and career events both on. The
@@ -229,25 +236,69 @@ function statsCharacter(c, stats) {
 
 // ---------------------------------------------------------------- autopilot
 
-function prep(s, o) {
+const pickReply = (s, ev, rng) => {
+  const ok = ev.choices.map((_, i) => i).filter((i) => college.eventChoiceStatus(s, ev, i).ok);
+  return ok[Math.floor(rng() * ok.length)];
+};
+
+function prep(s, o, rng) {
   const boss = byId(data.bosses, career.currentBoss(s));
+  const r = s.career.round;
+  // Open, and leaves the rent (a real player sees the rent chip go red).
+  const open = (id) => {
+    const act = career.prepActivityById(id);
+    const st = career.prepActivityStatus(s, act);
+    const keep = r.rentPaid ? 0 : data.prep.rent;
+    return career.placeActivities(s, act.place).includes(act) && st.ok && (st.money >= 0 || s.stats.money + st.money >= keep);
+  };
+  const timesThisRound = (id) => s.career.log.filter((l) => l.round === r.number && l.id === id).length;
+  const go = (id) => career.doPrepActivity(s, id, null, rng);
   const has = new Set(s.skills);
-  while (s.career.prepActionsLeft > 0) {
-    let pick = 'practice';
-    if (s.stats.energy < o.restBelow * s.stats.maxEnergy) pick = 'rest';
-    else if (boss.weakTo?.skill === 'portfolio' && has.has('portfolio')) pick = 'polishPortfolio';
-    else if (boss.weakTo?.skill === 'teamwork' && has.has('teamwork')) pick = 'coffeeChat';
-    career.doPrepAction(s, pick);
+  if (o.items) {
+    for (const id of ['backupDrive', 'headphones']) {
+      if (career.itemShopStatus(s, id).ok && s.stats.money - career.itemCost(s, career.itemById(id)) >= data.prep.rent + 2) career.buyItem(s, id);
+    }
+  }
+  for (let guard = 0; r.timeLeft > 0 && s.phase === 'career' && guard < 40; guard++) {
+    if (o.events && career.prepEventDue(s)) {
+      const ev = career.drawCareerEvent(s, rng);
+      if (ev) career.chooseCareerEvent(s, ev, pickReply(s, ev, rng), rng);
+      continue;
+    }
+    if (s.stats.energy < o.restBelow * s.stats.maxEnergy) {
+      const food = o.items && s.career.items.find((id) => career.itemById(id).prep && career.usePrepItemStatus(s, id).ok);
+      if (food) { career.usePrepItem(s, food); continue; }
+      if (r.timeLeft >= 2 && open('sleep')) { go('sleep'); continue; }
+      if (open('relax')) { go('relax'); continue; }
+    }
+    if (!r.rentPaid && s.stats.money < data.prep.rent) {
+      if (career.sideHustleStatus(s).ok) { career.doSideHustle(s); continue; }
+      const job = ['tutoring', 'tempJob', 'delivery'].find(open);
+      if (job) { go(job); continue; }
+    }
+    const plan = [];
+    if (s.counters.friends === 0) plan.push('newFriend');
+    if (o.items && !career.owns(s, 'mentorCall')) plan.push('mentorship');
+    if (boss.weakTo?.skill === 'portfolio' && has.has('portfolio')) plan.push('polishPortfolio');
+    if (boss.weakTo?.skill === 'teamwork' && has.has('teamwork') && timesThisRound('lunchFriend') < 2) plan.push('lunchFriend');
+    if (r.number % 2 === 0) plan.push('cardio');
+    plan.push('studyFundamentals', 'readDocs', 'chatRegulars', 'relax');
+    const pick = plan.find(open);
+    if (!pick) break;
+    go(pick);
   }
 }
 
-const SHOPPING = ['rubberDuck', 'dayOff', 'coffee', 'mentorCall'];
+const SHOPPING = ['rubberDuck', 'energyDrink', 'coffee'];
 
+// Buy fight items with what is left above the rent.
 function shop(s) {
+  const keep = s.career.round.rentPaid ? 0 : data.prep.rent;
   for (let bought = true; bought; ) {
     bought = false;
     for (const id of SHOPPING) {
-      if (career.itemShopStatus(s, id).ok) { career.buyItem(s, id); bought = true; }
+      const st = career.itemShopStatus(s, id);
+      if (st.ok && s.stats.money - st.cost >= keep) { career.buyItem(s, id); bought = true; }
     }
   }
 }
@@ -260,7 +311,7 @@ function fightWithItems(f) {
     battle.advance(f, 0.1);
     if (f.over) break;
     const p = f.player;
-    if (p.energy <= p.maxEnergy - 25 && battle.itemStatus(f, 'dayOff').ok) battle.useItem(f, 'dayOff');
+    if (p.energy <= p.maxEnergy - 10 && battle.itemStatus(f, 'energyDrink').ok) battle.useItem(f, 'energyDrink');
     if (battle.itemStatus(f, 'mentorCall').ok) {
       const hit = battle.previewBossHit(f);
       if (hit.damage > 0 && p.energy - hit.damage < 0.3 * p.maxEnergy) battle.useItem(f, 'mentorCall');
@@ -269,7 +320,6 @@ function fightWithItems(f) {
 }
 
 function playFight(s, bossId, o, rng) {
-  if (o.items) shop(s);
   const f = battle.createFight(s, bossId, { rng });
   if (o.items) fightWithItems(f);
   else battle.runToEnd(f);
@@ -306,18 +356,16 @@ function oneRun(o, build, rng, n) {
   career.startCareer(s);
 
   if (o.boss) {
+    if (o.items) shop(s);
     fights.push(playFight(s, o.boss, o, rng));
     return { s, fights, skipped, graduate };
   }
   while (s.phase === 'career') {
-    if (o.events && s.career.bossIndex > 0 && career.eventDue(s)) {
-      const ev = career.drawCareerEvent(s, rng);
-      if (ev) {
-        const ok = [0, 1].filter((i) => college.eventChoiceStatus(s, ev, i).ok);
-        career.chooseCareerEvent(s, ev, ok[Math.floor(rng() * ok.length)], rng);
-      }
-    }
-    prep(s, o);
+    prep(s, o, rng);
+    if (s.phase !== 'career') break;
+    if (o.items) shop(s);
+    career.payRent(s);
+    if (s.phase !== 'career') { if (process.env.DBG) console.log('RENT', s.career.round.number, 'money', s.stats.money, 'E', s.stats.energy, '/', s.stats.maxEnergy, 'help', s.familyHelpUsed, JSON.stringify(s.career.log.filter(l=>l.round===s.career.round.number).map(l=>l.id)), s.skills.join(',')); break; }
     fights.push(playFight(s, career.currentBoss(s), o, rng));
   }
   return { s, fights, skipped, graduate };
@@ -335,6 +383,7 @@ function simulate(o, build) {
     endings: {},
     starsOfClears: 0,
     endedAt: {},
+    rent: 0, // runs that ended at a rent nobody could pay
     graduated: 0, // runs that finished college (the "At graduation" averages are over these)
     failed: { gpa: 0, money: 0 }, // runs that didn't, by why
     failedYear: 0, // the years those runs lasted, added up
@@ -386,6 +435,8 @@ function simulate(o, build) {
         t.cleared++;
         t.starsOfClears += career.totalStars(s);
         t.endings[ending.id] = (t.endings[ending.id] ?? 0) + 1;
+      } else if (s.career.failed === 'rent') {
+        t.rent++;
       } else {
         t.endedAt[s.career.lostTo] = (t.endedAt[s.career.lostTo] ?? 0) + 1;
       }
@@ -498,6 +549,7 @@ function printFull(o, name, build, t) {
     console.log(`  Endings: best ${pctOf(e.best ?? 0, t.runs)} · neutral ${pctOf(e.neutral ?? 0, t.runs)} · bad ${pctOf(e.bad ?? 0, t.runs)}`);
     const ended = Object.entries(t.endedAt).sort((a, b) => byId(data.bosses, a[0]).number - byId(data.bosses, b[0]).number);
     const where = ended.map(([id, count]) => `${nameOf(id)} ${pctOf(count, t.runs)}`);
+    if (t.rent) where.push(`the rent ${pctOf(t.rent, t.runs)}`);
     if (failed) where.unshift(`college ${pctOf(failed, t.runs)}`);
     if (where.length) console.log(`  Where the other runs ended: ${where.join(' · ')}`);
   }
@@ -557,7 +609,7 @@ function stalledOf(t) {
 function printAll(o) {
   console.log(`\nEvery build · ${o.runs} runs each · seed ${o.seed} · ${o.items ? 'items on' : 'no items'} · ${o.events ? 'career events on' : 'no career events'}\n`);
   const ladderNums = [1, 2, 3, 4, 5];
-  const rows = [['build', 'failed college', 'beat all five',...ladderNums.map((n) => `ended at ${n}`), 'avg stars', 'best', 'neutral', 'bad', 'fight length', 'stalled']];
+  const rows = [['build', 'failed college', 'beat all five',...ladderNums.map((n) => `ended at ${n}`), 'rent', 'avg stars', 'best', 'neutral', 'bad', 'fight length', 'stalled']];
   for (const [name, build] of Object.entries(BUILDS)) {
     const t = simulate(o, build);
     const at = (n) => {
@@ -570,6 +622,7 @@ function printAll(o) {
       failed ? `${pctOf(failed, t.runs)} (gpa ${pctOf(t.failed.gpa, t.runs)}, money ${pctOf(t.failed.money, t.runs)})` : '-',
       pctOf(t.cleared, t.runs),
       ...ladderNums.map(at),
+      t.rent ? pctOf(t.rent, t.runs) : '-',
       avg(t.starsOfClears, t.cleared),
       pctOf(t.endings.best ?? 0, t.runs),
       pctOf(t.endings.neutral ?? 0, t.runs),
@@ -593,7 +646,7 @@ function printTypes(o) {
   console.log(`
 Every personality type · build "${name}" · ${byId(data.interests, c.interest).name} · ${byId(data.financeTiers, c.finance).name} · ${o.runs} runs each · seed ${o.seed} · ${o.items ? 'items on' : 'no items'} · ${o.events ? 'career events on' : 'no career events'}
 `);
-  const rows = [['type', 'failed college', 'beat all five', 'ended at 1', 'ended at 2', 'ended at 3+', 'avg stars', 'GPA']];
+  const rows = [['type', 'failed college', 'beat all five', 'ended at 1', 'ended at 2', 'ended at 3+', 'rent', 'avg stars', 'GPA']];
   const wins = [];
   for (const type of data.personalityTypes) {
     const t = simulate({ ...o, type: type.code }, build);
@@ -610,6 +663,7 @@ Every personality type · build "${name}" · ${byId(data.interests, c.interest).
       at((n) => n === 1),
       at((n) => n === 2),
       at((n) => n >= 3),
+      t.rent ? pctOf(t.rent, t.runs) : '-',
       avg(t.starsOfClears, t.cleared),
       avg(t.grad.gpa, t.grad.withGpa, 2),
     ]);

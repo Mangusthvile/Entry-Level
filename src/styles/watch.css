@@ -136,6 +136,11 @@
 .watch__app--portrait { gap: calc(8 * var(--u)); }
 /* The portrait in its round frame (.avatar, src/styles/avatar.css). */
 .wface__avatar { display: grid; place-items: center; }
+/* Version 1.5: inside a place in the city, the Time left instead of the portrait. */
+.wface__time { display: flex; flex-direction: column; align-items: center; gap: calc(6 * var(--u)); color: var(--text); }
+.wface__time b { font-family: var(--font-mono); font-size: calc(110 * var(--u)); line-height: 0.9; font-weight: 700; color: var(--accent); }
+.wface__time b small { font-size: 0.45em; color: var(--text-muted); }
+.wface__time > span { font-size: calc(30 * var(--u)); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
 .wface__avatar .avatar { --h: calc(126 * var(--u)); --b: calc(5 * var(--u)); }
 .wface__name {
   max-width: calc(210 * var(--u)); font-family: var(--font-mono); font-size: calc(34 * var(--u)); font-weight: 700; line-height: 1.1;

@@ -147,3 +147,7 @@
 .quit p { margin: 0; font-size: calc(9 * var(--u)); color: var(--text-muted); }
 .quit__btns { display: flex; gap: calc(6 * var(--u)); }
 .quit .btn { min-height: 0; padding: calc(6 * var(--u)) calc(11 * var(--u)); font-size: calc(9 * var(--u)); }
+
+/* Version 1.5: "Use" under an item you can eat or drink in the city. */
+.inv__use { margin-left: calc(6 * var(--u)); padding: calc(2 * var(--u)) calc(10 * var(--u)); font: inherit; font-weight: 700; color: #0d1117; background: var(--energy); border: 0; border-radius: calc(8 * var(--u)); cursor: pointer; }
+.inv__why { color: var(--text-muted); font-style: normal; }

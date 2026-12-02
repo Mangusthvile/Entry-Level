@@ -39,7 +39,7 @@ function statEntries() {
   const more = {
     energy: ['In a challenge, 0 Energy loses.', 'Outside one, at 0 you must rest first.', 'Energy carries from one challenge to the next.'],
     money: ['Shown in dollars. Spending down to $0 is fine.', 'A required payment you cannot make is covered by family a limited number of times; after that the run ends.'],
-    time: ['College: 6 a year, some of it locked into a job by your finances.', 'Preparation: 2 actions before each challenge.', 'Leftover Time is lost.'],
+    time: ['College: 6 a year, some of it locked into a job by your finances.', 'Preparation: 4 to 6 a Round, for activities in the city.', 'Leftover Time is lost.'],
   };
   const res = data.resources.map((r) => ({
     id: r.key, name: r.label, icon: r.key, sub: 'Resource', chips: [],

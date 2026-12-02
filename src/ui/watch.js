@@ -31,6 +31,7 @@
     renderWatch(state.stats, { name: 'Sam', avatar: state.character.avatar });   // call whenever stats change
     renderWatch(stats, { name }, { quiet: true }); // glow instead of opening (creator)
     renderWatch(stats, who, { ring: { total: 6, left: 3, locked: 2 } }); // time on the ring
+    renderWatch(stats, { time: { left: 3, total: 5 } }, { ring: ... }); // "3/5 Time" instead of the portrait (null to go back)
     dockWatch(element);          // sit on this element (null = the bottom-left corner)
     dockWatch(element, { expand: false });   // ...and never grow (stats are on screen)
     openWatchEvent({ event, replies, choose, onClose });
@@ -183,6 +184,13 @@ function seen() {
 // The watch at rest: your portrait, and (in the corner) your name.
 function drawFace() {
   refreshWatchBadge();
+  // Inside a place in the city (Version 1.5) the watch shows the round's Time
+  // left instead of your portrait; its ring shows the same in segments.
+  if (who.time) {
+    part('app--portrait').innerHTML = `
+      <span class="wface__time"><b>${who.time.left}<small>/${who.time.total}</small></b><span>Time left</span></span>`;
+    return;
+  }
   part('app--portrait').innerHTML = `
     <span class="wface__avatar">${avatarHtml(who.avatar)}</span>
     <span class="wface__name">${escapeHtml(who.name || 'You')}</span>
@@ -227,6 +235,8 @@ function pop(ms = POP_MS) {
     onClose() after the player dismisses it
   Returns a function that closes it at once (for when the screen goes away).
 */
+// choose(i) returns what happened ({ die, effectText, fact, ... }), or
+// { close: true } for a reply that just closes the message.
 export function openWatchEvent({ event, replies, choose, onClose, closeLabel = 'Back to it' }) {
   build();
   const app = part('app--event');
@@ -271,6 +281,7 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
     if (Number.isNaN(i)) return;
 
     const out = choose(i);
+    if (out.close) return close(); // a plain message ("Got it"): nothing to show after
     const fact = out.fact ? factOf(out.fact) : null;
     const rolled = out.die !== null && out.die !== undefined;
     app.innerHTML = `

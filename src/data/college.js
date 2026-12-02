@@ -260,4 +260,7 @@ export const PROJECTS = [
   { id: 'hackathonProject', name: 'Hackathon Project', icon: 'zap', art: 'hackathonProject', difficulty: 'easy' },
   { id: 'friendsApp', name: "A Friend's App", icon: 'smartphone', art: 'friendsApp', difficulty: 'easy' },
   { id: 'weeklyScript', name: 'Weekly Script', icon: 'cog', art: 'weeklyScript', difficulty: 'easy' },
+  // Version 1.5: projects finished in the city (data/career.js PREP_ACTIVITIES).
+  { id: 'sideProject', name: 'Side Project', icon: 'laptop', art: 'sideProject', difficulty: 'moderate' },
+  { id: 'prototype', name: 'Game Prototype', icon: 'shapes', art: 'prototype', difficulty: 'moderate' },
 ];

@@ -1,20 +1,20 @@
 /*
   The career loop (Stage 6, PLAN.md sections 4 and 8):
 
-    graduation -> prep map -> (event before bosses 2 to 5) -> fight -> "why" card
-               -> next prep map ... -> an ending
+    graduation -> the city (round 1) -> fight -> "why" card
+               -> the city (round 2) ... -> an ending
 
   The rules are in src/engine/career.js. This file only moves between screens
   and remembers a few things the screens need:
 
     run.s      the run being played (normally the game's one `state`)
     run.whys   the "why" card of every fight so far (the endings show them)
-    run.paid   what the last win changed ({ energy, money }), for the prep map
-    run.why    why the money isn't just the paycheck: a loan repaid, Financial Freedom
+    run.after  what the last win and the new round changed ({ energy, money }),
+               so the city can open the watch with the changes marked
 
   Use:
-    beginCareer(state)       from graduation: boss 1's prep map
-    goFight()                from the prep map's HQ pin
+    beginCareer(state)       from graduation: round 1 in the city
+    goFight()                from the boss's tower in the city
     restartSameCharacter()   same creator choices, back to the start of college
     restartFresh()           back to the character creator
 */
@@ -23,24 +23,20 @@ import { showScreen } from './router.js';
 import * as career from '../engine/career.js';
 import { whyFor } from '../engine/why.js';
 import { state, newRun, resetState } from '../state.js';
-import { moneyText } from './format.js';
 
-export const run = { s: state, whys: [], paid: null, why: '' };
+export const run = { s: state, whys: [], after: null };
 
-// "$500 went back to your friend" / "+$200 from family" (Version 1.2 skills).
-function paidNote(out) {
-  const bits = [];
-  if (out.repaid) bits.push(out.repaid.lost ? `you could only repay ${moneyText(out.repaid.paid)} of ${moneyText(out.repaid.amount)}` : `${moneyText(out.repaid.paid)} went back to your friend`);
-  if (out.gift) bits.push(`${moneyText(out.gift)} of it from family`);
-  return bits.join(', ');
+// Energy back after the win, plus the money the new round brought (paycheck, gifts, a loan repaid).
+function afterWin(out) {
+  const money = (out.news ?? []).reduce((n, x) => n + (x.money ?? 0), 0);
+  return { energy: out.restored?.energy ?? 0, money };
 }
 
 export function beginCareer(s) {
   run.s = s;
   run.whys = [];
-  run.paid = null;
-  run.why = '';
-  career.startCareer(s); // Energy full, boss 1 next
+  run.after = null;
+  career.startCareer(s); // Energy full, round 1 begins
   showScreen('prep');
 }
 
@@ -64,9 +60,8 @@ export function goFight() {
         : null,
     onDone(act, fight) {
       run.whys.push(whyFor(s, fight));
-      const out = career.finishFight(s, fight); // stars, paycheck, next boss (or the run ends)
-      run.paid = out.paid ?? null;
-      run.why = paidNote(out);
+      const out = career.finishFight(s, fight); // stars, Energy back, the next round (or the run ends)
+      run.after = out.result === 'won' ? afterWin(out) : null;
       showScreen(s.phase === 'ending' ? 'ending' : 'prep');
     },
   });
@@ -80,8 +75,7 @@ export function restartSameCharacter() {
   newRun({ name: c.name, interest: c.interest, finance: c.finance, type: c.type, avatar: c.avatar });
   run.s = state;
   run.whys = [];
-  run.paid = null;
-  run.why = '';
+  run.after = null;
   showScreen('college');
 }
 
@@ -89,7 +83,6 @@ export function restartFresh() {
   resetState();
   run.s = state;
   run.whys = [];
-  run.paid = null;
-  run.why = '';
+  run.after = null;
   showScreen('creator');
 }

@@ -43,6 +43,13 @@ function endingView(s, whys) {
     const where = `${data.college.yearNames[s.college.year - 1]} year, GPA ${gpaOrNull(s) === null ? 'none yet' : gpa(s).toFixed(2)}.`;
     return { ...base, whys: [], kind: 'defeat', stamp: e.stamp, title: e.title, text: `${e.text} ${where}${fact}` };
   }
+  // The rent came due in the city and nobody could cover it (Version 1.5).
+  if (s.career.failed) {
+    const e = data.careerEndings[s.career.failed];
+    const f = data.facts.find((x) => x.id === e.fact);
+    const fact = f ? ` Did you know? ${f.text} (${byId(data.sources, f.source).name})` : '';
+    return { ...base, kind: 'defeat', stamp: e.stamp, title: e.title, text: `${e.text} Round ${s.career.bossIndex + 1}.${fact}` };
+  }
   if (s.career.lostTo) {
     const boss = byId(data.bosses, s.career.lostTo);
     const d = data.defeatEndings.find((e) => e.boss === boss.id);
@@ -92,7 +99,7 @@ export const endingScreen = {
 
   render(root) {
     // A run that ended in college never started a career, so `run` is not set up yet.
-    if (state.college.failed) Object.assign(run, { s: state, whys: [], paid: null });
+    if (state.college.failed) Object.assign(run, { s: state, whys: [], after: null });
     const s = run.s;
     s.phase = 'ending';
     const v = endingView(s, run.whys);

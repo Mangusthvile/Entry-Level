@@ -18,6 +18,7 @@ import * as college from '../src/engine/college.js';
 import { autoYear, CAREFUL_PLAN } from '../src/engine/collegeAuto.js';
 import * as battle from '../src/engine/battle.js';
 import * as career from '../src/engine/career.js';
+import * as eventsEngine from '../src/engine/events.js';
 import { makeRng } from '../src/engine/rng.js';
 import { whyFor } from '../src/engine/why.js';
 import * as resources from '../src/engine/resources.js';
@@ -159,7 +160,8 @@ check('Every id is unique within its list', [
   ...duplicates(data.outcomes, 'outcomes'),
   ...duplicates(data.skills, 'skills'),
   ...duplicates(data.hiddenConditions, 'hidden conditions'),
-  ...duplicates(data.prepActions, 'prepActions'),
+  ...duplicates(data.places, 'places'),
+  ...duplicates(data.prepActivities, 'prepActivities'),
   ...duplicates(data.items, 'items'),
   ...duplicates(data.bosses, 'bosses'),
   ...duplicates([...data.collegeEvents, ...data.activityEvents, ...data.careerEvents], 'events'),
@@ -637,7 +639,8 @@ check('Every id is unique within its list', [
   let fight = battle.createFight(s, 'jobHunt');
   battle.runToEnd(fight);
   let out = career.finishFight(s, fight);
-  expect('The loan comes out of the paycheck', `${out.repaid.paid},${s.debt},${s.stats.money}`, '4,0,3');
+  const repaid = (o) => o.news.find((n) => n.kind === 'repaid');
+  expect('The loan comes out at the start of the next round, after the paycheck', `${repaid(out).paid},${s.debt},${s.stats.money}`, `4,0,${career.paycheckAmount(s)}`);
   expect('Debt cleared', skills.hasHidden(s, 'outstandingDebt'), false);
   expect('Still friends', skills.hasSkill(s, 'borrowMoney'), true);
   expect('A new Round: can borrow again', career.borrowStatus(s).ok, true);
@@ -647,21 +650,21 @@ check('Every id is unique within its list', [
   fight = battle.createFight(s, 'techInterview');
   battle.runToEnd(fight);
   out = career.finishFight(s, fight);
-  expect('Could not repay in full: Borrow Money is lost', `${out.repaid.lost},${skills.hasSkill(s, 'borrowMoney')}`, 'true,false');
+  expect('Could not repay in full: Borrow Money is lost', `${repaid(out).lost},${skills.hasSkill(s, 'borrowMoney')}`, 'true,false');
   expect('Money never goes below 0', s.stats.money, 0);
 
   s = grad({ discipline: 4 });
   s.skills.push('sideHustle');
-  const left = s.career.prepActionsLeft;
+  const left = s.career.round.timeLeft;
   expect('Side Hustle: $200 + $100 per 2 Discipline', career.doSideHustle(s), 4);
-  expect('It uses a prep action', s.career.prepActionsLeft, left - 1);
+  expect('It uses its Time', s.career.round.timeLeft, left - data.sideHustleTime);
   expect('Once per Round', career.sideHustleStatus(s).ok, false);
 
   // Skill effects outside fights.
   s = grad({ charisma: 5 });
-  expect('Mentor Call costs $400', career.itemShopStatus(s, 'mentorCall').cost, 4);
+  expect('A Mechanical Keyboard costs $600', career.itemShopStatus(s, 'mechanicalKeyboard').cost, 6);
   s.skills.push('bargaining');
-  expect('Bargaining: $300', career.itemShopStatus(s, 'mentorCall').cost, 3);
+  expect('Bargaining: $500', career.itemShopStatus(s, 'mechanicalKeyboard').cost, 5);
   expect('Bargaining leaves cheap items alone', career.itemShopStatus(s, 'coffee').cost, 1);
   // A bought item is new until it has been looked at in the watch's Inventory.
   s.stats.money = 9;
@@ -716,12 +719,117 @@ check('Every id is unique within its list', [
 // ---------------------------------------------------------------- career
 {
   const p = [];
-  for (const a of data.prepActions) p.push(...badKeys(a.effect, new Set([...effectKeys, 'energyRestorePct']), `prep ${a.id}`));
-  if (data.items.length !== 4) p.push('expected 4 shop items');
-  for (const i of data.items) if (!(i.cost > 0)) p.push(`item ${i.id}: cost must be above 0`);
+  const placeIds = ids(data.places);
+  const itemIds = ids(data.items);
+  if (data.places.length > 12) p.push(`${data.places.length} places: the city holds 12 at most`);
+  for (const pl of data.places) {
+    for (const k of ['name', 'icon', 'color', 'builds', 'about', 'keeper', 'room']) if (!pl[k]) p.push(`place ${pl.id}: no ${k}`);
+    for (const id of pl.sells ?? []) if (!itemIds.has(id)) p.push(`place ${pl.id}: sells unknown item "${id}"`);
+    if (!pl.sells?.length && !data.prepActivities.some((a) => a.place === pl.id)) p.push(`place ${pl.id}: sells nothing and has no activities`);
+  }
+  for (const a of data.prepActivities) {
+    const at = `activity ${a.id}`;
+    if (!placeIds.has(a.place)) p.push(`${at}: unknown place "${a.place}"`);
+    if (!(a.time >= 1)) p.push(`${at}: needs at least 1 Time`);
+    if (!a.lead) p.push(`${at}: no lead message for the watch`);
+    p.push(...badKeys(a.gain, effectKeys, at), ...badKeys(a.needs, requireKeys, `${at} needs`));
+    if (a.gives && !itemIds.has(a.gives)) p.push(`${at}: gives unknown item "${a.gives}"`);
+    if (a.makes && !byId(data.projects, a.makes)) p.push(`${at}: makes unknown project "${a.makes}"`);
+    for (const c of a.choices ?? []) p.push(...badKeys(c.effect, effectKeys, `${at} "${c.label}"`), ...badKeys(c.needs, requireKeys, `${at} "${c.label}" needs`));
+  }
+  if (data.prepActivities.filter((a) => a.choices?.length).length < 8) p.push('fewer than 8 activities with real choices');
+  for (const [skill, place] of Object.entries(data.skillPlaces)) {
+    if (!skillIds.has(skill)) p.push(`skillPlaces: unknown skill "${skill}"`);
+    if (!placeIds.has(place)) p.push(`skillPlaces: unknown place "${place}"`);
+  }
+  for (const i of data.items) {
+    if (!['consumable', 'equipment', 'utility'].includes(i.kind)) p.push(`item ${i.id}: kind must be consumable, equipment or utility`);
+    const given = data.prepActivities.some((a) => a.gives === i.id);
+    if (!(i.cost > 0) && !given) p.push(`item ${i.id}: needs a cost above 0 (or an activity that gives it)`);
+    if (i.cost && !data.places.some((pl) => pl.sells.includes(i.id))) p.push(`item ${i.id}: no place sells it`);
+    if (i.rollPlus && !placeIds.has(i.rollPlus.place)) p.push(`item ${i.id}: helps at unknown place "${i.rollPlus.place}"`);
+  }
+  if (data.prep.timePerRound.length < data.sharedLadder.length + 1) p.push('timePerRound needs a number for every round');
+  if (!bossIds.has(data.prep.employedAfter)) p.push(`prep.employedAfter: unknown boss "${data.prep.employedAfter}"`);
   const starMins = data.fight.stars.map((s) => s.minEnergyPct);
   if (starMins.at(-1) !== 0) p.push('the last star rule must start at 0% so every win gets a star');
-  check('Career: prep actions, shop items, fight timers, star rules', p);
+  check(`Career: ${data.places.length} places, ${data.prepActivities.length} activities, ${data.items.length} items, fight timers, star rules`, p);
+}
+
+// ---------------------------------------------------------------- the city: rounds, Time, rent, pay
+{
+  const p = [];
+  const expect = (what, got, want) => {
+    if (got !== want) p.push(`${what}: got ${got}, expected ${want}`);
+  };
+  const grad = (stats) => {
+    const g = createState();
+    for (const [k, v] of Object.entries(stats)) (k in g.counters ? g.counters : g.stats)[k] = v;
+    career.startCareer(g);
+    return g;
+  };
+  const roll = () => 0.6;
+  let s = grad({ money: 10, knowledge: 40, maxEnergy: 200 });
+  s.stats.energy = 200;
+  expect('Round 1', `${s.career.round.number},${s.career.round.timeLeft}`, `1,${data.prep.timePerRound[0]}`);
+  expect('No paycheck before a job', career.employed(s), false);
+  const t = s.career.round.timeLeft;
+  career.doPrepActivity(s, 'readDocs', null, roll);
+  expect('An activity spends its Time', s.career.round.timeLeft, t - career.prepActivityById('readDocs').time);
+  s.career.round.timeLeft = 0;
+  expect('No Time left: nothing more', career.prepActivityStatus(s, career.prepActivityById('readDocs')).ok, false);
+  s.career.round.timeLeft = 6;
+  s.stats.energy = 1;
+  expect('No Energy: rest first', career.prepActivityStatus(s, career.prepActivityById('strength')).ok, false);
+  expect('...but sleeping is always open', career.prepActivityStatus(s, career.prepActivityById('sleep')).ok, true);
+  career.doPrepActivity(s, 'sleep', null, roll);
+  expect('Sleep: 35% of Max Energy', s.stats.energy, 1 + 70);
+  s.stats.energy = 200;
+  // Equipment: +1 to the rolls at its place.
+  const before = career.prepActivityStatus(s, career.prepActivityById('debugTogether')).bonus.total;
+  s.stats.money = 10;
+  career.buyItem(s, 'mechanicalKeyboard');
+  expect('Mechanical Keyboard: +1 at the Coworking Space', career.prepActivityStatus(s, career.prepActivityById('debugTogether')).bonus.total, before + 1);
+  expect('Equipment is one of a kind', career.itemShopStatus(s, 'mechanicalKeyboard').ok, false);
+  s.stats.money = 20;
+  for (let i = 0; i < data.prep.maxConsumables; i++) career.buyItem(s, 'coffee');
+  expect(`Carry ${data.prep.maxConsumables} consumables`, career.itemShopStatus(s, 'coffee').ok, false);
+  expect('Equipment does not count', career.consumablesCarried(s), data.prep.maxConsumables);
+  // Rent when you leave.
+  s.stats.money = 4;
+  career.payRent(s);
+  expect('Rent paid as you leave', `${s.stats.money},${s.career.round.rentPaid}`, `${4 - data.prep.rent},true`);
+  const fight = battle.createFight(s, 'jobHunt');
+  expect('Only fight items go to the fight', fight.items.every((id) => career.itemById(id).effect), true);
+  battle.runToEnd(fight);
+  const money = s.stats.money;
+  const out = career.finishFight(s, fight);
+  expect('The Job Hunt is beaten: hired', career.employed(s), true);
+  expect('Round 2 starts with a paycheck', `${s.career.round.number},${s.stats.money - money}`, `2,${career.paycheckAmount(s)}`);
+  expect('The bank says so', out.news.some((n) => n.kind === 'paycheck'), true);
+  expect('The keyboard is still yours', career.owns(s, 'mechanicalKeyboard'), true);
+  expect('Resume help only before the job', career.placeActivities(s, 'careerCenter').some((a) => a.id === 'resume'), false);
+  // The halfway event from round 2.
+  expect('No event before half the Time is spent', career.prepEventDue(s), false);
+  s.career.round.timeLeft = Math.floor(s.career.round.total / 2);
+  expect('An event at halfway', career.prepEventDue(s), true);
+  // A dead drive: the Backup Drive reply only shows if you own one; lost projects can be recovered.
+  const drive = data.careerEvents.find((e) => e.id === 'driveFails');
+  expect('No Backup Drive: that reply is hidden', eventsEngine.choiceOpen(s, drive.choices[0]).shown, false);
+  s.career.items.push('backupDrive');
+  expect('With one: it shows', eventsEngine.choiceOpen(s, drive.choices[0]).shown, true);
+  expect('Nothing to recover yet', career.placeActivities(s, 'electronics').some((a) => a.id === 'recoverFiles'), false);
+  s.skillsLost.portfolio = { had: true };
+  expect('A lost portfolio can be recovered', career.placeActivities(s, 'electronics').some((a) => a.id === 'recoverFiles'), true);
+  // Rent nobody can pay ends the run.
+  s = grad({ money: 0 });
+  while (resources.familyHelpLeft(s) > 0) resources.payRequired(s, 99, 'test');
+  s.stats.money = 0;
+  expect('Nobody can help with the rent', career.rentStatus(s).endsRun, true);
+  career.payRent(s);
+  expect('The run ends at the rent', `${s.career.failed},${s.phase}`, 'rent,ending');
+  expect('A rent ending exists', !!data.careerEndings.rent, true);
+  check('The city: Time per round, rest, equipment, carrying, rent, the paycheck, the halfway event, the backup drive, the rent ending', p);
 }
 
 // ---------------------------------------------------------------- events
@@ -735,14 +843,15 @@ check('Every id is unique within its list', [
   // Every part a `when` rule can have (src/engine/events.js), and the rest of an event.
   const WHEN_KEYS = new Set(['needs', 'below', 'years', 'probation', 'hasSkill', 'lacksSkill', 'hasHidden', 'didThisYear', 'category', 'activities', 'type', 'weight']);
   const EVENT_KEYS = new Set(['id', 'name', 'sender', 'lead', 'when', 'needs', 'choices', 'fact']);
-  const CHOICE_KEYS = new Set(['label', 'effect', 'roll', 'skill', 'loseSkill', 'project', 'gradeBoost', 'needsSkill', 'blockedBy', 'time', 'rollBonus']);
+  const CHOICE_KEYS = new Set(['label', 'effect', 'roll', 'skill', 'loseSkill', 'project', 'gradeBoost', 'needsSkill', 'needsItem', 'blockedBy', 'time', 'rollBonus']);
   const list = (x) => (x === undefined ? [] : Array.isArray(x) ? x : [x]);
   const QUALITIES = ['poor', 'satisfactory', 'good', 'excellent'];
 
   for (const [kind, e] of all) {
     for (const field of ['name', 'sender', 'lead']) if (!e[field]) p.push(`${e.id}: no ${field}`);
     p.push(...badKeys(e, EVENT_KEYS, e.id));
-    if (e.choices.length !== 2) p.push(`${e.id}: needs exactly 2 choices`);
+    // Two replies; a third only for players who own the item it needs (the Backup Drive).
+    if (e.choices.filter((c) => !c.needsItem).length !== 2 || e.choices.length > 3) p.push(`${e.id}: needs exactly 2 choices (plus one that needs an item)`);
 
     // The `when` rule.
     const w = e.when ?? {};
@@ -764,7 +873,7 @@ check('Every id is unique within its list', [
     if (kind === 'activity' && !w.category && !w.activities) p.push(`${e.id}: an activity event should say which category or activities it belongs to`);
     if (kind !== 'activity' && (w.category || w.activities)) p.push(`${e.id}: only activity events can use category or activities`);
     if (kind === 'activity' && w.type === 'consequence') p.push(`${e.id}: activity events are always random`);
-    if (kind === 'career' && e.when) p.push(`${e.id}: career events don't read "when" yet (engine/career.js uses "needs")`);
+    if (kind === 'career' && e.when && Object.keys(e.when).some((k) => k !== 'employed')) p.push(`${e.id}: career events only read "when.employed" (engine/career.js uses "needs")`);
     if (kind !== 'career' && e.needs) p.push(`${e.id}: college events put their requirements in when.needs`);
     p.push(...badKeys(e.needs, requireKeys, `${e.id} needs`));
 
@@ -790,7 +899,7 @@ check('Every id is unique within its list', [
       if (c.rollBonus !== undefined && !Number.isInteger(c.rollBonus)) p.push(`${at}: rollBonus must be a whole number`);
     }
     // A player with no money, no Time left and no special skill must still be able to answer.
-    const alwaysOpen = (c) => !(c.effect?.money < 0) && !c.time && !c.needsSkill && !c.blockedBy;
+    const alwaysOpen = (c) => !(c.effect?.money < 0) && !c.time && !c.needsSkill && !c.needsItem && !c.blockedBy;
     if (!e.choices.some(alwaysOpen)) p.push(`${e.id}: every reply costs money or Time, or can be locked. One reply must always be open.`);
     useFacts(e.fact ? [e.fact] : [], `${kind} event: ${e.name}`, p);
   }
@@ -800,7 +909,8 @@ check('Every id is unique within its list', [
   const anyYear = data.collegeEvents.filter((e) => e.when?.type !== 'consequence' && !e.when?.years && !e.when?.needs && !e.when?.below && !e.when?.hasSkill && !e.when?.didThisYear && !e.when?.hasHidden);
   const wanted = data.college.eventsPerYear * data.college.years;
   if (anyYear.length < wanted) p.push(`only ${anyYear.length} college events can happen in any year; ${wanted} are needed (${data.college.eventsPerYear} a year for ${data.college.years} years)`);
-  if (data.careerEvents.length < data.prep.eventBeforeBosses.length) p.push('fewer career events than needed');
+  const cityEvents = data.sharedLadder.length + 1 - data.prep.eventsFromRound + 1;
+  if (data.careerEvents.length < cityEvents) p.push(`fewer career events (${data.careerEvents.length}) than rounds that have one (${cityEvents})`);
   check(`Events: ${data.collegeEvents.length} college + ${data.activityEvents.length} inside activities + ${data.careerEvents.length} career, 2 choices each, rules use real names`, p);
   warn(
     'Categories with no event inside their activities yet',
@@ -1909,10 +2019,10 @@ check('Every id is unique within its list', [
   battle.useItem(f, 'rubberDuck');
   expect('Rubber Duck: 40 damage', f.foe.health, 810);
   expect('Used items are gone', f.items.length, 0);
-  f = battle.createFight(hero({}, 'ISFP', ['dayOff']), 'jobHunt');
-  f.player.energy = 50;
-  battle.useItem(f, 'dayOff');
-  expect('Day Off never goes over max Energy', f.player.energy, 60);
+  f = battle.createFight(hero({}, 'ISFP', ['energyDrink']), 'jobHunt');
+  f.player.energy = f.player.maxEnergy - 4;
+  battle.useItem(f, 'energyDrink');
+  expect('An Energy Drink never goes over max Energy', f.player.energy, f.player.maxEnergy);
 
   // Ties: at 16 s you, your Teammate and the boss all act. You go first, the boss last.
   f = battle.createFight(hero({ knowledge: 0, clubs: 2, maxEnergy: 999 }), 'deadline', { rng: always(0.99) });
@@ -1937,7 +2047,7 @@ check('Every id is unique within its list', [
   const money = s.stats.money;
   career.finishFight(s, f);
   expect('After a win: Energy', s.stats.energy, Math.min(60, energyLeft + 24));
-  expect('After a win: money', s.stats.money, money + 3);
+  expect('After a win: the next round starts with a paycheck', s.stats.money, money + career.paycheckAmount(s));
   expect('After a win: next boss', career.currentBoss(s), 'techInterview');
 
   // Endings by total stars.

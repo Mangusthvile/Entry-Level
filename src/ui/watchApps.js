@@ -57,6 +57,7 @@ import { showScreen, currentScreen } from './router.js';
 import { holdGame, releaseGame } from './pause.js';
 import { projectStacks } from './collegeParts.js';
 import { projectKey } from '../engine/college.js';
+import { usePrepItemStatus, usePrepItem } from '../engine/career.js';
 
 const h = escapeHtml;
 
@@ -270,6 +271,18 @@ function centreOn(i) {
   if (c) ui.pan = { x: -c.gx * CELL, y: -c.gy * CELL };
 }
 
+// What the picked item is, and (in the city, Version 1.5) a button to use it now.
+// Food in the city can be used now, or says why not ("Your Energy is full").
+function useHere(item) {
+  if (currentScreen() !== 'prep' || !data.items.some((x) => x.id === item.id) || !item.prep) return '';
+  const st = usePrepItemStatus(state, item.id);
+  return st.ok ? ` <button class="inv__use" data-use-item="${item.id}">Use</button>` : ` <i class="inv__why">(${h(st.why)})</i>`;
+}
+function aboutHtml(st) {
+  const use = useHere(st.item);
+  return `<b>${h(st.item.name)}${st.count > 1 ? ` x${st.count}` : ''}.</b> ${h(st.item.text)}${use}`;
+}
+
 // ---------------------------------------------------------------- drawing
 
 function draw(keepTyping = false) {
@@ -353,8 +366,8 @@ const VIEWS = {
         <p class="inv__about">${found === 0
           ? 'Nothing you carry matches.'
           : picked
-            ? `<b>${h(picked.item.name)}${picked.count > 1 ? ` x${picked.count}` : ''}.</b> ${h(picked.item.text)}`
-            : 'Nothing yet. Items come from the Corner Store once your career starts.'}</p>
+            ? aboutHtml(picked)
+            : 'Nothing yet. Items come from the shops in the city once your career starts.'}</p>
       </div>`;
   },
 
@@ -402,7 +415,7 @@ function onPoint(e) {
   const s = stacks()[ui.item];
   layer.querySelectorAll('.inv__slot.is-on').forEach((x) => x.classList.remove('is-on'));
   slot.classList.add('is-on');
-  if (about && s) about.innerHTML = `<b>${h(s.item.name)}${s.count > 1 ? ` x${s.count}` : ''}.</b> ${h(s.item.text)}`;
+  if (about && s) about.innerHTML = aboutHtml(s);
 }
 
 function onInput(e) {
@@ -426,6 +439,13 @@ function onClick(e) {
   if (t.closest('[data-search]')) {
     ui.find = ui.find === null ? '' : null;
     ui.justOpened = ui.find !== null;
+    return draw();
+  }
+  const useIt = t.closest('[data-use-item]');
+  if (useIt) {
+    usePrepItem(state, useIt.dataset.useItem);
+    document.dispatchEvent(new CustomEvent('prep:changed')); // the city redraws its bag and numbers
+    ui.item = 0;
     return draw();
   }
   const item = t.closest('[data-item]');

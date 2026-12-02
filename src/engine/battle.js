@@ -115,7 +115,7 @@ export function createFight(s, bossId, { rng = Math.random } = {}) {
     stats: { ...s.stats },
     counters: { ...s.counters },
     bonuses: bonuses(s),
-    items: [...s.career.items],
+    items: s.career.items.filter((id) => byId(data.items, id).effect), // the ones a fight can use
     healthChanges: hp.changes,
 
     player: {
@@ -554,7 +554,7 @@ export function useItem(f, itemId) {
     const before = f.player.energy;
     f.player.energy = Math.min(f.player.maxEnergy, f.player.energy + e.energy);
     const got = f.player.energy - before;
-    return say(f, { ...base, amount: got, text: `Day Off: you get ${got} Energy back.` });
+    return say(f, { ...base, amount: got, text: `${item.name}: you get ${got} Energy back.` });
   }
   if (e.instantDamage) {
     addDealt(f, itemId, e.instantDamage);

@@ -11,7 +11,7 @@
   the plain outline icons instead.
 
   The rule (from the user, Version 1.2): a real, physical thing gets a Raven
-  picture; something symbolic, including an action (Day Off, Mentor Call,
+  picture; something symbolic, including an action (Mentor Call,
   Portfolio), keeps its outline symbol.
 
   To swap a picture: change its pack or file below, run `npm run items`, reload.
@@ -35,7 +35,22 @@ const PACKS = {
 const PICKS = {
   coffee: ['fantasy', 'b2225.png'], // row 139, column 0: a mug of coffee
   rubberDuck: ['animals', '28.png'], // a yellow duck
-  // dayOff, mentorCall: symbolic (an action, not a thing), so they keep their outline symbols.
+  // mentorCall: symbolic (a phone call, not a thing), so it keeps its outline symbol.
+
+  // Version 1.5: the city's shops (data/career.js ITEMS).
+  energyDrink: ['fantasy', 'b1801.png'], // row 112, column 8: a silver can
+  pastry: ['fantasy', 'b2211.png'], // row 138, column 2: a croissant
+  snackBar: ['fantasy', 'b2213.png'], // row 138, column 4: a cookie
+  sandwich: ['fantasy', 'b2233.png'], // row 139, column 8: a sandwich
+  cheapMeal: ['fantasy', 'b2187.png'], // row 136, column 10: a hot dog
+  standardMeal: ['fantasy', 'b2222.png'], // row 138, column 13: a pizza
+  premiumMeal: ['fantasy', 'b2235.png'], // row 139, column 10: a roast
+  mechanicalKeyboard: ['fantasy', 'b1796.png'], // row 112, column 3: a computer with its keyboard
+  headphones: ['fantasy', 'b1770.png'], // row 110, column 9: headphones
+  drawingTablet: ['fantasy', 'b1799.png'], // row 112, column 6: a tablet
+  backupDrive: ['fantasy', 'b1772.png'], // row 110, column 11: a drive
+  sideProject: ['fantasy', 'b1813.png'], // row 113, column 4: a laptop
+  prototype: ['fantasy', 'b1775.png'], // row 110, column 14: a boxy machine
 
   // Finished projects (Version 1.3; data/college.js PROJECTS). Rows 110 to 117 of
   // the sheet hold modern things: discs, phones, a computer, a chip, a card.

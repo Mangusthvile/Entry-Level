@@ -19,11 +19,11 @@ import {
 import { SKILLS } from './skills.js';
 import { HIDDEN_CONDITIONS } from './hidden.js';
 import { DICTIONARY } from './dictionary.js';
-import { PREP, PREP_ACTIONS, PREP_MAP, SHOP, ITEMS, FIGHT } from './career.js';
+import { PREP, PLACES, PREP_ACTIVITIES, SKILL_PLACES, SIDE_HUSTLE_TIME, PREP_DAYS, ITEMS, FIGHT } from './career.js';
 import { SHARED_LADDER, BOSSES } from './bosses.js';
 import { SCENES } from './scenes.js';
 import { COLLEGE_EVENTS, ACTIVITY_EVENTS, CAREER_EVENTS } from './events.js';
-import { DEFEAT_ENDINGS, COLLEGE_ENDINGS, FINAL_ENDINGS, ENDING_FACTS, SALARY_JOKE, SALARY } from './endings.js';
+import { DEFEAT_ENDINGS, COLLEGE_ENDINGS, CAREER_ENDINGS, FINAL_ENDINGS, ENDING_FACTS, SALARY_JOKE, SALARY } from './endings.js';
 import { SOURCES, FACTS } from './facts.js';
 import { CREDITS } from './credits.js';
 
@@ -60,11 +60,13 @@ export const data = {
   hiddenConditions: HIDDEN_CONDITIONS,
   dictionary: DICTIONARY, // the Game Dictionary's own text (rulebook, tags, terms)
 
-  prep: PREP,
-  prepActions: PREP_ACTIONS,
-  prepMap: PREP_MAP,
-  shop: SHOP,
-  items: ITEMS,
+  prep: PREP, // rounds: Time, rent, paycheck (Version 1.5)
+  places: PLACES, // the city's 12 places
+  prepActivities: PREP_ACTIVITIES, // what you can do at them
+  skillPlaces: SKILL_PLACES, // where Borrow Money and Side Hustle are used
+  sideHustleTime: SIDE_HUSTLE_TIME,
+  prepDays: PREP_DAYS, // one line per boss for the top of the city
+  items: ITEMS, // consumables, equipment, utilities
   fight: FIGHT,
 
   sharedLadder: SHARED_LADDER,
@@ -77,6 +79,7 @@ export const data = {
 
   defeatEndings: DEFEAT_ENDINGS,
   collegeEndings: COLLEGE_ENDINGS, // failing out of college (Version 1.3)
+  careerEndings: CAREER_ENDINGS, // rent nobody could pay (Version 1.5)
   finalEndings: FINAL_ENDINGS,
   endingFacts: ENDING_FACTS,
   salaryJoke: SALARY_JOKE,

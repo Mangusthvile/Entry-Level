@@ -13,8 +13,8 @@
   and comes back with each new year).
 
   The campus is the campus picture with a pin for each place (the user's pick
-  over two 3D models; the 3D city goes to the prep phase in Version 1.5,
-  docs/design/city-3d/).
+  over two 3D models; the 3D city became the prep phase in Version 1.5,
+  src/ui/city3d.js).
 
   This file only draws. Clicks, dice and events are run by
   src/ui/collegeController.js, and the rules are in src/engine/college.js.

@@ -151,12 +151,20 @@ const SECTIONS = {
 
   career: () =>
     panel(
-      `prep actions (${data.prep.actionsPerBoss} per boss)`,
-      table(['Action', 'Effect'], data.prepActions.map((a) => [esc(a.name), esc(effectText(a.effect))])),
+      `rounds (Time ${data.prep.timePerRound.join(', ')}; rent ${data.prep.rent}, paycheck ${data.prep.paycheck} after ${data.prep.employedAfter})`,
+      table(
+        ['Place', 'Builds', 'Sells', 'Activities (Time)'],
+        data.places.map((p) => [
+          `<strong>${esc(p.name)}</strong>`,
+          esc(p.builds),
+          esc(p.sells.join(', ')),
+          esc(data.prepActivities.filter((a) => a.place === p.id).map((a) => `${a.name} (${a.time})`).join(', ')),
+        ]),
+      ),
     ) +
     panel(
-      `shop (carry up to ${data.shop.maxCarried})`,
-      table(['Item', 'Cost', 'Effect'], data.items.map((i) => [`<strong>${esc(i.name)}</strong>`, i.cost, esc(i.text)])),
+      `items (carry up to ${data.prep.maxConsumables} consumables)`,
+      table(['Item', 'Kind', 'Cost', 'Effect'], data.items.map((i) => [`<strong>${esc(i.name)}</strong>`, esc(i.kind), i.cost ?? '-', esc(i.text)])),
     ) +
     panel(
       'fight rules',
@@ -170,7 +178,7 @@ const SECTIONS = {
           ['Target length', `${data.fight.targetLengthSeconds.min} to ${data.fight.targetLengthSeconds.max} s at 1x`],
           ['After a win', esc(effectText(data.fight.afterWin))],
           ['Stars', data.fight.stars.map((s) => `${s.stars}★ at ${s.minEnergyPct}%+ Energy`).join(', ')],
-          ['Career event before bosses', data.prep.eventBeforeBosses.join(', ')],
+          ['City events', `one per round from round ${data.prep.eventsFromRound}`],
         ],
       ),
     ),

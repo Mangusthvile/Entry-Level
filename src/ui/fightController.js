@@ -163,7 +163,7 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
         if (line.kind === 'hit' && line.side === 'boss') pop('player', `-${line.amount}`, 'hurt');
         if (line.kind === 'heal') pop('boss', `-${line.amount} ${scene.meter}`, 'hurt');
         if (line.kind === 'block') pop('player', 'Blocked', 'block');
-        if (line.kind === 'item' && line.amount && line.source === 'dayOff') pop('player', `+${line.amount}`, 'heal');
+        if (line.kind === 'item' && line.amount && line.source === 'energyDrink') pop('player', `+${line.amount}`, 'heal');
         for (const el of $$(`[data-act-flash="${line.side}"]`)) {
           el.classList.remove('is-acting');
           void el.offsetWidth;

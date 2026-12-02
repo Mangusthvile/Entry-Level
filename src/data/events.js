@@ -3,7 +3,7 @@
 
   College (Version 1.3): about two at the end of each year (COLLEGE_EVENTS),
   and now and then one inside an activity, before its roll (ACTIVITY_EVENTS).
-  Career: one before bosses 2 to 5 (CAREER_EVENTS). Each event happens once a run.
+  Career: one a round from round 2, halfway through its Time (CAREER_EVENTS). Each event happens once a run.
   Version 1.7 replaces and extends all three lists.
 
   Event fields:
@@ -357,5 +357,19 @@ export const CAREER_EVENTS = [
       { label: 'Take the high-profile project', effect: { charisma: 1 } },
     ],
     fact: 'blsWages', // PICK
+  },
+  // Version 1.5: the Backup Drive (a utility from the Electronics Store) unlocks a reply.
+  {
+    id: 'driveFails',
+    name: 'The Drive Clicks',
+    sender: 'Your laptop', // DRAFT
+    lead: 'Click. Click. Click. The drive with all your projects on it is making a noise drives should never make.', // DRAFT
+    needs: { projects: 1 },
+    choices: [
+      { label: 'Restore everything from your backup', effect: {}, needsItem: 'backupDrive' },
+      { label: 'Pay for an emergency repair', effect: { money: -3 } },
+      { label: 'Let it go and start over', effect: { energy: -5 }, loseSkill: 'portfolio' },
+    ],
+    fact: null, // PICK: no fact fits well.
   },
 ];

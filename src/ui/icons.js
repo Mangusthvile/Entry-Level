@@ -61,7 +61,6 @@ import shieldCheck from 'lucide-static/icons/shield-check.svg?url';
 
 // Fight screen (Stage 5): items, speed buttons, the checklist and the "why" card.
 import coffee from 'lucide-static/icons/coffee.svg?url';
-import calendarOff from 'lucide-static/icons/calendar-off.svg?url';
 import bird from 'lucide-static/icons/bird.svg?url';
 import phoneCall from 'lucide-static/icons/phone-call.svg?url';
 import fastForward from 'lucide-static/icons/fast-forward.svg?url';
@@ -136,7 +135,48 @@ import ear from 'lucide-static/icons/ear.svg?url';
 import puzzle from 'lucide-static/icons/puzzle.svg?url';
 import anchor from 'lucide-static/icons/anchor.svg?url';
 
+// Version 1.5: the city, its places, activities and items.
+import i_message_circle from 'lucide-static/icons/message-circle.svg?url';
+import i_user_plus from 'lucide-static/icons/user-plus.svg?url';
+import i_languages from 'lucide-static/icons/languages.svg?url';
+import i_bug from 'lucide-static/icons/bug.svg?url';
+import i_message_square_heart from 'lucide-static/icons/message-square-heart.svg?url';
+import i_dumbbell from 'lucide-static/icons/dumbbell.svg?url';
+import i_heart_pulse from 'lucide-static/icons/heart-pulse.svg?url';
+import i_flower from 'lucide-static/icons/flower.svg?url';
+import i_lightbulb from 'lucide-static/icons/lightbulb.svg?url';
+import i_pen_tool from 'lucide-static/icons/pen-tool.svg?url';
+import i_shapes from 'lucide-static/icons/shapes.svg?url';
+import i_hand_heart from 'lucide-static/icons/hand-heart.svg?url';
+import i_drama from 'lucide-static/icons/drama.svg?url';
+import i_cooking_pot from 'lucide-static/icons/cooking-pot.svg?url';
+import i_wrench from 'lucide-static/icons/wrench.svg?url';
+import i_hard_drive from 'lucide-static/icons/hard-drive.svg?url';
+import i_file_text from 'lucide-static/icons/file-text.svg?url';
+import i_wine from 'lucide-static/icons/wine.svg?url';
+import i_bike from 'lucide-static/icons/bike.svg?url';
+import i_palette from 'lucide-static/icons/palette.svg?url';
+import i_cpu from 'lucide-static/icons/cpu.svg?url';
+import i_utensils from 'lucide-static/icons/utensils.svg?url';
+import i_battery_charging from 'lucide-static/icons/battery-charging.svg?url';
+import i_croissant from 'lucide-static/icons/croissant.svg?url';
+import i_cookie from 'lucide-static/icons/cookie.svg?url';
+import i_sandwich from 'lucide-static/icons/sandwich.svg?url';
+import i_beef from 'lucide-static/icons/beef.svg?url';
+import i_pizza from 'lucide-static/icons/pizza.svg?url';
+import i_chef_hat from 'lucide-static/icons/chef-hat.svg?url';
+import i_keyboard from 'lucide-static/icons/keyboard.svg?url';
+import i_headphones from 'lucide-static/icons/headphones.svg?url';
+import i_tablet from 'lucide-static/icons/tablet.svg?url';
+import i_building_2 from 'lucide-static/icons/building-2.svg?url';
+import i_door_open from 'lucide-static/icons/door-open.svg?url';
+import i_receipt from 'lucide-static/icons/receipt.svg?url';
+import i_moon from 'lucide-static/icons/moon.svg?url';
+import i_sun from 'lucide-static/icons/sun.svg?url';
+import i_box from 'lucide-static/icons/box.svg?url';
+
 const ICONS = {
+  'message-circle': i_message_circle, 'user-plus': i_user_plus, 'languages': i_languages, 'bug': i_bug, 'message-square-heart': i_message_square_heart, 'dumbbell': i_dumbbell, 'heart-pulse': i_heart_pulse, 'flower': i_flower, 'lightbulb': i_lightbulb, 'pen-tool': i_pen_tool, 'shapes': i_shapes, 'hand-heart': i_hand_heart, 'drama': i_drama, 'cooking-pot': i_cooking_pot, 'wrench': i_wrench, 'hard-drive': i_hard_drive, 'file-text': i_file_text, 'wine': i_wine, 'bike': i_bike, 'palette': i_palette, 'cpu': i_cpu, 'utensils': i_utensils, 'battery-charging': i_battery_charging, 'croissant': i_croissant, 'cookie': i_cookie, 'sandwich': i_sandwich, 'beef': i_beef, 'pizza': i_pizza, 'chef-hat': i_chef_hat, 'keyboard': i_keyboard, 'headphones': i_headphones, 'tablet': i_tablet, 'building-2': i_building_2, 'door-open': i_door_open, 'receipt': i_receipt, 'moon': i_moon, 'sun': i_sun, 'box': i_box,
   'brain-circuit': brainCircuit, 'scan-search': scanSearch, telescope, crown, 'heart-handshake': heartHandshake, 'focus': focusIcon, leaf, scale, shield, compass, 'calendar-clock': calendarClock, ear, puzzle, anchor,
   'party-popper': partyPopper, globe, cog, smartphone, 'git-pull-request': gitPullRequest, layers, mic,
   'gamepad-2': games, swords: boss,
@@ -152,7 +192,7 @@ const ICONS = {
   'code-xml': codeXml, presentation, users, handshake, 'messages-square': messagesSquare,
   'book-open': bookOpen, 'graduation-cap': grades,
   lock, info, alert, 'arrow-right': arrowRight, play, dices, 'shield-check': shieldCheck,
-  coffee, 'calendar-off': calendarOff, bird, 'phone-call': phoneCall, 'fast-forward': fastForward,
+  coffee, bird, 'phone-call': phoneCall, 'fast-forward': fastForward,
   'skip-forward': skipForward, star, skull, trophy, hourglass, heart,
   'circle-check': circleCheck, circle, 'message-square': messageSquare,
   'arrow-up': arrowUp, 'arrow-down': arrowDown, 'arrow-left': arrowLeft, ban, pipette,

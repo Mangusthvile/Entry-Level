@@ -66,12 +66,12 @@ export function downsideSkill(s) {
 export function energyFor(s, act) {
   let energy = act.energy ?? 0;
   for (const e of collegeEffects(s)) {
-    if (energy < 0 && e.energySaved?.cat === act.cat) energy = Math.min(0, energy + e.energySaved.amount);
+    if (energy < 0 && e.energySaved && e.energySaved.cat === act.cat) energy = Math.min(0, energy + e.energySaved.amount);
     if (energy > 0 && act.cat === 'rest' && e.restBonus) energy += e.restBonus;
   }
   return energy;
 }
-function jobPayFor(s, act, money) {
+export function jobPayFor(s, act, money) {
   if (act.cat !== 'employment' || !(money > 0)) return money;
   return money + collegeEffects(s).reduce((sum, e) => sum + (e.jobPay ?? 0), 0);
 }
@@ -132,7 +132,7 @@ const outcomeById = (id) => byId(data.outcomes, id);
 const rank = (id) => data.outcomes.findIndex((o) => o.id === id);
 
 // The result of a roll that isn't a class: by its share of the die.
-function outcomeFor(final, sides) {
+export function outcomeFor(final, sides) {
   const share = final / sides;
   return [...data.outcomes].reverse().find((o) => share >= o.from) ?? data.outcomes[0];
 }
@@ -156,7 +156,9 @@ export function rollBonus(s, act) {
     if (hasSkill(s, id)) parts.push({ label: skillById(id).name, amount: 1, skill: id });
   }
   // Quick Learner: the first time you do something (outside Classes).
-  if (act.cat !== 'classes' && !s.college.log.some((e) => e.kind === 'activity' && e.id === act.id)) {
+  // (Prep activities, Version 1.5, count from the career's own log.)
+  const doneBefore = s.college.log.some((e) => e.kind === 'activity' && e.id === act.id) || (s.career?.log ?? []).some((e) => e.id === act.id);
+  if (act.cat !== 'classes' && !doneBefore) {
     for (const id of s.skills) {
       const plus = skillById(id).effect?.college?.firstTime;
       if (plus) parts.push({ label: `${skillById(id).name} (first time)`, amount: plus, skill: id });
@@ -383,7 +385,7 @@ export function activityStatus(s, act) {
 }
 
 // Add a finished project to the Inventory. Returns the project and what it is worth.
-function addProject(s, type, quality, difficulty) {
+export function addProject(s, type, quality, difficulty) {
   const def = byId(data.projects, type);
   const points = data.projectPoints[difficulty ?? def.difficulty ?? 'easy'][quality];
   const users = rank(quality) >= rank(data.projectUsersFrom) ? 1 : 0;

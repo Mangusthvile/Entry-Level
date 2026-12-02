@@ -97,10 +97,12 @@ export const RULEBOOK = [
     id: 'prep',
     name: 'Preparation',
     text: [
-      'Before each challenge you get 2 actions on the map: Practice, Polish Portfolio, Coffee Chat or Rest.',
-      'The shop is free to visit. You can carry 3 items; they are the only things you can use during a challenge.',
-      'Some skills add a choice at a place (Borrow Money at the Café, Side Hustle at your Apartment).',
-      'From the second Round on, an event arrives first.',
+      'A Round is a preparation and a challenge. Before each challenge you are in the city, with a few Time to spend (4 in the first Round, 6 in the last).',
+      'Click a building to go in. Activities use Time and sometimes Energy or money; buying things in a shop uses no Time.',
+      'Rest at your Apartment when Energy runs low. Rent ($300) is paid as you leave for the challenge; a paycheck ($500) arrives at the start of each Round once you have a job.',
+      'You can carry 5 things to eat, drink or use. Equipment and utilities are kept and do not count.',
+      'Some skills add a choice at a place (Borrow Money at the Café, Side Hustle at the Employment Agency).',
+      'From the second Round on, an event arrives halfway through your Time.',
     ],
   },
   {

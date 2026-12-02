@@ -188,10 +188,12 @@ export function starsHtml(n, of = 3, cls = 'f-stars') {
 
 export function itemTokens(f, cls = 'fs-token') {
   const slots = [];
-  for (let i = 0; i < data.shop.maxCarried; i++) {
+  // Three pockets, more if you brought more (up to what you can carry).
+  const pockets = Math.min(data.prep.maxConsumables, Math.max(3, f.items.length));
+  for (let i = 0; i < pockets; i++) {
     const id = f.items[i];
     if (!id) {
-      slots.push(`<span class="${cls} is-empty" data-tip="An empty pocket. Items come from the shop before each fight." tabindex="0"><span class="${cls}__ico"></span><small>Empty</small></span>`);
+      slots.push(`<span class="${cls} is-empty" data-tip="An empty pocket. Items come from the shops in the city." tabindex="0"><span class="${cls}__ico"></span><small>Empty</small></span>`);
       continue;
     }
     const item = byId(data.items, id);

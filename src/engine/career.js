@@ -1,37 +1,57 @@
 /*
-  Career rules around the fights (PLAN.md section 8): prep actions, the shop,
-  career events, and what happens after a fight. Pure logic, no browser code.
-  Stage 4 needs these so the simulator can play the whole ladder; the Stage 6
-  screens will call the same functions.
+  Career rules around the fights (PLAN.md section 8; Version 1.5 "Career
+  Preparation and Shops"). Pure logic, no browser code, so the simulator and
+  `npm run check` play the career from Node.
 
-    startCareer(s)                 after graduation: Energy full, boss 1 next
-    currentBoss(s)                 the boss id you face next
-    doPrepAction(s, id)            one of the two prep actions before a boss
-    buyItem(s, id)                 the shop (does not use an action)
-    drawCareerEvent / chooseCareerEvent   the event before bosses 2 to 5
-    finishFight(s, fight)          copy Energy and items back, stars, paycheck
-    finalEnding(s)                 which ending your total stars give
+  A ROUND is a preparation phase in the city, then a fight. Each round has some
+  Time (data/career.js PREP.timePerRound). Activities at the 12 places use the
+  college dice; buying things uses no Time.
+
+    startCareer(s)                     after graduation: round 1 begins
+    currentBoss(s), roundNumber(s)     who you face next, and which round it is
+    placeActivities(s, placeId)        what a place offers you right now
+    prepActivityStatus(s, act, i)      can you do it (with reply i)? the roll, the costs
+    doPrepActivity(s, id, i, rng)      do it: Time, the roll, the gains
+    itemShopStatus / buyItem           the shops (no Time)
+    usePrepItem(s, id)                 eat or drink something in the city
+    borrow / doSideHustle              the two prep skills
+    prepEventDue / drawCareerEvent / chooseCareerEvent   one event a round, halfway through
+    rentStatus / payRent               rent, when you leave for the fight
+    finishFight(s, fight)              stars, Energy back, and the next round
+    finalEnding(s)                     which ending your total stars give
 */
 
 import { data, byId } from '../data/index.js';
-import { eventChoiceStatus, missing, rollDie, applyChoiceSkills } from './college.js';
+import {
+  eventChoiceStatus, missing, rollDie, applyChoiceSkills, rollBonus, twiceSkill, energyFor,
+  jobPayFor, gainFor, outcomeFor, addProject,
+} from './college.js';
 import { syncSkills, hasSkill, skillById, gainSkill, loseSkill, usedThisRound, useThisRound, newRound } from './skills.js';
 import { summary } from './battle.js';
 import { pickEvent } from './events.js';
+import { payRequired, familyHelpLeft } from './resources.js';
 import { record, recordAttributeGains } from './score.js';
 import { moneyText } from '../ui/format.js';
 
+const P = () => data.prep;
+export const itemById = (id) => byId(data.items, id);
+export const placeById = (id) => byId(data.places, id);
+export const prepActivityById = (id) => byId(data.prepActivities, id);
+
 // Add an effect during the career. Energy stays between 1 and max Energy
-// (an event can't knock you out before a fight starts); nothing else goes below 0.
+// (nothing in the city can knock you out before a fight); nothing else goes below 0.
+// Raising Max Energy raises Energy with it.
 export function applyCareerEffect(s, effect) {
   const applied = {};
   for (const [key, amount] of Object.entries(effect)) {
+    if (!amount) continue;
     const box = key in s.counters ? s.counters : s.stats;
     const before = box[key];
     let after = Math.max(0, before + amount);
     if (key === 'energy') after = Math.min(s.stats.maxEnergy, Math.max(1, after));
     box[key] = after;
     applied[key] = after - before;
+    if (key === 'maxEnergy' && amount > 0) s.stats.energy = Math.min(s.stats.maxEnergy, s.stats.energy + applied[key]);
   }
   syncSkills(s); // a change may earn a skill or set a hidden condition
   return applied;
@@ -45,41 +65,178 @@ export function startCareer(s) {
   s.phase = 'career';
   s.stats.energy = s.stats.maxEnergy;
   s.career.bossIndex = 0;
-  s.career.prepActionsLeft = data.prep.actionsPerBoss;
   s.career.stars = [];
   s.career.results = [];
   s.career.lostTo = null;
+  s.career.failed = null;
+  s.career.log = [];
   syncSkills(s);
-  beginRound(s);
-}
-
-// A new Round begins (prep, then the fight): once-per-Round skills are fresh
-// again, and Financial Freedom pays out. Returns the money it added.
-function beginRound(s) {
-  newRound(s);
-  if (!hasSkill(s, 'financialFreedom')) return 0;
-  return applyCareerEffect(s, { money: skillById('financialFreedom').effect.moneyPerRound }).money ?? 0;
+  return beginRound(s);
 }
 
 export function currentBoss(s) {
   return s.career.ladder[s.career.bossIndex];
 }
+export const roundNumber = (s) => s.career.bossIndex + 1;
+export const roundCount = (s) => s.career.ladder.length;
 
-// ---------------------------------------------------------------- prep
-
-export function doPrepAction(s, actionId) {
-  if (s.career.prepActionsLeft <= 0) throw new Error('No prep actions left');
-  const act = byId(data.prepActions, actionId);
-  s.career.prepActionsLeft -= 1;
-  const { energyRestorePct, ...rest } = act.effect;
-  const applied = energyRestorePct ? restorePct(s, energyRestorePct) : {};
-  Object.assign(applied, applyCareerEffect(s, rest));
-  record(s, 'prepAction', act.name);
-  recordAttributeGains(s, applied, act.name);
-  return { act, effect: applied };
+// You have a job once you have beaten The Job Hunt (PREP.employedAfter).
+export function employed(s) {
+  return s.career.ladder.indexOf(P().employedAfter) < s.career.bossIndex;
 }
 
-// ---------------------------------------------------------------- shop
+export function paycheckAmount(s) {
+  return P().paycheck + (hasSkill(s, 'employerRecognition') ? skillById('employerRecognition').effect.paycheckBonus : 0);
+}
+
+/*
+  A new round begins: its Time, fresh once-per-round skills, and the recurring
+  events (design document): a paycheck once you have a job, Financial Freedom,
+  and a loan from a friend coming due. Returns the news for the screen:
+    [{ kind: 'paycheck' | 'gift' | 'repaid', money, ... }]
+*/
+export function beginRound(s) {
+  newRound(s);
+  const total = P().timePerRound[s.career.bossIndex] ?? P().timePerRound.at(-1);
+  s.career.round = { number: roundNumber(s), total, timeLeft: total, eventDone: false, rentPaid: false };
+  const news = [];
+  if (employed(s)) {
+    const pay = paycheckAmount(s);
+    applyCareerEffect(s, { money: pay });
+    record(s, 'paycheck', `${moneyText(pay)}`);
+    news.push({ kind: 'paycheck', money: pay });
+  }
+  if (hasSkill(s, 'financialFreedom')) {
+    const gift = applyCareerEffect(s, { money: skillById('financialFreedom').effect.moneyPerRound }).money ?? 0;
+    if (gift) news.push({ kind: 'gift', money: gift });
+  }
+  if (s.debt > 0) news.push({ kind: 'repaid', ...repayDebt(s) });
+  s.career.round.news = news;
+  return news;
+}
+
+// ---------------------------------------------------------------- places and activities
+
+// The activities a place offers right now: some only before you have a job
+// (a résumé), some only after (a team dinner).
+export function placeActivities(s, placeId) {
+  const job = employed(s);
+  return data.prepActivities.filter((a) => a.place === placeId && (a.employed === undefined || a.employed === job) && (!a.onlyIfLost || s.skillsLost[a.onlyIfLost]));
+}
+
+// +1 from equipment you own for this place (a Mechanical Keyboard at the Coworking Space).
+function equipmentBonus(s, act) {
+  return s.career.items
+    .filter((id, i, all) => all.indexOf(id) === i)
+    .map(itemById)
+    .filter((it) => it.rollPlus?.place === act.place)
+    .map((it) => ({ label: it.name, amount: it.rollPlus.amount, item: it.id }));
+}
+
+// The Energy an activity gives or costs you: a rest gives a share of Max
+// Energy; Stress Management makes rest give more, Focus makes some things cheaper.
+function energyOf(s, act, choice) {
+  let energy = act.energy ?? 0;
+  if (act.energyPct) energy += Math.round((s.stats.maxEnergy * act.energyPct) / 100);
+  energy = energyFor(s, { ...act, energy });
+  return energy + (choice?.energy ?? 0);
+}
+
+/*
+  Can the player do this activity (with reply `choiceIndex`) right now?
+    ok, why, kind   kind: 'needs' | 'time' | 'money' | 'energy' | 'lost'
+    time, money, energy   what it will cost or give (money: the pay for a fixed job)
+    sides, bonus, twice   the roll (sides 0 = not rolled), as in college
+*/
+export function prepActivityStatus(s, act, choiceIndex = null) {
+  const choice = choiceIndex === null ? null : act.choices?.[choiceIndex] ?? null;
+  const sides = act.difficulty ? data.difficulty[act.difficulty].sides : 0;
+  const base = rollBonus(s, act);
+  const equip = sides ? equipmentBonus(s, act) : [];
+  const parts = sides ? [...base.parts, ...equip] : [];
+  if (sides && choice?.rollBonus) parts.push({ label: 'Your choice', amount: choice.rollBonus });
+  const twiceBy = sides ? twiceSkill(s, act) : null;
+  const money = (act.pay ? 0 : jobPayFor(s, act, act.money ?? 0)) + (choice?.money ?? 0);
+  const out = {
+    act,
+    choice,
+    time: act.time + (choice?.time ?? 0),
+    money,
+    energy: energyOf(s, act, choice),
+    sides,
+    bonus: { total: parts.reduce((sum, p) => sum + p.amount, 0), parts },
+    twice: Boolean(twiceBy),
+    twiceSkill: twiceBy,
+  };
+  const no = (kind, why) => ({ ...out, ok: false, kind, why });
+  const miss = [...missing(s, act.needs), ...missing(s, choice?.needs)];
+  if (miss.length) return no('needs', `Needs ${miss.map((m) => `${m.key === 'projects' ? 'Portfolio' : data.stats.find((x) => x.key === m.key)?.label ?? data.counters.find((x) => x.key === m.key)?.label ?? m.key} ${m.need}`).join(', ')}`);
+  if (act.onlyIfLost && !s.skillsLost[act.onlyIfLost]) return no('lost', 'Nothing to recover');
+  if (out.time > s.career.round.timeLeft) return no('time', `Needs ${out.time} Time (${s.career.round.timeLeft} left)`);
+  if (money < 0 && s.stats.money + money < 0) return no('money', `Needs ${moneyText(-money)} (you have ${moneyText(s.stats.money)})`);
+  if (out.energy < 0 && s.stats.energy + out.energy < 1) return no('energy', 'Not enough Energy. Rest first.');
+  return { ...out, ok: true, why: '' };
+}
+
+/*
+  Do an activity with reply `choiceIndex` (null = its only reply). Spends the
+  Time, rolls, adds the gains. Returns what happened, for the screen and the
+  watch. Throws if it can't be done (the screen greys those out first).
+*/
+export function doPrepActivity(s, id, choiceIndex = null, rng = Math.random) {
+  const act = prepActivityById(id);
+  const st = prepActivityStatus(s, act, choiceIndex);
+  if (!st.ok) throw new Error(`Can't do ${act.name}: ${st.why}`);
+  s.career.round.timeLeft -= st.time;
+
+  let dice = [];
+  let final = null;
+  let outcome = null;
+  if (st.sides) {
+    dice = st.twice ? [rollDie(rng, st.sides), rollDie(rng, st.sides)] : [rollDie(rng, st.sides)];
+    final = Math.max(0, Math.max(...dice) + st.bonus.total);
+    outcome = outcomeFor(final, st.sides);
+  }
+
+  const effect = { ...gainFor({ gain: act.gain ?? {} }, outcome?.id) };
+  for (const [k, n] of Object.entries(st.choice?.effect ?? {})) effect[k] = (effect[k] ?? 0) + n;
+  const pay = act.pay ? jobPayFor(s, act, act.pay[outcome.id]) : 0;
+  const money = st.money + pay;
+  if (money) effect.money = (effect.money ?? 0) + money;
+  if (st.energy) effect.energy = (effect.energy ?? 0) + st.energy;
+
+  // A project to show for it (Satisfactory or better), as in college.
+  let project = null;
+  if (act.makes && outcome && outcome.from >= 0.5) {
+    project = addProject(s, act.makes, outcome.id, act.difficulty);
+    effect.projects = (effect.projects ?? 0) + project.points;
+    if (project.users) effect.users = (effect.users ?? 0) + project.users;
+  }
+
+  const applied = applyCareerEffect(s, effect);
+  let item = null;
+  if (act.gives) item = giveItem(s, act.gives);
+  let regained = null;
+  if (act.onlyIfLost && gainSkill(s, act.onlyIfLost)) regained = act.onlyIfLost;
+
+  record(s, 'prepActivity', act.name);
+  recordAttributeGains(s, applied, act.name);
+
+  const done = {
+    kind: 'prep', id: act.id, act, choice: st.choice, round: roundNumber(s), time: st.time,
+    dice, kept: dice.length ? Math.max(...dice) : null, sides: st.sides, bonus: st.bonus.total, bonusParts: st.bonus.parts,
+    final, outcome, effect: applied, project, item, regained,
+  };
+  s.career.log.push(done);
+  syncSkills(s);
+  return done;
+}
+
+// ---------------------------------------------------------------- items
+
+const isConsumable = (id) => itemById(id).kind === 'consumable';
+export const consumablesCarried = (s) => s.career.items.filter(isConsumable).length;
+export const owns = (s, id) => s.career.items.includes(id);
 
 // What an item costs you. The Bargaining skill takes a little off the dear ones.
 export function itemCost(s, item) {
@@ -88,35 +245,57 @@ export function itemCost(s, item) {
   return item.cost >= e.onCostAtLeast ? item.cost - e.discount : item.cost;
 }
 
+// Can you buy it? Consumables: up to PREP.maxConsumables. Equipment and
+// utilities: one of each, kept.
 export function itemShopStatus(s, itemId) {
-  const item = byId(data.items, itemId);
+  const item = itemById(itemId);
   const cost = itemCost(s, item);
-  if (s.career.items.length >= data.shop.maxCarried) {
-    return { item, cost, ok: false, why: `You can carry ${data.shop.maxCarried}` };
-  }
-  if (s.stats.money < cost) {
-    return { item, cost, ok: false, why: `Needs ${moneyText(cost)} (you have ${moneyText(s.stats.money)})` };
-  }
+  const no = (why) => ({ item, cost, ok: false, why });
+  if (item.kind !== 'consumable' && owns(s, itemId)) return no('You own one');
+  if (item.kind === 'consumable' && consumablesCarried(s) >= P().maxConsumables) return no(`You can carry ${P().maxConsumables}`);
+  if (s.stats.money < cost) return no(`Needs ${moneyText(cost)}`);
   return { item, cost, ok: true, why: '' };
+}
+
+function giveItem(s, itemId) {
+  s.career.items.push(itemId);
+  // New in your bag: the watch counts it until you look at it in the Inventory.
+  if (!s.unreadItems.includes(itemId)) s.unreadItems.push(itemId);
+  return itemById(itemId);
 }
 
 export function buyItem(s, itemId) {
   const st = itemShopStatus(s, itemId);
   if (!st.ok) throw new Error(`Can't buy ${st.item.name}: ${st.why}`);
   s.stats.money -= st.cost;
-  s.career.items.push(itemId);
-  // New in your bag: the watch counts it until you look at it in the Inventory.
-  if (!s.unreadItems.includes(itemId)) s.unreadItems.push(itemId);
   record(s, 'itemBought', st.item.name);
-  return st.item;
+  return giveItem(s, itemId);
 }
 
-// ---------------------------------------------------------------- conditional skills
+// Eat or drink something in the city (items with a `prep` effect).
+export function usePrepItemStatus(s, itemId) {
+  const item = itemById(itemId);
+  if (!item.prep) return { ok: false, why: item.effect ? 'Only in a fight' : '' };
+  if (!owns(s, itemId)) return { ok: false, why: "You don't have one" };
+  if (item.prep.energy && !item.prep.maxEnergy && s.stats.energy >= s.stats.maxEnergy) return { ok: false, why: 'Your Energy is full' };
+  return { ok: true, why: '' };
+}
+export function usePrepItem(s, itemId) {
+  const st = usePrepItemStatus(s, itemId);
+  if (!st.ok) throw new Error(`Can't use ${itemId}: ${st.why}`);
+  s.career.items.splice(s.career.items.indexOf(itemId), 1);
+  return applyCareerEffect(s, itemById(itemId).prep);
+}
+
+// The items a fight can use (the rest stay in your bag while you fight).
+export const fightItems = (s) => s.career.items.filter((id) => itemById(id).effect);
+
+// ---------------------------------------------------------------- the two prep skills
 
 /*
-  Borrow Money: once per Round, a friend lends you money (more with Charisma).
-  It doesn't use a prep action. You carry the hidden condition Outstanding Debt
-  until it comes back out of your next paycheck (repayDebt, below).
+  Borrow Money: once per Round at the Café, a friend lends you money (more
+  with Charisma). No Time. You carry the hidden condition Outstanding Debt until
+  it comes due at the start of the next round (repayDebt, below).
 */
 export function borrowStatus(s) {
   if (!hasSkill(s, 'borrowMoney')) return { has: false, ok: false, why: '', amount: 0 };
@@ -143,41 +322,43 @@ function repayDebt(s) {
   s.debt = 0;
   applyCareerEffect(s, { money: -paid });
   const lost = paid < amount && loseSkill(s, 'borrowMoney');
-  return { amount, paid, lost };
+  return { amount, paid, lost, money: -paid };
 }
 
-/*
-  Side Hustle: once per Round, spend a prep action on paid work (more with
-  Discipline).
-*/
+// Side Hustle: once per Round at the Employment Agency, paid gig work (more with Discipline).
 export function sideHustleStatus(s) {
-  if (!hasSkill(s, 'sideHustle')) return { has: false, ok: false, why: '', amount: 0 };
+  if (!hasSkill(s, 'sideHustle')) return { has: false, ok: false, why: '', amount: 0, time: data.sideHustleTime };
   const e = skillById('sideHustle').effect;
   const amount = Math.min(e.max, e.base + Math.floor(s.stats.discipline / e.perDiscipline));
-  const why = usedThisRound(s, 'sideHustle') ? 'Once per Round' : s.career.prepActionsLeft <= 0 ? 'No actions left' : '';
-  return { has: true, ok: !why, why, amount };
+  const time = data.sideHustleTime;
+  const why = usedThisRound(s, 'sideHustle') ? 'Once per Round' : s.career.round.timeLeft < time ? `Needs ${time} Time` : '';
+  return { has: true, ok: !why, why, amount, time };
 }
 
 export function doSideHustle(s) {
   const st = sideHustleStatus(s);
   if (!st.ok) throw new Error(`Can't do a Side Hustle: ${st.why || 'no Side Hustle skill'}`);
   useThisRound(s, 'sideHustle');
-  s.career.prepActionsLeft -= 1;
+  s.career.round.timeLeft -= st.time;
   applyCareerEffect(s, { money: st.amount });
-  record(s, 'prepAction', 'Side Hustle');
+  record(s, 'prepActivity', 'Side Hustle');
+  s.career.log.push({ kind: 'prep', id: 'sideHustle', round: roundNumber(s), time: st.time });
   return st.amount;
 }
 
 // ---------------------------------------------------------------- events
 
-// Is there an event before the boss you face next? (PREP.eventBeforeBosses)
-export function eventDue(s) {
-  return data.prep.eventBeforeBosses.includes(s.career.bossIndex + 1);
+// One event a round from round 2 (PREP.eventsFromRound), once half the
+// round's Time is spent. The screen asks after every activity.
+export function prepEventDue(s) {
+  const r = s.career.round;
+  return roundNumber(s) >= P().eventsFromRound && !r.eventDone && r.timeLeft <= r.total / 2;
 }
 
 export function drawCareerEvent(s, rng = Math.random) {
+  s.career.round.eventDone = true;
   const pool = data.careerEvents.filter(
-    (e) => !s.eventsSeen.includes(e.id) && missing(s, e.needs).length === 0,
+    (e) => !s.eventsSeen.includes(e.id) && missing(s, e.needs).length === 0 && (!e.when?.employed || employed(s)),
   );
   if (pool.length === 0) return null;
   const ev = pickEvent(s, pool, rng); // the personality's odds count here too
@@ -202,17 +383,42 @@ export function chooseCareerEvent(s, ev, index, rng = Math.random) {
   return { event: ev, choice: st.choice, index, die, success, effect, ignored: st.ignored, fact: ev.fact };
 }
 
+// ---------------------------------------------------------------- rent
+
+// Rent is paid when you leave for the fight. Family may cover it (by finances).
+export function rentStatus(s) {
+  const amount = P().rent;
+  const short = Math.max(0, amount - s.stats.money);
+  const help = familyHelpLeft(s);
+  return { amount, short, canPay: short === 0, help, endsRun: short > 0 && help <= 0, paid: s.career.round.rentPaid };
+}
+
+// Returns payRequired's answer. Nobody can cover it: the run ends here.
+export function payRent(s) {
+  const r = s.career.round;
+  if (r.rentPaid) return { paid: true, already: true };
+  const out = payRequired(s, P().rent, `Rent, round ${roundNumber(s)}`);
+  r.rentPaid = out.paid;
+  if (!out.paid) {
+    s.career.failed = 'rent';
+    s.phase = 'ending';
+  }
+  syncSkills(s);
+  return { ...out, amount: P().rent };
+}
+
 // ---------------------------------------------------------------- after a fight
 
 /*
-  Copy the fight's result into the state. After a win: stars, the paycheck
-  (FIGHT.afterWin), and on to the next boss's prep. After a loss: the run ends.
-  Returns the fight summary plus { paid, repaid, gift } after a win.
+  Copy the fight's result into the state. After a win: stars, Energy back
+  (FIGHT.afterWin), and the next round begins (with its paycheck). After a loss
+  the run ends. Returns the fight summary plus { restored, news } after a win.
 */
 export function finishFight(s, fight) {
   const sum = summary(fight);
   s.stats.energy = fight.player.energy;
-  s.career.items = [...fight.items];
+  // Items the fight couldn't use stayed in your bag; the fight's own come back as they are.
+  s.career.items = [...s.career.items.filter((id) => !itemById(id).effect), ...fight.items];
   s.career.results.push(sum);
 
   if (sum.result !== 'won') {
@@ -223,33 +429,22 @@ export function finishFight(s, fight) {
   }
   s.career.stars.push(sum.stars);
   record(s, 'bossBeaten', `${fight.boss.name}, ${sum.stars} stars`);
-  const after = data.fight.afterWin;
-  // Skills change what a win gives: Healthy Routine (more Energy back),
-  // Employer Recognition (a bigger paycheck, from the win after you earn it).
-  const rest = after.energyRestorePct
-    + s.skills.reduce((sum, id) => sum + (skillById(id).effect?.afterWinRestorePct ?? 0), 0) // Healthy Routine, Stress Management
-    + s.hidden.reduce((sum, h) => sum + (byId(data.hiddenConditions, h.id).effect?.afterWinRestorePct ?? 0), 0); // Overworking
-  const pay = after.money + (hasSkill(s, 'employerRecognition') ? skillById('employerRecognition').effect.paycheckBonus : 0);
-  const paid = { ...restorePct(s, rest), ...applyCareerEffect(s, { money: pay }) };
+  // Skills change how much Energy a win gives back: Healthy Routine, Stress
+  // Management (more), Overworking (less).
+  const pct = data.fight.afterWin.energyRestorePct
+    + s.skills.reduce((n, id) => n + (skillById(id).effect?.afterWinRestorePct ?? 0), 0)
+    + s.hidden.reduce((n, h) => n + (byId(data.hiddenConditions, h.id).effect?.afterWinRestorePct ?? 0), 0);
+  const restored = restorePct(s, pct);
   if (sum.stars === 3) gainSkill(s, 'employerRecognition');
-  // A loan from a friend comes straight back out of the paycheck.
-  // `paid` stays what actually changed (the watch marks it); `repaid` and `gift` say why.
-  let repaid = null;
-  let gift = 0;
-  if (s.debt > 0) {
-    repaid = repayDebt(s);
-    paid.money = (paid.money ?? 0) - repaid.paid;
-  }
   s.career.bossIndex += 1;
-  s.career.prepActionsLeft = data.prep.actionsPerBoss;
+  let news = [];
   if (s.career.bossIndex >= s.career.ladder.length) {
     s.phase = 'ending';
     record(s, 'gameCompleted');
   } else {
-    gift = beginRound(s);
-    paid.money = (paid.money ?? 0) + gift;
+    news = beginRound(s);
   }
-  return { ...sum, paid, repaid, gift };
+  return { ...sum, restored, news };
 }
 
 export function totalStars(s) {
@@ -258,7 +453,7 @@ export function totalStars(s) {
 
 // The final ending for a run that beat all five bosses (null otherwise).
 export function finalEnding(s) {
-  if (s.career.lostTo || s.career.bossIndex < s.career.ladder.length) return null;
+  if (s.career.lostTo || s.career.failed || s.career.bossIndex < s.career.ladder.length) return null;
   const n = totalStars(s);
   return data.finalEndings.find((e) => n >= e.minStars && n <= e.maxStars) ?? null;
 }

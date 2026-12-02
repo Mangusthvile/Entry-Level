@@ -1,49 +1,52 @@
 /*
-  What a place on the prep map shows in its pop-up (Stage 6). This file works
-  out the facts; src/ui/prepParts.js turns them into HTML.
+  What the city's screens show (Version 1.5). This file works out the facts;
+  src/ui/placeParts.js and src/screens/prep.js turn them into HTML.
 
-  The idea: a pop-up doesn't just say "Skill +1". It says what that does in
-  the fight you are about to have, with the real numbers:
-    "Write Code: +17 -> +18 Impression"
-  It gets them by building the next fight twice (as you are now, and as you
-  would be after the action) and comparing. Nothing is written per boss.
+  The idea kept from Stage 6: an activity doesn't just say "Knowledge +1". Its
+  tooltip says what that does in the fight you are about to have, with real
+  numbers ("Write Code: +17 -> +18 Impression"). It gets them by building the
+  next fight twice (as you are now, and as you would be after) and comparing.
+  Nothing is written per boss.
 
-    places(s)            the five places and the HQ, with where each pin sits
-    placeInfo(s, id)     everything one pop-up needs
+    cityPlaces(s, open)     the 12 places and the boss's tower, for the 3D city
+    placeView(s, id)        everything the inside of a place needs
+    hqInfo(s)               the boss preview (meter, attacks, what counts extra)
+    roundView(s)            the top bar: round, Time, money, rent
 */
 
 import { data, byId } from '../data/index.js';
 import * as career from '../engine/career.js';
 import { createFight, previewBossHit } from '../engine/battle.js';
-import { valueOf } from '../engine/college.js';
 import { previewAbility, attackTip } from './fightParts.js';
-import { formatEffect, statLabel, moneyText } from './format.js';
+import { formatEffect, moneyText } from './format.js';
 
-// Where each pin sits on the map, in % of its width and height, and its colour.
-const SPOTS = {
-  practice: { x: 13, y: 30, color: '#58a6ff' },
-  polishPortfolio: { x: 41, y: 23, color: '#a78bfa' },
-  coffeeChat: { x: 30, y: 68, color: '#e3b341' },
-  rest: { x: 62, y: 57, color: '#3fb950' },
-  shop: { x: 14, y: 90, color: '#39c5bb' },
-  hq: { x: 82, y: 30, color: '#ff8f6b' },
-};
+// ---------------------------------------------------------------- the top bar
 
-export function places(s) {
+export function roundView(s) {
+  const r = s.career.round;
   const boss = byId(data.bosses, career.currentBoss(s));
-  return [
-    ...data.prepActions.map((a) => ({
-      id: a.id, kind: 'action', place: a.place, icon: a.placeIcon, does: a.name, short: shortEffect(a), ...SPOTS[a.id],
-    })),
-    { id: 'shop', kind: 'shop', place: data.shop.place, icon: data.shop.placeIcon, does: 'Shop', short: 'Free to visit', ...SPOTS.shop },
-    { id: 'hq', kind: 'hq', place: `${data.prepMap.hq}: ${boss.name}`, icon: 'boss', does: 'The fight', short: `Boss ${boss.number}`, ...SPOTS.hq },
-  ];
+  return {
+    number: r.number,
+    count: career.roundCount(s),
+    day: data.prepDays[boss.id] ?? '',
+    boss,
+    timeLeft: r.timeLeft,
+    total: r.total,
+    money: s.stats.money,
+    rent: career.rentStatus(s),
+    employed: career.employed(s),
+    paycheck: career.paycheckAmount(s),
+  };
 }
 
-// "Skill +1" or "Energy +40%"
-function shortEffect(act) {
-  const { energyRestorePct, ...rest } = act.effect;
-  return [energyRestorePct ? `Energy +${energyRestorePct}%` : '', formatEffect(rest)].filter(Boolean).join(', ');
+// ---------------------------------------------------------------- the city
+
+export function cityPlaces(s, open = null) {
+  const boss = byId(data.bosses, career.currentBoss(s));
+  return [
+    ...data.places.map((p) => ({ id: p.id, name: p.name, sub: p.builds, colour: p.color, icon: p.icon, on: open === p.id, kind: 'place' })),
+    { id: 'hq', name: boss.name, sub: `Round ${career.roundNumber(s)} · the fight`, colour: '#ff6b5b', icon: 'swords', on: open === 'hq', kind: 'hq' },
+  ];
 }
 
 // ---------------------------------------------------------------- the fight, before and after
@@ -51,7 +54,6 @@ function shortEffect(act) {
 // The skills whose actions add to the meter.
 const ATTACKS = ['programming', 'portfolio', 'teamwork'];
 
-// The numbers of the next fight for this character.
 function snapshot(s) {
   const f = createFight(s, career.currentBoss(s));
   return {
@@ -66,8 +68,8 @@ function snapshot(s) {
   };
 }
 
-// The lines under "Against <boss>": [{ text, tone: 'good' | 'plain' | 'hint' }]
-function versusLines(s, effect) {
+// What a gain would change in the next fight, as short lines (none = no change yet).
+export function versusLines(s, effect) {
   const after = structuredClone(s);
   career.applyCareerEffect(after, effect);
   const a = snapshot(s);
@@ -75,108 +77,114 @@ function versusLines(s, effect) {
   const boss = a.f.boss;
   const meter = data.scenes[boss.id].meter;
   const lines = [];
-
   for (const id of ATTACKS) {
     const name = byId(data.skills, id).battle.action.name;
-    const weak = boss.weakTo?.skill === id ? ` (counts extra here, x${boss.weakTo.multiplier})` : '';
-    if (a.has.has(id) && b.has.has(id) && a.hits[id] !== b.hits[id]) {
-      lines.push({ tone: 'good', text: `${name}: +${a.hits[id]} → +${b.hits[id]} ${meter}${weak}` });
-    }
+    if (a.has.has(id) && b.has.has(id) && a.hits[id] !== b.hits[id]) lines.push(`${name}: +${a.hits[id]} → +${b.hits[id]} ${meter}`);
   }
   // A skill this would earn is not named: skills are discovered (the watch tells you).
-  if ([...b.has].some((id) => !a.has.has(id))) lines.push({ tone: 'good', text: 'You are close to something new.' });
-  if (a.meterMax !== b.meterMax) lines.push({ tone: 'good', text: `The ${meter} meter gets shorter: ${a.meterMax} → ${b.meterMax}` });
+  if ([...b.has].some((id) => !a.has.has(id))) lines.push('You are close to something new.');
+  if (a.meterMax !== b.meterMax) lines.push(`The ${meter} meter gets shorter: ${a.meterMax} → ${b.meterMax}`);
   for (const atk of boss.attacks) {
-    if (a.costs[atk.id] !== b.costs[atk.id]) {
-      lines.push({ tone: 'good', text: `${atk.name}: costs you ${a.costs[atk.id]} → ${b.costs[atk.id]} Energy` });
-    }
+    if (a.costs[atk.id] !== b.costs[atk.id]) lines.push(`${atk.name}: costs you ${a.costs[atk.id]} → ${b.costs[atk.id]} Energy`);
   }
-
-  if (!lines.length) lines.push({ tone: 'plain', text: `No change against ${boss.name} yet.` });
-
-  return lines.slice(0, 4);
+  return lines.slice(0, 3);
 }
 
-// "45% or more Energy left: 3 stars. 20% or more: 2 stars."
-export function starsRule() {
-  return data.fight.stars
-    .filter((r) => r.minEnergyPct > 0)
-    .map((r) => `${r.minEnergyPct}% or more Energy left is ${r.stars} stars`)
-    .join(', ');
+// ---------------------------------------------------------------- inside a place
+
+// "d8 + 2" and where the 2 comes from, for a tooltip.
+function rollText(st) {
+  if (!st.sides) return '';
+  const parts = st.bonus.parts.map((p) => `${p.label} ${p.amount > 0 ? '+' : ''}${p.amount}`).join(', ');
+  const two = st.twice ? ` (${st.twiceSkill.name}: roll two, keep the better)` : '';
+  return `Roll: d${st.sides}${st.bonus.total ? ` ${st.bonus.total > 0 ? '+' : '−'} ${Math.abs(st.bonus.total)}` : ''}${two}${parts ? `. From ${parts}` : ''}.`;
 }
 
-// A conditional skill adds a choice at one place (Version 1.2): Borrow Money at
-// the Cafe, Side Hustle at your Apartment. null if you don't have the skill.
-const SKILL_AT = { coffeeChat: 'borrowMoney', rest: 'sideHustle' };
-function skillChoice(s, placeId) {
-  const skillId = SKILL_AT[placeId];
-  if (skillId === 'borrowMoney') {
+// What the activity gives on a Satisfactory result, in words ("Charisma +1, Friends +1").
+function gainText(act, st) {
+  const bits = [];
+  if (act.pay) bits.push(`${moneyText(act.pay.failure)} to ${moneyText(act.pay.excellent)} by result`);
+  const gain = formatEffect(Object.fromEntries(Object.entries(act.gain ?? {}).filter(([k]) => k !== 'projects' || !act.makes)));
+  if (gain) bits.push(gain);
+  if (act.makes) bits.push('a finished project');
+  if (act.gives) bits.push(`a ${byId(data.items, act.gives).name}`);
+  if (act.onlyIfLost) bits.push('your projects back');
+  if (st.energy > 0) bits.push(`Energy +${st.energy}`);
+  return bits.join(', ');
+}
+
+function activityRow(s, act) {
+  const st = career.prepActivityStatus(s, act);
+  const gain = { ...(act.gain ?? {}) };
+  const vs = Object.keys(gain).length ? versusLines(s, gain) : [];
+  const tip = [act.lead, rollText(st), vs.length ? `Against ${byId(data.bosses, career.currentBoss(s)).name}: ${vs.join('; ')}.` : ''].filter(Boolean).join(' ');
+  return {
+    id: act.id,
+    name: act.name,
+    icon: act.icon,
+    time: st.time,
+    money: st.money,
+    energy: st.energy,
+    die: st.sides ? `d${st.sides}${st.bonus.total ? `${st.bonus.total > 0 ? '+' : '−'}${Math.abs(st.bonus.total)}` : ''}` : '',
+    gives: gainText(act, st),
+    ok: st.ok,
+    why: st.why,
+    tip,
+  };
+}
+
+// The rows for the two skills that add a choice at one place.
+function skillRows(s, placeId) {
+  const rows = [];
+  if (data.skillPlaces.borrowMoney === placeId) {
     const st = career.borrowStatus(s);
-    if (!st.has) return null;
-    return { skillId, icon: 'hand-coins', label: `Borrow ${moneyText(st.amount)} from a friend`, note: st.ok ? 'Borrow Money · no action · comes out of your next paycheck' : st.why, ok: st.ok };
+    if (st.has) rows.push({ id: 'skill:borrowMoney', name: `Borrow ${moneyText(st.amount)} from a friend`, icon: 'hand-coins', time: 0, money: st.amount, energy: 0, die: '', gives: 'Borrow Money · due at the start of next round', ok: st.ok, why: st.why, skill: true, tip: 'Your Borrow Money skill. No Time. It comes back out of your money when the next round starts.' });
   }
-  if (skillId === 'sideHustle') {
+  if (data.skillPlaces.sideHustle === placeId) {
     const st = career.sideHustleStatus(s);
-    if (!st.has) return null;
-    return { skillId, icon: 'badge-dollar-sign', label: `Pick up a gig for ${moneyText(st.amount)}`, note: st.ok ? 'Side Hustle · uses 1 action · once per Round' : st.why, ok: st.ok };
+    if (st.has) rows.push({ id: 'skill:sideHustle', name: `Pick up a gig for ${moneyText(st.amount)}`, icon: 'badge-dollar-sign', time: st.time, money: st.amount, energy: 0, die: '', gives: 'Side Hustle · once per round', ok: st.ok, why: st.why, skill: true, tip: 'Your Side Hustle skill: paid gig work, once a round.' });
   }
-  return null;
+  return rows;
 }
 
-// ---------------------------------------------------------------- one pop-up
+export function placeView(s, id) {
+  const place = career.placeById(id);
+  return {
+    place,
+    items: place.sells.map((itemId) => {
+      const st = career.itemShopStatus(s, itemId);
+      return { item: st.item, cost: st.cost, ok: st.ok, why: st.why, owned: s.career.items.filter((x) => x === itemId).length };
+    }),
+    activities: [...skillRows(s, id), ...career.placeActivities(s, id).map((a) => activityRow(s, a))],
+    carried: career.consumablesCarried(s),
+    maxCarried: data.prep.maxConsumables,
+  };
+}
 
-export function placeInfo(s, id) {
-  const spot = places(s).find((p) => p.id === id);
+// The replies an activity offers on the watch, plus "Not now".
+export function activityReplies(s, act) {
+  const list = act.choices?.length ? act.choices.map((c, i) => ({ c, i })) : [{ c: { label: act.go ?? "Let's do it" }, i: null }];
+  return list
+    .map(({ c, i }) => {
+      const st = career.prepActivityStatus(s, act, i);
+      const bits = [`Time -${st.time}`];
+      if (st.money) bits.push(`${st.money > 0 ? '+' : '−'}${moneyText(Math.abs(st.money))}`);
+      if (st.energy) bits.push(`Energy ${st.energy > 0 ? '+' : ''}${st.energy}`);
+      if (st.sides) bits.push(`roll d${st.sides}${st.bonus.total ? `${st.bonus.total > 0 ? '+' : '−'}${Math.abs(st.bonus.total)}` : ''}`);
+      const fx = formatEffect(c.effect ?? {});
+      if (fx) bits.push(fx);
+      return { index: i, label: c.label, ok: st.ok, why: st.why, effectText: bits.join(' · ') };
+    });
+}
+
+// ---------------------------------------------------------------- the boss's tower
+
+export function hqInfo(s) {
   const boss = byId(data.bosses, career.currentBoss(s));
-  const left = s.career.prepActionsLeft;
-  const total = data.prep.actionsPerBoss;
-
-  if (spot.kind === 'action') {
-    const act = byId(data.prepActions, id);
-    const { energyRestorePct, ...rest } = act.effect;
-    const change = [];
-    let lines;
-    let full = false;
-    if (energyRestorePct) {
-      const max = s.stats.maxEnergy;
-      const to = Math.min(max, s.stats.energy + Math.round((max * energyRestorePct) / 100));
-      full = s.stats.energy >= max;
-      change.push({ key: 'energy', label: 'Energy', from: `${s.stats.energy}/${max}`, to: `${to}/${max}` });
-      lines = [
-        { tone: 'plain', text: 'Energy is what you lose in a fight. At 0 the run is over.' },
-        { tone: 'hint', text: `Stars come from what is left: ${starsRule()}.` },
-      ];
-    } else {
-      for (const [key, n] of Object.entries(rest)) {
-        change.push({ key, label: statLabel(key), from: `${valueOf(s, key)}`, to: `${valueOf(s, key) + n}` });
-      }
-      lines = versusLines(s, rest);
-    }
-    const why = left <= 0 ? 'No actions left' : full ? 'Your Energy is already full' : '';
-    return {
-      ...spot, about: act.about, change, lines, versus: energyRestorePct ? '' : boss.name,
-      extra: skillChoice(s, id),
-      button: { label: `${act.name} (${total - left + 1} of ${total})`, ok: !why, why },
-    };
-  }
-
-  if (spot.kind === 'shop') {
-    return {
-      ...spot,
-      about: data.shop.about,
-      money: s.stats.money,
-      carried: s.career.items.map((itemId) => byId(data.items, itemId)),
-      max: data.shop.maxCarried,
-      items: data.items.map((item) => ({ item, ...career.itemShopStatus(s, item.id) })),
-    };
-  }
-
-  // The HQ: what you are walking into.
   const snap = snapshot(s);
   const sc = data.scenes[boss.id];
   const changes = snap.f.healthChanges.map((c) => `${c.name} ${c.pct > 0 ? '+' : ''}${c.pct}%`).join(', ');
   return {
-    ...spot,
     boss,
     scene: sc,
     meterNote: `Full at ${snap.meterMax}${changes ? ` (normally ${boss.health}; ${changes})` : ''}`,
@@ -188,7 +196,13 @@ export function placeInfo(s, id) {
     weak: boss.weakTo ? `${byId(data.skills, boss.weakTo.skill).battle.action.name} counts extra here (x${boss.weakTo.multiplier})` : '',
     weakHave: boss.weakTo ? snap.has.has(boss.weakTo.skill) : true,
     energy: `${s.stats.energy}/${s.stats.maxEnergy}`,
-    carried: s.career.items.map((itemId) => byId(data.items, itemId)),
-    left,
+    fightItems: career.fightItems(s).map((id) => byId(data.items, id)),
+    rent: career.rentStatus(s),
+    timeLeft: s.career.round.timeLeft,
   };
+}
+
+// "45% or more Energy left is 3 stars, 20% or more is 2 stars"
+export function starsRule() {
+  return data.fight.stars.filter((r) => r.minEnergyPct > 0).map((r) => `${r.minEnergyPct}% or more Energy left is ${r.stars} stars`).join(', ');
 }

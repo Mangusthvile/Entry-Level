@@ -108,13 +108,15 @@ export function createState(choices = {}) {
 
     career: {
       ladder: [...data.sharedLadder, interest.finalBoss], // boss ids, in order
-      bossIndex: 0, // 0 = boss 1
-      prepActionsLeft: data.prep.actionsPerBoss,
+      bossIndex: 0, // 0 = boss 1; the round number is bossIndex + 1
+      // This round (engine/career.js beginRound): { number, total, timeLeft, eventDone, rentPaid, news }
+      round: null,
       stars: [], // stars per boss won, e.g. [3, 2]
-      items: [], // consumable ids carried (max data.shop.maxCarried)
+      items: [], // item ids you own (data/career.js ITEMS): consumables, equipment, utilities
       results: [], // one fight summary per fight (engine/battle.js summary())
       lostTo: null, // boss id that ended the run, if any
-      eventSeenFor: -1, // bossIndex whose pre-fight event has been shown (the prep screen sets it)
+      failed: null, // 'rent' if the run ended in the city (Version 1.5)
+      log: [], // everything done in the city: [{ kind: 'prep', id, round, ... }]
     },
 
     eventsSeen: [], // event ids already drawn, so they don't repeat

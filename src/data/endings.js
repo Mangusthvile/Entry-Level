@@ -60,6 +60,19 @@ export const COLLEGE_ENDINGS = {
   },
 };
 
+/*
+  Endings inside the career (Version 1.5): the run stops in the city.
+    rent   rent you could not pay, with no help left (engine/career.js payRent)
+*/
+export const CAREER_ENDINGS = {
+  rent: {
+    stamp: 'Moved back home',
+    title: 'The Rent Came Due', // DRAFT
+    text: 'The rent was due and there was nobody left to cover it. You pack up and move back home to work and save. It is a setback, not a verdict on how good you are.', // DRAFT
+    fact: 'grayCurrentJobs',
+  },
+};
+
 // Final endings after beating all five, by total stars out of 15.
 // "title" is the big line on the ending screen. "text" has one version per interest (creator.js ids).
 export const FINAL_ENDINGS = [

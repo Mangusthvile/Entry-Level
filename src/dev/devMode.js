@@ -5,7 +5,7 @@
   A small bar along the bottom of the screen with two jobs:
 
   1. JUMP to any part of the game without playing up to it: a college year,
-     graduation, the prep map or the fight for any boss, a won or a lost ending.
+     graduation, the city or the fight for any round, a won or a lost ending.
      It plays the skipped parts for you with a sensible plan and real dice.
 
   2. MOVE THINGS: with "Move things" on, drag anything on screen to where you
@@ -56,7 +56,7 @@ function playCollegeTo(year) {
 function startCareer(s) {
   run.s = s;
   run.whys = [];
-  run.paid = null;
+  run.after = null;
   career.startCareer(s);
 }
 
@@ -66,6 +66,7 @@ function careerAt(n) {
   startCareer(s);
   s.career.bossIndex = n - 1;
   s.career.stars = Array(n - 1).fill(2);
+  if (n > 1) career.beginRound(s); // that round's Time, and a paycheck once employed
   return s;
 }
 
