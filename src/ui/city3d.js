@@ -16,13 +16,11 @@
       always faces you ("billboard"), and keeps its size when you zoom.
     - The camera is remembered between redraws, so the view doesn't jump back.
 
-  Three looks to compare (the user picks one in review):
-    1 day     grey roads in daylight; a name plate and a pin over each place
-    2 night   dark streets, lit windows; a neon sign over each place
-    3 model   an architect's white model; numbered markers and a key down the side
+  The look is "Night" (the user's pick in review of Version 1.5, from Day,
+  Night and Model): dark streets, lit windows, and a neon sign over each place.
 
   Use:
-    root.innerHTML = cityHtml({ look: 1, places, hq });
+    root.innerHTML = cityHtml({ places });
     bindCity(root);   // after drawing: drag, zoom and the buttons
   Every place (its building and its label) carries data-place="<id>"; the boss's
   tower carries data-place="hq". A drag never counts as a click.
@@ -123,36 +121,23 @@ const box = (b, { colour, cls = '', place = '', shade = 0 }) => `
     <i class="cy-f cy-top"></i><i class="cy-f cy-n"></i><i class="cy-f cy-s"></i><i class="cy-f cy-w"></i><i class="cy-f cy-e"></i>
   </span>`;
 
-/*
-  The label over a place, by look:
-    1  a name plate (name, what it builds) and a pin
-    2  a neon sign: the icon and the name, glowing in the place's colour
-    3  a numbered marker (the key down the side names it)
-*/
-function label(look, p, n, b) {
+// The label over a place: a neon sign, the icon and the name glowing in the place's colour.
+function label(p, b) {
   const pos = `--x:${b.x}px; --y:${b.y}px; --z:${b.h + 8}px; --c:${p.colour}`;
-  const cls = `cy-label cy-label--${look} ${p.on ? 'is-on' : ''} ${p.kind === 'hq' ? 'is-hq' : ''}`;
+  const cls = `cy-label ${p.on ? 'is-on' : ''} ${p.kind === 'hq' ? 'is-hq' : ''}`;
   const aria = `aria-label="${h(p.name)}${p.sub ? `: ${h(p.sub)}` : ''}"`;
-  if (look === 2) {
-    return `<button class="${cls}" data-place="${p.id}" style="${pos}" ${aria}>
-      <span class="cy-neon">${icon(p.icon)}<b>${h(p.name)}</b></span></button>`;
-  }
-  if (look === 3) {
-    return `<button class="${cls}" data-place="${p.id}" style="${pos}" ${aria}>
-      <span class="cy-num">${p.kind === 'hq' ? icon('swords') : n}</span></button>`;
-  }
   return `<button class="${cls}" data-place="${p.id}" style="${pos}" ${aria}>
-    <span class="cy-plate"><b>${h(p.name)}</b>${p.sub ? `<small>${h(p.sub)}</small>` : ''}</span>
-    <span class="cy-pin">${icon(p.icon)}</span></button>`;
+    <span class="cy-neon">${icon(p.icon)}<b>${h(p.name)}</b></span></button>`;
 }
 
+// The plain buildings' colours, dark blue-greys.
+const PLAIN = ['#1b2230', '#202838', '#161c28', '#262f40'];
+
 /*
-  look      1 | 2 | 3 (above)
   places    [{ id, name, sub, colour, icon, on, kind }]: the 12 places and the
-            boss's tower (kind 'hq'), in the order of the key (look 3)
+            boss's tower (kind 'hq')
 */
-export function cityHtml({ look = 1, places }) {
-  const plain = look === 1 ? ['#c9c3b6', '#b8b2a6', '#d8d2c4', '#a9a49a'] : look === 2 ? ['#1b2230', '#202838', '#161c28', '#262f40'] : ['#f4f2ec', '#e9e6de', '#fbfaf6', '#dedbd2'];
+export function cityHtml({ places }) {
   const roads = [];
   for (let i = 0; i <= GRID.cols; i++) roads.push(`<i class="cy-road cy-road--v" style="left:${-PLANE.w / 2 + i * (GRID.block + GRID.road)}px; top:${-PLANE.h / 2}px; width:${GRID.road}px; height:${PLANE.h}px"></i>`);
   for (let j = 0; j <= GRID.rows; j++) roads.push(`<i class="cy-road cy-road--h" style="left:${-PLANE.w / 2}px; top:${-PLANE.h / 2 + j * (GRID.block + GRID.road)}px; width:${PLANE.w}px; height:${GRID.road}px"></i>`);
@@ -160,23 +145,18 @@ export function cityHtml({ look = 1, places }) {
     const c = blockCentre(i, j);
     return `<i class="cy-park" style="left:${c.x - GRID.block / 2}px; top:${c.y - GRID.block / 2}px; width:${GRID.block}px; height:${GRID.block}px"></i>`;
   }).join('');
-  const key = look === 3 ? `
-    <ol class="cy-key">${places.map((p, i) => `
-      <li><button data-place="${p.id}" class="${p.on ? 'is-on' : ''}" style="--c:${p.colour}"><span>${p.kind === 'hq' ? icon('swords') : i + 1}</span><b>${h(p.name)}</b><small>${h(p.sub ?? '')}</small></button></li>`).join('')}
-    </ol>` : '';
 
   return `
-    <div class="cy cy--${look}" data-cy style="--yaw:${cam.yaw}deg; --pitch:${cam.pitch}deg; --zoom:${cam.zoom}">
+    <div class="cy" data-cy style="--yaw:${cam.yaw}deg; --pitch:${cam.pitch}deg; --zoom:${cam.zoom}">
       <div class="cy-world">
         <div class="cy-plane" style="width:${PLANE.w}px; height:${PLANE.h}px; left:${-PLANE.w / 2}px; top:${-PLANE.h / 2}px"></div>
         ${roads.join('')}
         ${parks}
-        ${TREES.map((t) => box({ ...t, w: 18, d: 18, h: 26 }, { colour: look === 3 ? '#cfd8c9' : look === 2 ? '#1f4a33' : '#4f8a52', cls: 'cy-tree' })).join('')}
-        ${FILLERS.map((b) => box(b, { colour: plain[Math.floor(b.shade * plain.length)], cls: 'cy-plain', shade: b.shade })).join('')}
+        ${TREES.map((t) => box({ ...t, w: 18, d: 18, h: 26 }, { colour: '#1f4a33', cls: 'cy-tree' })).join('')}
+        ${FILLERS.map((b) => box(b, { colour: PLAIN[Math.floor(b.shade * PLAIN.length)], cls: 'cy-plain', shade: b.shade })).join('')}
         ${places.map((p) => box(siteOf(p.id), { colour: p.colour, cls: `cy-place ${p.on ? 'is-on' : ''} ${p.kind === 'hq' ? 'is-hq' : ''}`, place: p.id })).join('')}
-        ${places.map((p, i) => label(look, p, i + 1, siteOf(p.id))).join('')}
+        ${places.map((p) => label(p, siteOf(p.id))).join('')}
       </div>
-      ${key}
       <div class="cy-tools">
         <button data-cy-zoom="1.2" data-tip-pos="below" data-tip="Zoom in (or scroll)">+</button>
         <button data-cy-zoom="0.83" data-tip-pos="below" data-tip="Zoom out (or scroll)">−</button>
@@ -207,7 +187,7 @@ export function bindCity(root) {
   }, true);
 
   el.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.target.closest('.cy-tools, .cy-key')) return;
+    if (e.button !== 0 || e.target.closest('.cy-tools')) return;
     drag = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch, moved: false, id: e.pointerId };
   });
   el.addEventListener('pointermove', (e) => {
@@ -246,12 +226,5 @@ export function bindCity(root) {
     if (z) cam.zoom = clampZoom(cam.zoom * Number(z.dataset.cyZoom));
     if (e.target.closest('[data-cy-reset]')) Object.assign(cam, START);
     apply(el);
-  });
-
-  // Look 3: pointing at a line of the key lights up its building.
-  el.querySelector('.cy-key')?.addEventListener('pointerover', (e) => {
-    const id = e.target.closest('[data-place]')?.dataset.place;
-    el.querySelectorAll('.cy-place.is-hover').forEach((b) => b.classList.remove('is-hover'));
-    if (id) el.querySelector(`.cy-place[data-place="${id}"]`)?.classList.add('is-hover');
   });
 }

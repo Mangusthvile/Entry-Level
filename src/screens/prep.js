@@ -17,10 +17,10 @@
              segments, Money, rent, the paycheck, and the button for the fight
     city     the 3D city on the left; a column on the right: the boss ladder,
              your bag, and the "you" panel with the watch
-    place    one of three layouts (src/ui/placeParts.js), the watch at the
+    place    the Sketch layout (src/ui/placeParts.js), the watch at the
              bottom showing the Time left
-  Two switchers at the top middle compare the versions (city look 1 to 3,
-  place layout 1 to 3); the user picks one of each in review.
+  The city is the Night look and the place the Sketch layout (the user's
+  picks in review of Version 1.5).
   Styles: src/styles/career.css.
 */
 
@@ -43,11 +43,6 @@ import { play } from '../ui/sound.js';
 
 const h = escapeHtml;
 
-// The versions being compared. Kept between visits (module variables).
-const pick = { look: 1, layout: 1 };
-const LOOKS = ['Day', 'Night', 'Model'];
-const LAYOUTS = ['Sketch', 'Wide room', 'Room on top'];
-
 // ---------------------------------------------------------------- the top bar
 
 function timePips(v) {
@@ -60,14 +55,10 @@ function topBar(v, ui) {
     : v.rent.canPay ? `Rent is paid when you leave for the fight. You have ${moneyText(v.money)}.`
       : v.rent.endsRun ? "You can't pay it yet, and nobody can help. Earn money before you go, or the run ends."
         : `You are ${moneyText(v.rent.short)} short. Your family will cover it if you go now.`;
-  const versions = ui.view === 'city'
-    ? `<span>City look</span>${LOOKS.map((n, i) => `<button class="${pick.look === i + 1 ? 'is-on' : ''}" data-look="${i + 1}" data-tip="${n}" data-tip-pos="below">${i + 1}</button>`).join('')}`
-    : `<span>Layout</span>${LAYOUTS.map((n, i) => `<button class="${pick.layout === i + 1 ? 'is-on' : ''}" data-layout="${i + 1}" data-tip="${n}" data-tip-pos="below">${i + 1}</button>`).join('')}`;
   return `
     <header class="pt">
       <div class="pt__round"><b>Round ${v.number}</b><small>of ${v.count}</small></div>
       <div class="pt__boss"><b>vs ${h(v.boss.name)}</b><small>${h(v.day)}</small></div>
-      <div class="pt__versions">${versions}</div>
       <div class="pt__time" data-tip="Time for this round. Activities use it; buying things doesn't. What is left when you go to the fight is lost." data-tip-pos="below">
         <span class="pt__pips">${timePips(v)}</span><b>${v.timeLeft}</b><small>of ${v.total} Time</small></div>
       <div class="pt__chip" data-tip="Your money" data-tip-pos="below">${icon('money')}<b>${moneyText(v.money)}</b></div>
@@ -85,7 +76,7 @@ function cityView(s, ui) {
   return `
     <div class="pc">
       <div class="pc-map">
-        ${cityHtml({ look: pick.look, places: cityPlaces(s, ui.hq ? 'hq' : null) })}
+        ${cityHtml({ places: cityPlaces(s, ui.hq ? 'hq' : null) })}
         ${ui.hq ? hqPanel(hqInfo(s), ui) : ''}
       </div>
       <aside class="pc-rail">
@@ -132,7 +123,7 @@ export const prepScreen = {
 
     function draw() {
       const v = roundView(s);
-      const body = ui.view === 'city' ? cityView(s, ui) : placeHtml(placeView(s, ui.view), ui.say || career.placeById(ui.view).keeper.hello, pick.layout);
+      const body = ui.view === 'city' ? cityView(s, ui) : placeHtml(placeView(s, ui.view), ui.say || career.placeById(ui.view).keeper.hello);
       root.innerHTML = `<div class="pm pm--${ui.view === 'city' ? 'city' : 'place'}">${topBar(v, ui)}${body}</div>`;
       bindCity(root);
       dockWatch(root.querySelector('[data-watch-slot]'));
@@ -232,10 +223,6 @@ export const prepScreen = {
     function onClick(e) {
       const t = e.target;
       if (ui.busy) return;
-      const look = t.closest('[data-look]');
-      if (look) { pick.look = Number(look.dataset.look); return draw(); }
-      const layout = t.closest('[data-layout]');
-      if (layout) { pick.layout = Number(layout.dataset.layout); draw(); return showStats(); }
 
       if (t.closest('[data-city]')) {
         ui.view = 'city';

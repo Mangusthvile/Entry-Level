@@ -5,10 +5,9 @@
   counter (made with the portrait maker, set in data/career.js) and a speech
   bubble; the watch at the bottom showing the Time left.
 
-  Three layouts to compare (the user picks one in review):
-    1 sketch   lists on the left, the room on the right, the watch between them at the bottom
-    2 wide     a wide room on the left, the lists in a narrow column on the right
-    3 stage    the room across the top; merchandise and activities in strips underneath
+  The layout is "Sketch" (the user's pick in review of Version 1.5, from
+  Sketch, Wide room and Room on top): the lists on the left, the room on the
+  right, the watch between them at the bottom.
 
   Buttons are marked for src/screens/prep.js:
     data-buy="coffee"       buy an item (no Time)
@@ -99,31 +98,21 @@ function actRow(a) {
     </button>`;
 }
 
-function actTile(a) {
-  return `
-    <button class="at ${a.ok ? '' : 'is-off'} ${a.skill ? 'is-skill' : ''}" data-act="${a.id}" ${a.ok ? '' : 'aria-disabled="true"'} data-tip="${h(a.ok ? a.tip : `${a.why}. ${a.tip}`)}">
-      <span class="at__time">${a.time || '–'}</span>
-      <b>${h(a.name)}</b>
-      <small>${h(a.ok ? a.gives : a.why)}</small>
-      <span class="at__chips">${costChips(a)}</span>
-    </button>`;
-}
-
-function merchSection(v, cls = '') {
+function merchSection(v) {
   if (!v.items.length) return '';
   return `
-    <section class="pl-merch ${cls}">
+    <section class="pl-merch">
       <h3 class="pl-h">Merchandise <small>no Time · carrying ${v.carried} of ${v.maxCarried} to use up</small></h3>
       <div class="pl-merch__grid">${v.items.map(merchBox).join('')}</div>
     </section>`;
 }
 
-function actSection(v, tiles = false) {
+function actSection(v) {
   if (!v.activities.length) return '';
   return `
-    <section class="pl-acts ${tiles ? 'pl-acts--tiles' : ''}">
+    <section class="pl-acts">
       <h3 class="pl-h">Activities</h3>
-      <div class="pl-acts__list">${v.activities.map(tiles ? actTile : actRow).join('')}</div>
+      <div class="pl-acts__list">${v.activities.map(actRow).join('')}</div>
     </section>`;
 }
 
@@ -140,28 +129,12 @@ function head(v) {
 /*
   v      placeView (src/ui/prepInfo.js)
   say    what the keeper's bubble says
-  layout 1 | 2 | 3
 */
-export function placeHtml(v, say, layout) {
-  const slot = '<div class="pl-watch"><div class="pl-watch__slot" data-watch-slot></div></div>';
-  if (layout === 2) {
-    return `
-      <div class="pl pl--2">
-        <div class="pl-stage">${roomHtml(v, say)}${slot}</div>
-        <div class="pl-side">${head(v)}${merchSection(v, 'pl-merch--small')}${actSection(v)}</div>
-      </div>`;
-  }
-  if (layout === 3) {
-    return `
-      <div class="pl pl--3">
-        <div class="pl-stage">${head(v)}${roomHtml(v, say)}</div>
-        <div class="pl-under">${merchSection(v)}${slot}${actSection(v, true)}</div>
-      </div>`;
-  }
+export function placeHtml(v, say) {
   return `
-    <div class="pl pl--1">
+    <div class="pl">
       <div class="pl-side">${head(v)}${merchSection(v)}${actSection(v)}</div>
       <div class="pl-stage">${roomHtml(v, say)}</div>
-      ${slot}
+      <div class="pl-watch"><div class="pl-watch__slot" data-watch-slot></div></div>
     </div>`;
 }
