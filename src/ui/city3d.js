@@ -167,10 +167,24 @@ export function cityHtml({ places }) {
 }
 
 // Put the camera into the CSS variables.
+// Version 1.11 (smoothness): only on the world and the name labels, the two things
+// that read them. Set on the whole city, every one of its ~580 pieces had its style
+// worked out again on every mouse move. And at most once a frame: a fast mouse
+// sends several moves between two frames.
+let pending = null;
 function apply(el) {
-  el.style.setProperty('--yaw', `${cam.yaw}deg`);
-  el.style.setProperty('--pitch', `${cam.pitch}deg`);
-  el.style.setProperty('--zoom', cam.zoom);
+  if (pending) return;
+  pending = requestAnimationFrame(() => {
+    pending = null;
+    const world = el.querySelector('.cy-world');
+    if (!world) return;
+    world.style.transform = `scale(${cam.zoom}) rotateX(${cam.pitch}deg) rotateZ(${cam.yaw}deg)`;
+    for (const l of el.querySelectorAll('.cy-label')) {
+      l.style.setProperty('--yaw', `${cam.yaw}deg`);
+      l.style.setProperty('--pitch', `${cam.pitch}deg`);
+      l.style.setProperty('--zoom', cam.zoom);
+    }
+  });
 }
 
 const clampZoom = (z) => Math.min(2.4, Math.max(0.3, z));
