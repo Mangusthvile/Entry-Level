@@ -309,13 +309,23 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
     // Version 1.6: a city activity's roll is a numbered die of its own size (d6 to d20).
     const big = out.roll?.sides ? out.roll : null;
     const rolled = big || (out.die !== null && out.die !== undefined);
+    // One box with all of it (the user, Version 1.7): your choice, the roll, what
+    // you earned or lost, the fact; then the button back. With a roll, the dice
+    // roll first and then make way for the box.
+    const pieces = out.effectText ? out.effectText.split(/ · |, /) : [];
+    const gains = pieces.some((x) => /\+\$?\d/.test(x));
+    const costs = pieces.some((x) => /[-−]\$?\d/.test(x));
+    const heading = !pieces.length ? 'What happened' : gains && !costs ? 'You earned' : costs && !gains ? 'It cost you' : 'What happened';
     app.innerHTML = `
       <div class="wev wev--after">
-        <div class="wev__you">${escapeHtml(said.label)}</div>
-        ${big ? `<div class="wev__roll wev__roll--big"><span class="wev__dice">${diceHtml(big, 'md')}</span><span class="wev__rolltext"></span></div>` : rolled ? `<div class="wev__roll">${dieHtml(out.die)}<span class="wev__rolltext"></span></div>` : ''}
-        <div class="wev__fx ${out.effectText ? '' : 'wev__fx--none'}" ${rolled ? 'hidden' : ''}>${out.effectText ? fxHtml(out.effectText) : 'Nothing changes.'}</div>
-        ${out.ignoredText ? `<div ${rolled ? 'hidden' : ''}>${skipNote(said.ignoredBy, out.ignoredText, 'shrugged off')}</div>` : ''}
-        ${fact ? `<div class="wev__fact" ${rolled ? 'hidden' : ''}><span class="wev__factlabel">${icon('info')} Did you know?</span><p>${fact.text}</p><small>${fact.source}</small></div>` : ''}
+        ${big ? `<div class="wev__roll wev__roll--big"><span class="wev__dice">${diceHtml(big, 'md')}</span></div>` : rolled ? `<div class="wev__roll">${dieHtml(out.die)}</div>` : ''}
+        <div class="wev__result" ${rolled ? 'hidden' : ''}>
+          <div class="wev__line"><small>Your choice</small><b>${escapeHtml(said.label)}</b></div>
+          ${rolled ? '<div class="wev__line"><small>The roll</small><span class="wev__rolltext"></span></div>' : ''}
+          <div class="wev__line"><small>${heading}</small><span class="wev__fx ${pieces.length ? '' : 'wev__fx--none'}">${pieces.length ? fxHtml(out.effectText) : 'Nothing changes.'}</span>
+            ${out.ignoredText ? skipNote(said.ignoredBy, out.ignoredText, 'shrugged off') : ''}</div>
+          ${fact ? `<div class="wev__fact"><span class="wev__factlabel">${icon('info')} Did you know?</span><p>${fact.text}</p><small>${fact.source}</small></div>` : ''}
+        </div>
         <button class="wev__reply wev__reply--go" data-close data-sound="close" ${rolled ? 'hidden' : ''}>${closeLabel}</button>
       </div>`;
 
@@ -324,10 +334,10 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
       if (big) await new Promise((done) => rollDice(roll.querySelector('.wev__dice'), done, 900));
       else await spin(roll.querySelector('.die'), out.die);
       if (closed) return;
-      // The label, not the die (the die is a <span> too).
-      roll.querySelector('.wev__rolltext').textContent = out.rollText ? out.rollText : out.success ? `Rolled a ${out.die}. They wrote back!` : `Rolled a ${out.die}. No reply.`;
-      await wait(350);
-      app.querySelectorAll('[hidden]').forEach((n) => (n.hidden = false));
+      app.querySelector('.wev__rolltext').textContent = out.rollText ? out.rollText : out.success ? `Rolled a ${out.die}. It worked.` : `Rolled a ${out.die}. No luck.`;
+      await wait(450);
+      roll.hidden = true;
+      app.querySelectorAll('[hidden]:not(.wev__roll)').forEach((n) => (n.hidden = false));
     }
     app.querySelector('[data-close]')?.focus();
   }
