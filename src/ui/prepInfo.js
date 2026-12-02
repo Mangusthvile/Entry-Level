@@ -170,18 +170,12 @@ export function placeView(s, id) {
 
 // The replies an activity offers on the watch, plus "Not now".
 export function activityReplies(s, act) {
+  // Like an event's replies (Version 1.7, the user): only the words, and only
+  // the ones you can pick. What it cost and gave shows after you choose.
   const list = act.choices?.length ? act.choices.map((c, i) => ({ c, i })) : [{ c: { label: act.go ?? "Let's do it" }, i: null }];
   return list
-    .map(({ c, i }) => {
-      const st = career.prepActivityStatus(s, act, i);
-      const bits = [`Time -${st.time}`];
-      if (st.money) bits.push(`${st.money > 0 ? '+' : '−'}${moneyText(Math.abs(st.money))}`);
-      if (st.energy) bits.push(`Energy ${st.energy > 0 ? '+' : ''}${st.energy}`);
-      if (st.sides) bits.push(`roll d${st.sides}${st.bonus.total ? `${st.bonus.total > 0 ? '+' : '−'}${Math.abs(st.bonus.total)}` : ''}`);
-      const fx = formatEffect(c.effect ?? {});
-      if (fx) bits.push(fx);
-      return { index: i, label: c.label, ok: st.ok, why: st.why, effectText: bits.join(' · ') };
-    });
+    .map(({ c, i }) => ({ index: i, label: c.label, ok: career.prepActivityStatus(s, act, i).ok, why: '', effectText: '' }))
+    .filter((r) => r.ok);
 }
 
 // ---------------------------------------------------------------- the boss's tower

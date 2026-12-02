@@ -305,7 +305,8 @@ body:not(.has-event) #app { transition: filter var(--med); }
 
 /* Effect pieces on the watch (Version 1.6, watch.js fxHtml): each stays on one
    line; gains green, costs red, a roll blue. */
-.wfx { white-space: nowrap; }
+/* A chip ("Energy -3") never breaks across lines; a plain sentence ("You have $1.8K.") wraps like any text. */
+.wfx--good, .wfx--bad, .wfx--roll { white-space: nowrap; }
 .wfx--good, .wfx--bad, .wfx--roll { display: inline-block; margin: 1px 0; padding: 0 calc(4 * var(--u)); border-radius: calc(6 * var(--u)); font-weight: 700; }
 .wfx--good { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
 .wfx--bad { color: var(--boss); background: color-mix(in srgb, var(--boss) 14%, transparent); }

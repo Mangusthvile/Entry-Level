@@ -207,7 +207,7 @@ export const prepScreen = {
       const act = career.prepActivityById(id);
       const place = career.placeById(act.place);
       const replies = activityReplies(s, act);
-      const all = [...replies, { index: 'no', label: 'Not now', ok: true, why: '', effectText: 'Nothing happens. No Time used.' }];
+      const all = [...replies, { index: 'no', label: 'Not now', ok: true, why: '', effectText: '' }];
       let did = null;
       message(
         { name: act.name, sender: `${place.keeper.name}, ${place.name}`, lead: act.lead, kind: 'place' },
