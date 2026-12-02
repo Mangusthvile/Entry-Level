@@ -20,7 +20,7 @@ import { escapeHtml } from '../ui/format.js';
 import { icon } from '../ui/icons.js';
 import { avatarHtml } from '../ui/portrait.js';
 import { starText } from '../ui/prepParts.js';
-import { highScores, clearHighScores } from '../ui/highScores.js';
+import { highScores, clearHighScores, onHighScoresChange } from '../ui/highScores.js';
 import { sixDigits } from '../ui/scoreReport.js';
 
 const h = escapeHtml;
@@ -147,7 +147,7 @@ export const highScoresScreen = {
           <div class="hs-top">
             <button class="btn btn--ghost btn--sm" data-hs="back" data-sound="back" data-autofocus>← ${back === 'ending' ? 'Back to your review' : back === 'showcase' ? 'Back to the Showcase' : 'Title'}</button>
             <h1>${icon('trophy')} High Scores</h1>
-            <span class="faint">The ${data.score.highScoresKept} best runs played in this browser. Saved here; nothing leaves this computer.</span>
+            <span class="faint">The ${data.score.highScoresKept} best runs, kept in the game's saves folder. Nothing leaves this computer.</span>
             ${sample ? `<span class="end-pick">High Scores ${Object.keys(HIGH_SCORE_STYLES).map((k) => `<button class="btn btn--sm ${Number(k) === n ? 'btn--primary' : ''}" data-hs-style="${k}">${k}</button>`).join('')}</span>`
               : list.length ? `<button class="btn btn--ghost btn--sm hs-clear ${asking ? 'is-asking' : ''}" data-hs="clear">${icon('trash-2')} ${asking ? 'Sure? Click again to clear' : 'Clear the table'}</button>` : ''}
           </div>
@@ -169,6 +169,11 @@ export const highScoresScreen = {
       } else if (asking) { asking = false; draw(); }
     };
     root.addEventListener('click', onClick);
-    return () => root.removeEventListener('click', onClick);
+    // The saved file can arrive after the screen opened (the first second of a visit).
+    const off = sample ? () => {} : onHighScoresChange(draw);
+    return () => {
+      off();
+      root.removeEventListener('click', onClick);
+    };
   },
 };

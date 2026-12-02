@@ -43,6 +43,7 @@ import { creditsScreen } from './screens/credits.js';
 import { dictionaryScreen } from './screens/dictionary.js';
 import { showcaseScreen } from './screens/showcase.js';
 import { highScoresScreen } from './screens/highScores.js';
+import { loadHighScores } from './ui/highScores.js';
 import { initWatchApps } from './ui/watchApps.js';
 
 registerScreen('title', titleScreen);
@@ -63,6 +64,7 @@ initSound();
 initMute(); // the M key
 initWatchApps(); // a click on the watch opens its apps
 loadPortraits(); // the portrait parts (a person icon shows until, or unless, they load)
+loadHighScores(); // the High Scores from saves/high-scores.json (Version 1.8)
 showScreen('title');
 
 // Dev mode (jump to any phase, drag things around): only with ?dev at the end of the address.

@@ -190,7 +190,7 @@ export const TERMS = [
   { name: 'The "why" card', text: 'Shown after every challenge: what carried you, what hurt you, and what would have helped.' },
   { name: 'Stars', text: '1 to 3 per challenge won (Satisfactory, Great, Exceptional), from the round\'s Score.' },
   { name: 'Score', text: 'Points for nearly everything you do well (and minus points for some things that go wrong), from 000,000 to 999,999. It stays hidden until the end. Your finances multiply it at the end: Poor x1.5, Working Class x1.25, Middle Class x1, Upper Class x0.9, the 1% x0.75. After beating all five, it decides the ending: 700,000 or more is the best, 400,000 or more the middle one. Doing the same thing over and over stops counting after a while.' },
-  { name: 'High Scores', text: 'The ten best runs played in this browser, on the title screen. They are saved in the browser; the run itself is not.' },
+  { name: 'High Scores', text: 'The ten best runs, on the title screen and the ending, won or lost. They are kept in the saves folder inside the game\'s own folder, so they stay after an update or a restart. The run itself is not saved.' },
   { name: 'Personality', text: 'One of 16 types you pick at the start. It adds 3 points to your attributes, gives you two starting skills, and comes with a habit you can grow out of.' },
   { name: 'Finances', text: 'Your family background. It sets your starting Money, your bills, what family sends, and how often they can cover a bill.' },
 ];

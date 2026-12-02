@@ -26,3 +26,7 @@ public/assets/items/
 # The two original papers (read by Claude for the facts). Kept out of the public
 # repository on purpose: they are the author's essays and include an interview.
 docs/sources/
+
+# Your High Scores (saves/high-scores.json, written by the game's local server:
+# scripts/saves-plugin.js). Kept out of git so updating the game never touches them.
+saves/
