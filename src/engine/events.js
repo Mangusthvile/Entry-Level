@@ -200,6 +200,19 @@ export function cityEvents(s, rng = Math.random, ctx = {}) {
   return drawEvents(s, data.careerEvents, { want, max: 2, urgentMax: 1, stack: true, ctx, rng });
 }
 
+/*
+  A conversation (Version 1.7, after review): a rare event where a reply leads
+  to more messages and another choice. A reply's `next` is the next step:
+  { lead, choices }. nextStep returns it as an event of its own (same id, name
+  and sender), so the same reply rules and the same choose functions work on
+  it; null when the reply ends the conversation.
+*/
+export const isConversation = (ev) => ev.choices.some((c) => c.next);
+export function nextStep(ev, choice) {
+  if (!choice.next) return null;
+  return { ...ev, lead: choice.next.lead, choices: choice.next.choices, step: (ev.step ?? 1) + 1 };
+}
+
 // Can this reply be seen, and can it be chosen? (Money and Time are checked by the caller.)
 export function choiceOpen(s, choice) {
   if (choice.needsSkill && !hasSkill(s, choice.needsSkill)) return { shown: false, ok: false, why: '' };

@@ -43,6 +43,7 @@
 import { data, byId } from '../src/data/index.js';
 import { createState } from '../src/state.js';
 import * as college from '../src/engine/college.js';
+import * as eventsEngine from '../src/engine/events.js';
 import * as battle from '../src/engine/battle.js';
 import { autoYear } from '../src/engine/collegeAuto.js';
 import { syncSkills, hasHidden } from '../src/engine/skills.js';
@@ -262,9 +263,14 @@ function prep(s, o, rng) {
   }
   for (let guard = 0; r.timeLeft > 0 && s.phase === 'career' && guard < 40; guard++) {
     if (o.events && career.prepEventDue(s)) {
-      for (const ev of career.drawCareerEvents(s, rng)) {
-        const i = pickReply(s, ev, rng);
-        if (i !== undefined) career.chooseCareerEvent(s, ev, i, rng);
+      for (const first of career.drawCareerEvents(s, rng)) {
+        // A conversation goes on while a reply leads to another step.
+        for (let ev = first; ev; ) {
+          const i = pickReply(s, ev, rng);
+          if (i === undefined) break;
+          const done = career.chooseCareerEvent(s, ev, i, rng);
+          ev = done.success ? eventsEngine.nextStep(ev, ev.choices[i]) : null;
+        }
       }
       continue;
     }

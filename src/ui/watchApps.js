@@ -10,7 +10,10 @@
     Inventory   your Money on top, then an endless grid of round slots you can
                 drag around. Items near the middle are big; slots shrink
                 towards the edge (like the watch art's own inventory picture).
-    Dictionary  opens the Game Dictionary over the game (src/ui/dictionaryView.js)
+    Dictionary  Version 1.7: the book's index on the watch (its five sections, a
+                page of entries at a time), and the entry as ONE page of the book
+                beside the watch (src/ui/watchSide.js). The title screen keeps the
+                full open book (src/ui/dictionaryView.js).
     Settings    volume, and the speed challenges start at (src/ui/settings.js)
     Mute        sound on or off (the M key does the same)
     Quit Game   asks first, then goes to the title screen
@@ -52,10 +55,9 @@ import { escapeHtml, moneyText } from './format.js';
 import { isMuted, setMuted } from './sound.js';
 import { SETTINGS, getSetting, setSetting } from './settings.js';
 import { setWatchClick, enterWatchApps, leaveWatchApps, refreshWatchBadge } from './watch.js';
-import { showSideCard, closeSide } from './watchSide.js';
+import { showSideCard, showBookPage, closeSide } from './watchSide.js';
 import { setNoteClick, dismissNotes } from './skillNotes.js';
-import { openDictionary } from './dictionaryView.js';
-import { tagsOf } from './dictionaryModel.js';
+import { tagsOf, sections, entries } from './dictionaryModel.js';
 import { showScreen, currentScreen } from './router.js';
 import { holdGame, releaseGame } from './pause.js';
 import { projectStacks } from './collegeParts.js';
@@ -85,7 +87,7 @@ export function initWatchApps() {
   setWatchClick(() => openApps());
   setNoteClick((skillId) => openApps({ app: 'skills', skill: skillId }));
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !ui || document.querySelector('.dict-layer')) return;
+    if (e.key !== 'Escape' || !ui) return;
     // Escape closes the search box first, then the apps.
     if (ui.find !== null) {
       ui.find = null;
@@ -100,7 +102,7 @@ export function openApps({ app = 'home', skill = null } = {}) {
   if (ui) closeApps();
   dismissNotes(); // you are looking at the watch now: the "new skill" note has done its job
   holdGame('apps'); // a challenge that is running waits while the apps are open
-  ui = { app, skill, item: 0, find: null, scroll: 0, pan: { x: 0, y: 0 } };
+  ui = { app, skill, item: 0, find: null, scroll: 0, pan: { x: 0, y: 0 }, sec: 'rulebook', entry: null, dpage: 0 };
   if (skill) markRead(state, skill);
   layer = enterWatchApps();
   layer.addEventListener('click', onClick);
@@ -302,6 +304,10 @@ function syncSide() {
       });
     }
   }
+  if (ui.app === 'dictionary') {
+    const e = bookEntry();
+    if (e) return showBookPage({ section: ui.sec, sections: sections(), title: e.name, sub: e.sub, iconName: e.icon, chips: e.chips, blocks: e.blocks });
+  }
   if (ui.app === 'inventory') {
     const list = stacks();
     const s = list[Math.min(ui.item, list.length - 1)];
@@ -346,7 +352,35 @@ function header(middle, { back = 'data-app="home"', search = false, placeholder 
     ${search ? `<button class="wa__corner wa__corner--search ${open ? 'is-on' : ''}" data-search aria-label="${open ? 'Close search' : 'Search'}">${icon(open ? 'close' : 'search')}</button>` : ''}`;
 }
 
+// The Rulebook in a run: the open section's entries, a few at a time on the watch.
+const BOOK_PER_PAGE = 4;
+const bookList = () => entries(ui.sec);
+function bookEntry() {
+  const all = bookList();
+  return all.find((e) => e.id === ui.entry) ?? all[ui.dpage * BOOK_PER_PAGE] ?? null;
+}
+
 const VIEWS = {
+  // The Rulebook: the section on top (the arrow goes to the next one), four entries, page arrows; the entry opens beside the watch.
+  dictionary() {
+    const secs = sections();
+    const sec = secs.find((x) => x.id === ui.sec);
+    const all = bookList();
+    const pages = Math.max(1, Math.ceil(all.length / BOOK_PER_PAGE));
+    const open = bookEntry();
+    const shown = all.slice(ui.dpage * BOOK_PER_PAGE, ui.dpage * BOOK_PER_PAGE + BOOK_PER_PAGE);
+    return `
+      <div class="wa">
+        ${header(`<div class="wa__sec"><h3 class="wa__h">${icon(sec.icon)} ${h(sec.name)}</h3><button data-sec-step="1" aria-label="Next section" data-tip="Next section">${icon('chevron-right')}</button></div>`)}
+        <div class="wa__body">
+          <div class="wa__list">
+            ${shown.map((e) => `<button data-entry="${h(e.id)}" class="${e.id === open?.id ? 'is-on' : ''}">${icon(e.icon ?? 'book-a')}<b>${h(e.name)}</b>${icon('chevron-right')}</button>`).join('')}
+          </div>
+          ${pages > 1 ? `<div class="wa__pager"><button data-dpage="-1" ${ui.dpage === 0 ? 'disabled' : ''} aria-label="Previous page">${icon('chevron-left')}</button><span>${ui.dpage + 1} / ${pages}</span><button data-dpage="1" ${ui.dpage >= pages - 1 ? 'disabled' : ''} aria-label="Next page">${icon('chevron-right')}</button></div>` : ''}
+        </div>
+      </div>`;
+  },
+
   // A ring of six app icons, with Close in the middle.
   home: () => `
     <div class="wa wa--home">
@@ -481,6 +515,27 @@ function onClick(e) {
     if (ui.skill) markRead(state, ui.skill); // opened: no longer new
     return draw();
   }
+  // The Rulebook (Version 1.7): sections, pages and entries.
+  const secStep = t.closest('[data-sec-step]');
+  if (secStep) {
+    const secs = sections();
+    const at = secs.findIndex((x) => x.id === ui.sec);
+    ui.sec = secs[(at + Number(secStep.dataset.secStep) + secs.length) % secs.length].id;
+    ui.entry = null;
+    ui.dpage = 0;
+    return draw();
+  }
+  const dpage = t.closest('[data-dpage]');
+  if (dpage && !dpage.disabled) {
+    ui.dpage += Number(dpage.dataset.dpage);
+    ui.entry = null;
+    return draw();
+  }
+  const ent = t.closest('[data-entry]');
+  if (ent) {
+    ui.entry = ent.dataset.entry;
+    return draw();
+  }
   const mute = t.closest('[data-mute]');
   if (mute) { setMuted(mute.dataset.mute === '1'); return draw(); }
   const set = t.closest('[data-set]');
@@ -497,14 +552,10 @@ function onClick(e) {
   const app = t.closest('[data-app]')?.dataset.app;
   if (!app) return;
   if (app === 'mute') { setMuted(!isMuted()); return draw(); }
-  if (app === 'dictionary') {
-    // The Dictionary takes the whole screen; the apps come back when it closes.
-    holdGame('dictionary'); // keep a challenge paused while the Dictionary is open
-    closeApps();
-    return openDictionary({ start: { section: 'skills' }, onClose: () => { openApps(); releaseGame('dictionary'); } });
-  }
   ui.app = app;
   ui.skill = null;
+  ui.entry = null;
+  ui.dpage = 0;
   ui.scroll = 0;
   ui.find = null;
   ui.pan = { x: 0, y: 0 };

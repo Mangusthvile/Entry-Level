@@ -4,9 +4,6 @@
    the index on the left page, the entry on the right page, on paper colours.
    It fills the screen and nothing scrolls: a long index turns pages. */
 
-/* Over the game, when opened from the watch. */
-.dict-layer { --dict-pad: 32px; position: fixed; inset: 0; z-index: 85; padding: var(--sp-4); background: rgba(8, 11, 16, 0.96); display: flex; }
-.dict-layer > .dict { flex: 1; }
 
 /* Exactly the height of the window (less the screen's own padding), so a long
    entry can never push the page taller. */

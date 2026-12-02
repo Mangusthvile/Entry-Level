@@ -30,6 +30,8 @@
     gradeBoost  raises your lowest grade by this much
     needsSkill  the reply only shows if you have this skill (an unlocked reply)
     needsItem   the reply only shows if you own this item
+    next        a conversation (Version 1.7): more messages and another choice,
+                { lead, choices }. Only rare events have one; they open beside the watch.
     needs       minimum values to pick it (shown greyed with what it needs)
     blockedBy   hidden condition(s) that make it unavailable (blockedText: its own reason)
     addsHidden / clearsHidden   a hidden condition it gives or takes away
@@ -320,6 +322,97 @@ export const COLLEGE_EVENTS = [
       { label: 'Later', effect: {}, tally: { delays: 1 } },
     ],
     fact: 'blsDegree', // PICK
+  },
+
+  // ------------------------------------------------ conversations (Version 1.7, after review)
+  // Rare events where a reply leads to more messages and another choice (`next`).
+  // They open beside the watch (src/ui/watchSide.js). All DRAFT.
+  {
+    id: 'groupChat',
+    name: 'The Group Chat',
+    sender: 'Your project group',
+    lead: 'It is 11 PM. "guys the demo is tomorrow and nothing works"',
+    tags: ['team', 'social'],
+    when: { weight: 0.6 },
+    choices: [
+      {
+        label: 'Hop on a call and fix it together', effect: { energy: -4 },
+        next: {
+          lead: '"ok it runs now. but the login is broken." Also, Sam has not said a word all week.',
+          choices: [
+            { label: 'Message Sam on their own', effect: { charisma: 1, friends: 1 }, tally: { kept: 1 } },
+            { label: "Do Sam's part yourself", effect: { discipline: 1, energy: -4 } },
+            { label: 'Complain about Sam in the chat', effect: { charisma: -1 } },
+          ],
+        },
+      },
+      {
+        label: 'Mute the chat until morning', effect: { energy: 4 },
+        next: {
+          lead: 'Morning. 63 unread messages. The last one says "where are you??"',
+          choices: [
+            { label: 'Apologize and take the slides', effect: { discipline: 1, energy: -3 }, tally: { kept: 1 } },
+            { label: 'Show up and say nothing', effect: {}, tally: { broke: 1 } },
+          ],
+        },
+      },
+    ],
+    fact: 'onetTeamwork', // PICK
+  },
+  {
+    id: 'advisorMeeting',
+    name: 'The Advisor Meeting',
+    sender: 'Your advisor',
+    lead: '"Come in, sit down. So. What do you actually want to do after this?"',
+    tags: ['academic', 'professional'],
+    when: { years: [2, 3], weight: 0.6 },
+    choices: [
+      {
+        label: '"Work as a developer."', effect: {},
+        next: {
+          lead: '"Good. What have you built so far that shows it?"',
+          choices: [
+            { label: 'Show your projects', needs: { projects: 2 }, effect: { charisma: 1, experience: 1 } },
+            { label: '"Nothing yet."', effect: { creativity: 1 } },
+          ],
+        },
+      },
+      {
+        label: '"Honestly, I don\'t know."', effect: {},
+        next: {
+          lead: '"That is more common than you think. Want me to put you in touch with an alum who went through the same thing?"',
+          choices: [
+            { label: 'Yes, please', effect: { charisma: 1, friends: 1 } },
+            { label: 'Not yet', effect: {} },
+          ],
+        },
+      },
+    ],
+    fact: 'mearianDemonstrated', // PICK
+  },
+  {
+    id: 'dormStartup',
+    name: 'The Dorm Startup',
+    sender: 'Your roommate',
+    lead: 'Your roommate has an app idea. "It is like a calendar, but for your friends." They want a co-founder.',
+    type: 'opportunity',
+    tags: ['professional', 'team'],
+    when: { years: [2, 3, 4], needs: { projects: 2 }, weight: 0.6 },
+    choices: [
+      {
+        label: 'Hear them out', effect: {},
+        next: {
+          lead: '"I have no code and no money. But I have a pitch deck with nine slides." They want you on it this weekend.',
+          choices: [
+            { label: 'Build a prototype with them', effect: { creativity: 1, energy: -6 }, project: { type: 'prototype', quality: 'satisfactory' } },
+            { label: 'Help shape the idea, then step back', effect: { charisma: 1 } },
+            { label: 'Say it is not for you', effect: {} },
+          ],
+        },
+      },
+      { label: 'Not interested', effect: {} },
+    ],
+    fact: 'ghagProducts', // PICK
   },
 
   // ------------------------------------------------ consequences: these arrive because of what you did
@@ -1081,6 +1174,95 @@ export const CAREER_EVENTS = [
       { label: 'Send them a link to the docs', effect: {} },
     ],
     fact: 'onetTeamwork', // PICK
+  },
+
+  // ------------------------------------------------ conversations (Version 1.7, after review)
+  {
+    id: 'screeningCall',
+    name: 'The Screening Call',
+    sender: 'A recruiter',
+    lead: 'Your phone rings. "Hi! Do you have fifteen minutes? I have a role that might be a fit."',
+    type: 'opportunity',
+    tags: ['recruiter', 'professional'],
+    when: { needs: { charisma: 2 }, weight: 0.6 },
+    choices: [
+      {
+        label: 'Take the call', effect: {},
+        next: {
+          lead: '"Great. Tell me about a project you are proud of."',
+          choices: [
+            {
+              label: 'Walk them through your best project', needs: { projects: 3 }, effect: { charisma: 1 },
+              next: {
+                lead: '"Love it. Last question: what are you hoping to earn?"',
+                choices: [
+                  { label: 'Ask what the range is first', needsSkill: 'negotiation', effect: { charisma: 2 } },
+                  { label: 'Name a fair number', effect: { charisma: 1 } },
+                  { label: '"Whatever is standard."', effect: {} },
+                ],
+              },
+            },
+            { label: 'Talk about your degree', effect: {} },
+          ],
+        },
+      },
+      { label: 'Ask them to email instead', effect: {} },
+    ],
+    fact: 'mearianDemonstrated', // PICK
+  },
+  {
+    id: 'clientCall',
+    name: 'The Client Changes Their Mind',
+    sender: 'A client',
+    lead: '"We love the site! Small thing: can it take orders too? By Monday?"',
+    tags: ['deadline', 'money'],
+    when: { employed: true, weight: 0.6 },
+    choices: [
+      {
+        label: 'Ask what they can pay for it', effect: {},
+        next: {
+          lead: '"Pay? I thought it was a small thing." There is a long pause.',
+          choices: [
+            { label: 'Explain what it takes and quote a price', roll: { atLeast: 4, attrs: ['charisma'], win: '"Okay. That is fair."', lose: '"We will find someone else."' }, effect: { money: 3, charisma: 1 } },
+            { label: 'Do it for free, this once', effect: { experience: 1, energy: -6 }, tally: { kept: 1 } },
+            { label: 'Say no', effect: {} },
+          ],
+        },
+      },
+      { label: 'Say yes and figure it out', effect: { experience: 1, energy: -8 }, tally: { kept: 1 } },
+    ],
+    fact: 'onetTimePressure', // PICK
+  },
+  {
+    id: 'gameJam',
+    name: "Maya's Friend",
+    sender: 'Maya, Café',
+    lead: 'Maya leans over the counter. "My friend runs a little studio. They need one more person for a weekend game jam. Interested?"',
+    tags: ['social', 'professional'],
+    when: { places: ['cafe'], needs: { friends: 1 }, weight: 0.6 },
+    choices: [
+      {
+        label: '"Tell me more."', effect: {},
+        next: {
+          lead: '"Three people, one weekend, and the theme is a secret until Friday."',
+          choices: [
+            { label: 'Sign up', effect: { creativity: 1, friends: 1, energy: -6 } },
+            {
+              label: 'Ask if it pays', effect: {},
+              next: {
+                lead: '"It pays in pizza. And they hire people they like."',
+                choices: [
+                  { label: 'Fine. Sign up.', effect: { creativity: 1, friends: 1, energy: -6 } },
+                  { label: 'Pass', effect: {} },
+                ],
+              },
+            },
+          ],
+        },
+      },
+      { label: '"Not this time."', effect: {} },
+    ],
+    fact: 'ghagJob', // PICK
   },
 
   // ------------------------------------------------ consequences and emergencies

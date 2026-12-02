@@ -23,6 +23,7 @@
 
 import { data } from '../data/index.js';
 import * as college from './college.js';
+import * as events from './events.js';
 
 const byCat = (cat) => data.activities.filter((a) => a.cat === cat);
 // Can be taken, and doesn't spend money the bills need (when nobody would cover them).
@@ -132,9 +133,14 @@ export function autoYear(s, plan, rng = Math.random, opts = {}) {
 
   const bills = college.payBills(s);
   if (!bills.paid) return { ...out, failed: 'money' };
-  for (const ev of college.yearEndEvents(s, rng)) {
-    const i = reply(s, ev, opts);
-    if (i !== null) college.chooseEvent(s, ev, i, rng);
+  for (const first of college.yearEndEvents(s, rng)) {
+    // A conversation goes on while a reply leads to another step.
+    for (let ev = first; ev; ) {
+      const i = reply(s, ev, opts);
+      if (i === null) break;
+      const done = college.chooseEvent(s, ev, i, rng);
+      ev = done.success ? events.nextStep(ev, ev.choices[i]) : null;
+    }
   }
   return { ...out, ...college.finishYear(s) };
 }

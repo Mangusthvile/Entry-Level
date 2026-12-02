@@ -43,7 +43,7 @@ import { escapeHtml } from './format.js';
 import { play } from './sound.js';
 import { statsHtml } from './watchStats.js';
 import { diceHtml, rollDice } from './collegeParts.js';
-import { sideOn, openSide, sideAfter, closeSide } from './watchSide.js';
+import { openConversation, conversationSay, conversationMore, closeSide } from './watchSide.js';
 import { data } from '../data/index.js';
 import { state, unreadCount } from '../state.js';
 
@@ -238,29 +238,31 @@ function pop(ms = POP_MS) {
   Returns a function that closes it at once (for when the screen goes away).
 */
 // choose(i) returns what happened ({ die, effectText, fact, ... }), or
-// { close: true } for a reply that just closes the message.
-export function openWatchEvent({ event, replies, choose, onClose, closeLabel = 'Back to it' }) {
+// { close: true } for a reply that just closes the message, or (a conversation,
+// Version 1.7) { next: { lead, replies } } for the next step.
+export function openWatchEvent({ event, replies, choose, onClose, closeLabel = 'Back to it', conversation = false }) {
   build();
   const app = part('app--event');
   let closed = false;
+  let current = replies; // the replies on the watch now (a conversation's step changes them)
   inEvent = true;
   showAfterEvent = false;
   clearTimeout(popTimer);
   el.classList.remove('is-open');
 
-  // Version 1.7 (after review): a conversation with a real choice opens beside
-  // the watch (src/ui/watchSide.js); the watch keeps only your replies.
-  // A one-line notice ("Got it") stays on the watch as before.
-  const side = sideOn() && replies.length >= 2;
-  if (side) {
-    app.innerHTML = `
-      <div class="wev wev--side ${replies.length >= 4 ? 'wev--many' : ''}">
-        <div class="wev__from">${icon('message-circle')} Your reply</div>
-        <div class="wev__replies is-waiting">${repliesHtml(replies)}</div>
-      </div>`;
+  // Version 1.7 (after review): a CONVERSATION (a rare event that goes on over
+  // several choices) opens its messages beside the watch (src/ui/watchSide.js);
+  // the watch keeps only your replies. Every other event stays on the watch.
+  const repliesOnly = (list, waiting) => `
+    <div class="wev wev--side ${list.length >= 4 ? 'wev--many' : ''}">
+      <div class="wev__from">${icon('message-circle')} Your reply</div>
+      <div class="wev__replies ${waiting ? 'is-waiting' : ''}">${repliesHtml(list)}</div>
+    </div>`;
+  const ready = () => app.querySelector('.wev__replies')?.classList.remove('is-waiting');
+  if (conversation) {
+    app.innerHTML = repliesOnly(replies, true);
     const kind = event.kind ?? [event.type ?? 'random'].flat()[0];
-    openSide({ who: event.sender, title: event.name, kind, tags: event.tags, portrait: event.portrait, icon: event.icon, lead: event.lead })
-      .then(() => app.querySelector('.wev__replies')?.classList.remove('is-waiting'));
+    openConversation({ who: event.sender, title: event.name, kind, portrait: event.portrait, icon: event.icon, lead: event.lead }).then(ready);
   } else {
     app.innerHTML = `
       <div class="wev ${replies.length >= 4 ? 'wev--many' : ''}">
@@ -290,19 +292,29 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
     const i = Number(btn.dataset.choice);
     if (Number.isNaN(i)) return;
 
+    const said = current[i];
     const out = choose(i);
     if (out.close) return close(); // a plain message ("Got it"): nothing to show after
+    if (conversation) conversationSay(said.label);
+    // A conversation goes on: their next messages beside the watch, your next replies on it.
+    if (out.next) {
+      current = out.next.replies;
+      app.innerHTML = repliesOnly(current, true);
+      await conversationMore(out.next.lead);
+      if (!closed) ready();
+      return;
+    }
+    // The end (or an ordinary event): what happened and the fact, on the watch.
     const fact = out.fact ? factOf(out.fact) : null;
     // Version 1.6: a city activity's roll is a numbered die of its own size (d6 to d20).
     const big = out.roll?.sides ? out.roll : null;
     const rolled = big || (out.die !== null && out.die !== undefined);
-    if (side) return afterSide(i, out);
     app.innerHTML = `
       <div class="wev wev--after">
-        <div class="wev__you">${escapeHtml(replies[i].label)}</div>
+        <div class="wev__you">${escapeHtml(said.label)}</div>
         ${big ? `<div class="wev__roll wev__roll--big"><span class="wev__dice">${diceHtml(big, 'md')}</span><span class="wev__rolltext"></span></div>` : rolled ? `<div class="wev__roll">${dieHtml(out.die)}<span class="wev__rolltext"></span></div>` : ''}
         <div class="wev__fx ${out.effectText ? '' : 'wev__fx--none'}" ${rolled ? 'hidden' : ''}>${out.effectText ? fxHtml(out.effectText) : 'Nothing changes.'}</div>
-        ${out.ignoredText ? `<div ${rolled ? 'hidden' : ''}>${skipNote(replies[i].ignoredBy, out.ignoredText, 'shrugged off')}</div>` : ''}
+        ${out.ignoredText ? `<div ${rolled ? 'hidden' : ''}>${skipNote(said.ignoredBy, out.ignoredText, 'shrugged off')}</div>` : ''}
         ${fact ? `<div class="wev__fact" ${rolled ? 'hidden' : ''}><span class="wev__factlabel">${icon('info')} Did you know?</span><p>${fact.text}</p><small>${fact.source}</small></div>` : ''}
         <button class="wev__reply wev__reply--go" data-close data-sound="close" ${rolled ? 'hidden' : ''}>${closeLabel}</button>
       </div>`;
@@ -319,41 +331,13 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
     }
     app.querySelector('[data-close]')?.focus();
   }
-  // Beside the watch: your reply, the result and the fact go in the panel; the
-  // watch shows the roll (when there is one) and the button back.
-  async function afterSide(i, out) {
-    const fact = out.fact ? factOf(out.fact) : null;
-    const big = out.roll?.sides ? out.roll : null;
-    const rolled = big || (out.die !== null && out.die !== undefined);
-    app.innerHTML = `
-      <div class="wev wev--after wev--side">
-        ${big ? `<div class="wev__roll wev__roll--big"><span class="wev__dice">${diceHtml(big, 'md')}</span></div>` : rolled ? `<div class="wev__roll">${dieHtml(out.die)}</div>` : ''}
-        <button class="wev__reply wev__reply--go" data-close data-sound="close" ${rolled ? 'hidden' : ''}>${closeLabel}</button>
-      </div>`;
-    const rollText = rolled ? (out.rollText || (out.success ? `Rolled a ${out.die}.` : `Rolled a ${out.die}. No luck.`)) : '';
-    if (rolled) {
-      const roll = app.querySelector('.wev__roll');
-      if (big) await new Promise((done) => rollDice(roll.querySelector('.wev__dice'), done, 900));
-      else await spin(roll.querySelector('.die'), out.die);
-      if (closed) return;
-      app.querySelector('[data-close]').hidden = false;
-    }
-    sideAfter({
-      you: replies[i].label,
-      rollText,
-      fxHtml: out.effectText ? fxHtml(out.effectText) : '',
-      skipHtml: out.ignoredText ? skipNote(replies[i].ignoredBy, out.ignoredText, 'shrugged off') : '',
-      fact,
-    });
-    app.querySelector('[data-close]')?.focus();
-  }
 
   app.addEventListener('click', onClick);
 
   function finish() {
     closed = true;
     inEvent = false;
-    if (side) closeSide();
+    if (conversation) closeSide();
     app.removeEventListener('click', onClick);
     el.classList.remove('is-event', 'is-buzzing');
     document.body.classList.remove('has-event');

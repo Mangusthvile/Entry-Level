@@ -12,3 +12,4 @@
 .sc-v { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); }
 .sc-v b { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 13px; }
 .sc-v span { flex: 1; font-weight: 600; }
+.sc-card--decided .sc-v { border-top: 0; }

@@ -1,26 +1,32 @@
 /*
-  Messages beside the watch (Version 1.7, after review; the user's idea from a
-  messaging-app picture). For anything bigger than a one-line notice, the
-  conversation opens in a panel beside the watch, and the watch keeps only
-  your choices:
-    - an event with two or more replies (college, the city, an activity's
-      message from the keeper): who it is from and the event's name on top,
-      what they say as text messages, then your reply, the result and the fact;
-    - the Skills and Inventory apps: the skill or item you pick opens beside
-      the watch.
+  Panels beside the watch (Version 1.7, after review).
 
-  Three numbered versions to compare (the Showcase on the title screen, or the
-  "Messages 1 2 3" switch over an event):
-    1 Thread   a chat to the right of the watch: bubbles, yours on the right (Inter)
-    2 Cards    stacked message cards to the left, coloured by the kind of event (Fredoka)
-    3 Script   two panels around the watch: who it is on the left, a transcript
-               on the right (JetBrains Mono)
+  Three uses:
+    1. CONVERSATIONS (rare events where a reply leads to more messages and another
+       choice, data/events.js `next`). The messages open beside the watch as
+       cards; the watch keeps only your replies, and at the end shows what
+       happened and the fact. Ordinary events stay on the watch.
+       Five card versions to compare ("Messages 1 to 5" over a conversation,
+       and the Showcase on the title screen):
+         1 Stack     gradient cards stacked, watch on the right (Fredoka)
+         2 Deck      the newest message as one big card, older ones as tabs behind it (Inter)
+         3 Timeline  cards on both sides of a line, theirs left, yours right (Inter, mono times)
+         4 Notes     notes pinned to a board, slightly turned (Fredoka)
+         5 Inbox     a mail thread: one row card per message, replies indented (Inter)
+       Old cards fold to one line when the panel runs out of room, so the
+       top is never cut off.
+    2. SKILLS and INVENTORY: the skill or item you pick, on a card beside the
+       watch (watch in the middle, the Thread colours; picked by the user).
+    3. The RULEBOOK in a run (the watch's Dictionary app): one page of the book
+       beside the watch; the index is on the watch.
 
-  Use (src/ui/watch.js and src/ui/watchApps.js call these):
-    sideOn()                  is a side version active (always, until one is picked)
-    openSide(convo)           show the panel; convo = { who, title, kind, tags, portrait, lines }
-    sideAfter(after)          add your reply and what happened: { you, rollText, fxHtml, skipHtml, fact }
-    showSideCard(html, kind)  the Skills or Inventory panel (kind: 'skill' | 'item')
+  Use:
+    openConversation(c)       c = { who, title, kind, portrait, icon, lead }; resolves when its lines have arrived
+    conversationSay(text)     your reply joins the conversation
+    conversationMore(lead)    their next messages (resolves when they have arrived)
+    drawConversation(c, items)  all of it at once, no typing (for measuring)
+    showSideCard(card)        Skills / Inventory: { kind, title, sub, iconName, art, body }
+    showBookPage(page)        the Rulebook: { section, sections, title, sub, iconName, chips, blocks }
     closeSide()
   Styles: src/styles/side.css.
 */
@@ -33,24 +39,25 @@ import { state } from '../state.js';
 const h = escapeHtml;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export const SIDE_LAYOUTS = { 1: 'Thread', 2: 'Cards', 3: 'Script' };
+export const CONVO_LAYOUTS = { 1: 'Stack', 2: 'Deck', 3: 'Timeline', 4: 'Notes', 5: 'Inbox' };
 let style = 1;
-export const sideStyle = () => style;
-export function setSideStyle(n) {
+export const convoStyle = () => style;
+export function setConvoStyle(n) {
   style = n;
-  document.body.classList.remove('side-v1', 'side-v2', 'side-v3');
-  if (document.body.classList.contains('has-side')) document.body.classList.add(`side-v${n}`);
+  if (mode === 'convo') setBodyMode();
 }
-export const sideOn = () => true;
 
-const KIND_NAMES = { emergency: 'Emergency', consequence: 'Because of you', opportunity: 'Opportunity', activity: 'Right now', random: 'Message', recurring: 'Every round', place: 'At the counter' };
+const KIND_NAMES = { emergency: 'Emergency', consequence: 'Because of you', opportunity: 'Opportunity', random: 'Conversation', place: 'At the counter' };
 
-let box = null; // the panel(s)
-let picker = null;
-let convo = null; // what is showing, so the switch can redraw it
-let after = null;
+let box = null; // the panel layer
+let picker = null; // "Messages 1 to 5"
+let mode = null; // 'convo' | 'card' | 'book'
+let convo = null; // { who, title, kind, portrait, icon }
+let items = []; // the conversation so far: [{ from: 'them' | 'you', text }]
+let typingNow = false;
 let card = null;
-let typing = 0; // a newer conversation cancels the typing of an older one
+let page = null;
+let run = 0; // a newer conversation stops the typing of an older one
 
 function ensure() {
   if (box) return box;
@@ -61,176 +68,296 @@ function ensure() {
   return box;
 }
 
-// "Why didn't you join us? We all missed you." -> two messages.
-export function splitLines(text) {
-  // A message that is one quote ("You did well. What next?") is said as it is: drop the quotes.
-  let s = String(text).trim();
-  if (/^"[^"]*"$/.test(s)) s = s.slice(1, -1);
-  // Split after . ! or ? (and a closing quote) where the next sentence starts.
-  return s.split(/(?<=[.!?]["”']?)\s+(?=["“A-Z0-9])/).map((x) => x.trim()).filter(Boolean);
-}
-
-const avatarOf = (c) => (c.portrait ? avatarHtml(c.portrait, 'sd-av sd-av--img') : `<span class="sd-av">${icon(c.icon ?? 'user')}</span>`);
-const youAvatar = () => avatarHtml(state.character.avatar, 'sd-av sd-av--img');
-const kindName = (c) => KIND_NAMES[c.kind] ?? 'Message';
-
-// ---------------------------------------------------------------- the three versions
-
-function thread(c, a, shown) {
-  const msgs = c.lines.slice(0, shown).map((l) => `<div class="s1-msg"><p>${h(l)}</p></div>`).join('');
-  const more = shown < c.lines.length ? '<div class="s1-msg s1-msg--typing"><p><i></i><i></i><i></i></p></div>' : '';
-  return `
-    <section class="s1">
-      <header class="s1__head">${avatarOf(c)}<div><b>${h(c.who)}</b><small>${h(c.title)}</small></div><span class="s1__kind">${h(kindName(c))}</span></header>
-      <div class="s1__thread">
-        <span class="s1__time">now</span>
-        ${msgs}${more}
-        ${a ? `<div class="s1-msg s1-msg--you"><p>${h(a.you)}</p></div>
-          ${a.rollText ? `<div class="s1__note">${icon('dices')} ${h(a.rollText)}</div>` : ''}
-          <div class="s1__fx">${a.fxHtml || '<span class="wfx">Nothing changes.</span>'}</div>${a.skipHtml ?? ''}
-          ${a.fact ? `<div class="s1__fact"><b>${icon('info')} Did you know?</b><p>${a.fact.text}</p><small>${h(a.fact.source)}</small></div>` : ''}` : ''}
-      </div>
-      <footer class="s1__foot">${icon('chevron-left')} ${a ? 'Back on your watch' : 'Reply on your watch'}</footer>
-    </section>`;
-}
-
-function cards(c, a, shown) {
-  const msgs = c.lines.slice(0, shown).map((l, i) => `
-    <article class="s2-card"><header>${i === 0 ? 'New message' : 'And then'}</header>
-      <div class="s2-card__row">${avatarOf(c)}<div><b>${h(c.who)}</b><p>${h(l)}</p></div></div></article>`).join('');
-  return `
-    <section class="s2 s2--${h(c.kind ?? 'random')}">
-      <header class="s2__head"><h2>${h(c.title)}</h2><span>${h(kindName(c))}</span></header>
-      <div class="s2__stack">
-        ${msgs}
-        ${shown < c.lines.length ? '<article class="s2-card s2-card--typing"><header>typing…</header></article>' : ''}
-        ${a ? `<article class="s2-card s2-card--you"><header>You</header><div class="s2-card__row">${youAvatar()}<div><b>${h(state.character.name)}</b><p>${h(a.you)}</p></div></div></article>
-          <article class="s2-card s2-card--result"><header>${a.rollText ? h(a.rollText) : 'What happened'}</header><div class="s2-card__fx">${a.fxHtml || '<span class="wfx">Nothing changes.</span>'}${a.skipHtml ?? ''}</div></article>
-          ${a.fact ? `<article class="s2-card s2-card--fact"><header>${icon('info')} Did you know?</header><p>${a.fact.text}</p><small>${h(a.fact.source)}</small></article>` : ''}` : ''}
-      </div>
-      <footer class="s2__foot">${a ? 'Back on your watch' : 'Reply on your watch'} ${icon('chevron-right')}</footer>
-    </section>`;
-}
-
-function script(c, a, shown) {
-  const name = c.who.split(',')[0].toUpperCase();
-  const lines = c.lines.slice(0, shown).map((l) => `<p><b>${h(name)}</b><span>${h(l)}</span></p>`).join('');
-  return `
-    <section class="s3 s3--who">
-      ${c.portrait ? avatarHtml(c.portrait, 's3__big') : `<span class="s3__big s3__big--icon">${icon(c.icon ?? 'user')}</span>`}
-      <b class="s3__name">${h(c.who)}</b>
-      <span class="s3__kind">${h(kindName(c))}</span>
-      <h2 class="s3__title">${h(c.title)}</h2>
-      ${c.tags?.length ? `<small class="s3__tags">About: ${c.tags.map(h).join(', ')}</small>` : ''}
-    </section>
-    <section class="s3 s3--script">
-      <header>Transcript</header>
-      <div class="s3__lines">
-        ${lines}${shown < c.lines.length ? '<p class="s3__typing"><b>…</b></p>' : ''}
-        ${a ? `<p class="s3__you"><b>YOU</b><span>${h(a.you)}</span></p>
-          ${a.rollText ? `<p class="s3__stage">[${h(a.rollText)}]</p>` : ''}
-          <div class="s3__fx">${a.fxHtml || '<span class="wfx">Nothing changes.</span>'}${a.skipHtml ?? ''}</div>
-          ${a.fact ? `<div class="s3__fact"><b>// Did you know?</b><p>${a.fact.text}</p><small>${h(a.fact.source)}</small></div>` : '' }` : ''}
-      </div>
-      <footer>${a ? '◂ back on your watch' : '◂ reply on your watch'}</footer>
-    </section>`;
-}
-
-const VERSIONS = { 1: thread, 2: cards, 3: script };
-
-function draw(shown) {
-  ensure();
-  box.className = `side side--v${style}`;
-  box.innerHTML = card ? cardHtml(card) : VERSIONS[style](convo, after, shown);
-  const scroller = box.querySelector('.s1__thread, .s2__stack, .s3__lines');
-  if (scroller) scroller.scrollTop = scroller.scrollHeight; // newest at the bottom (it never needs a scroll bar)
-}
-
-// ---------------------------------------------------------------- opening and closing
-
-function showBox() {
-  ensure();
-  box.hidden = false;
-  document.body.classList.add('has-side', `side-v${style}`);
-  showPicker();
+// Where the watch goes depends on what is open beside it (src/styles/side.css).
+function setBodyMode() {
+  const b = document.body.classList;
+  [...b].filter((c) => c.startsWith('side-')).forEach((c) => b.remove(c));
+  b.add('has-side', mode === 'convo' ? `side-c${style}` : mode === 'card' ? 'side-apps' : 'side-book');
 }
 
 /*
-  Open a conversation. Its lines arrive one by one, like text messages.
-  Resolves when they have all arrived (the watch's replies wait for it).
+  A lead line as text messages. What someone SAYS (in quotes) is one message,
+  without its quote marks; the words around it are split into sentences.
+    'Your phone rings. "Hi! Got a minute?"'  ->  ['Your phone rings.', 'Hi! Got a minute?']
 */
-export async function openSide(c) {
-  convo = { ...c, lines: c.lines?.length ? c.lines : splitLines(c.lead ?? '') };
-  after = null;
-  card = null;
-  const me = ++typing;
-  showBox();
-  // Each line: a moment of "typing", then the message.
-  for (let shown = 1; shown <= convo.lines.length; shown++) {
-    draw(shown - 1);
-    await wait(shown === 1 ? 250 : 420);
-    if (me !== typing) return;
-    draw(shown);
+export function splitLines(text) {
+  const out = [];
+  const sentences = (s) => s.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).map((x) => x.trim()).filter(Boolean);
+  // A quote counts as something said when it starts a sentence; a quote in the
+  // middle of one ("a \"rockstar ninja\" role") stays part of it.
+  let carry = '';
+  for (const part of String(text).split(/("[^"]*")/)) {
+    if (!part) continue;
+    const said = /^"[^"]*"$/.test(part) && !carry.trim() ? true : /^"[^"]*"$/.test(part) && /[.!?]\s*$/.test(carry);
+    if (said) {
+      out.push(...sentences(carry.trim()));
+      carry = '';
+      out.push(part.slice(1, -1).trim());
+    } else carry += part;
   }
+  out.push(...sentences(carry.trim()));
+  return out.filter((x) => /[A-Za-z0-9]/.test(x));
 }
 
-export function sideAfter(a) {
-  after = a;
-  typing++;
-  if (convo) draw(convo.lines.length);
+const theirAvatar = () => (convo.portrait ? avatarHtml(convo.portrait, 'sd-av sd-av--img') : `<span class="sd-av">${icon(convo.icon ?? 'user')}</span>`);
+const yourAvatar = () => avatarHtml(state.character.avatar, 'sd-av sd-av--img');
+const kindName = () => KIND_NAMES[convo.kind] ?? 'Conversation';
+const whoOf = (it) => (it.from === 'you' ? state.character.name : convo.who.split(',')[0]);
+
+// ---------------------------------------------------------------- the five conversation versions
+
+// 1 Stack: gradient cards one under the other.
+function stackHtml() {
+  let firstThem = true;
+  const cards = items.map((it) => {
+    const head = it.from === 'you' ? 'You' : firstThem ? 'New message' : 'And then';
+    if (it.from === 'them') firstThem = false;
+    return `<article class="c1-card ${it.from === 'you' ? 'c1-card--you' : ''}" data-fold><header>${head}</header>
+      <div class="c1-card__row">${it.from === 'you' ? yourAvatar() : theirAvatar()}<div><b>${h(whoOf(it))}</b><p>${h(it.text)}</p></div></div></article>`;
+  }).join('');
+  return `
+    <section class="c1 c1--${h(convo.kind ?? 'random')}">
+      <header class="c1__head"><h2>${h(convo.title)}</h2><span>${h(kindName())}</span></header>
+      <div class="c1__stack" data-room>${cards}${typingNow ? '<article class="c1-card c1-card--typing"><header>typing…</header></article>' : ''}</div>
+    </section>`;
 }
 
-// The Skills or Inventory panel: a ready-made card ({ kind, title, sub, iconName, art, body }).
-export function showSideCard(c) {
-  card = c;
-  convo = null;
-  typing++;
-  showBox();
-  draw(0);
+// 2 Deck: the newest message big in front; the older ones as tabs above it.
+function deckHtml() {
+  const last = items.at(-1);
+  const older = items.slice(0, -1);
+  return `
+    <section class="c2">
+      <header class="c2__head">${theirAvatar()}<div><small>${h(kindName())}</small><b>${h(convo.who)}</b></div><span class="c2__count">${items.length}</span></header>
+      <div class="c2__deck" data-room>
+        ${older.map((it) => `<div class="c2-tab ${it.from === 'you' ? 'c2-tab--you' : ''}" data-fold><b>${h(whoOf(it))}</b><span>${h(it.text)}</span></div>`).join('')}
+        ${last ? `<article class="c2-front ${last.from === 'you' ? 'c2-front--you' : ''}">
+          <header>${last.from === 'you' ? yourAvatar() : theirAvatar()}<b>${h(whoOf(last))}</b><small>${h(convo.title)}</small></header>
+          <p>${h(last.text)}</p>
+          ${typingNow ? '<footer class="c2-typing"><i></i><i></i><i></i></footer>' : ''}
+        </article>` : typingNow ? '<article class="c2-front"><footer class="c2-typing"><i></i><i></i><i></i></footer></article>' : ''}
+      </div>
+    </section>`;
 }
+
+// 3 Timeline: a line down the middle; their cards on the left, yours on the right.
+function timelineHtml() {
+  const at = (i) => `${String(9 + Math.floor(i / 2)).padStart(2, '0')}:${String((i * 7) % 60).padStart(2, '0')}`;
+  return `
+    <section class="c3">
+      <header class="c3__head">${theirAvatar()}<div><b>${h(convo.who)}</b><small>${h(convo.title)} · ${h(kindName())}</small></div></header>
+      <div class="c3__line" data-room>
+        ${items.map((it, i) => `
+          <div class="c3-row c3-row--${it.from}" data-fold>
+            <span class="c3-dot">${icon(it.from === 'you' ? 'message-circle' : 'user')}</span>
+            <article class="c3-card"><small>${at(i)}</small><p>${h(it.text)}</p></article>
+          </div>`).join('')}
+        ${typingNow ? '<div class="c3-row c3-row--them"><span class="c3-dot c3-dot--typing">…</span></div>' : ''}
+      </div>
+    </section>`;
+}
+
+// 4 Notes: notes pinned to a board, theirs pale, yours yellow, each turned a little.
+function notesHtml() {
+  const turn = [-2.2, 1.6, -1.1, 2.4, -1.8, 1.2, -0.8, 2];
+  return `
+    <section class="c4">
+      <header class="c4__head"><h2>${h(convo.title)}</h2><small>${h(convo.who)} · ${h(kindName())}</small></header>
+      <div class="c4__board" data-room>
+        ${items.map((it, i) => `
+          <article class="c4-note c4-note--${it.from}" style="--r:${turn[i % turn.length]}deg" data-fold>
+            <i class="c4-pin"></i><b>${h(whoOf(it))}</b><p>${h(it.text)}</p>
+          </article>`).join('')}
+        ${typingNow ? '<article class="c4-note c4-note--them c4-note--typing" style="--r:1deg"><i class="c4-pin"></i><p>…</p></article>' : ''}
+      </div>
+    </section>`;
+}
+
+// 5 Inbox: a mail thread, one row card per message, replies indented.
+function inboxHtml() {
+  return `
+    <section class="c5">
+      <header class="c5__head">${icon('mail')}<div><small>Inbox · ${h(kindName())}</small><b>${h(convo.title)}</b></div><span>${items.length} in thread</span></header>
+      <div class="c5__thread" data-room>
+        ${items.map((it, i) => `
+          <article class="c5-mail ${it.from === 'you' ? 'c5-mail--you' : ''}" data-fold>
+            ${it.from === 'you' ? yourAvatar() : theirAvatar()}
+            <div><header><b>${h(whoOf(it))}</b><small>${it.from === 'you' ? `Re: ${h(convo.title)}` : i === 0 ? h(convo.title) : 'Follow-up'}</small></header><p>${h(it.text)}</p></div>
+          </article>`).join('')}
+        ${typingNow ? '<article class="c5-mail c5-mail--typing"><span class="sd-av">…</span><div><p>writing…</p></div></article>' : ''}
+      </div>
+    </section>`;
+}
+
+const CONVO_VERSIONS = { 1: stackHtml, 2: deckHtml, 3: timelineHtml, 4: notesHtml, 5: inboxHtml };
+
+// ---------------------------------------------------------------- Skills / Inventory card, and the book page
 
 function cardHtml(c) {
   const pic = c.art ?? `<span class="sd-card__ico">${icon(c.iconName ?? 'sparkles')}</span>`;
   return `
-    <section class="sd-card sd-card--${style} sd-card--${c.kind}">
+    <section class="sd-card sd-card--${c.kind}">
       <header>${pic}<div><small>${h(c.sub)}</small><b>${h(c.title)}</b></div></header>
-      <div class="sd-card__body">${c.body}</div>
-      <footer>${style === 2 ? `On your watch ${icon('chevron-right')}` : `${icon('chevron-left')} On your watch`}</footer>
+      <div class="sd-card__body" data-room>${c.body}</div>
     </section>`;
 }
 
+function bookHtml(p) {
+  return `
+    <section class="bk">
+      <nav class="bk__marks">${p.sections.map((s) => `<span class="bk__mark ${s.id === p.section ? 'is-on' : ''}">${icon(s.icon)}${h(s.name)}</span>`).join('')}</nav>
+      <article class="bk__page" data-room>
+        <header class="bk__head">${icon(p.iconName ?? 'book-a', 'icon--xl')}<div><small>${h(p.sub)}</small><h3>${h(p.title)}</h3></div></header>
+        ${p.chips?.length ? `<div class="bk__chips">${p.chips.map((c) => `<span class="chip">${h(c)}</span>`).join('')}</div>` : ''}
+        ${p.blocks.map((b) => `<section class="bk__block">${b.h ? `<h4>${h(b.h)}</h4>` : ''}${b.lines.length > 1 ? `<ul>${b.lines.map((l) => `<li>${h(l)}</li>`).join('')}</ul>` : `<p>${h(b.lines[0] ?? '')}</p>`}</section>`).join('')}
+      </article>
+      <footer class="bk__foot">${icon('chevron-left')} Pick a page on your watch</footer>
+    </section>`;
+}
+
+// ---------------------------------------------------------------- drawing
+
+function draw() {
+  if (!mode) return;
+  ensure();
+  box.hidden = false;
+  box.className = `side side--${mode}`;
+  box.innerHTML = mode === 'convo' ? CONVO_VERSIONS[style]() : mode === 'card' ? cardHtml(card) : bookHtml(page);
+  fit();
+}
+
+// Nothing is cut off: while the panel runs out of room, fold the oldest card
+// to one line; then (the book, a long card) make the text a little smaller.
+function fit() {
+  const room = box.querySelector('[data-room]');
+  if (!room) return;
+  const over = () => room.scrollHeight > room.clientHeight + 1;
+  const folds = [...room.querySelectorAll('[data-fold]')];
+  // 1. Fold the oldest cards to one line (the newest two stay whole).
+  for (let i = 0; over() && i < folds.length - 2; i++) folds[i].classList.add('is-folded');
+  // 2. Still too much: tuck the oldest away behind an "earlier" note.
+  let gone = 0;
+  for (let i = 0; over() && i < folds.length - 2; i++) {
+    folds[i].hidden = true;
+    gone += 1;
+  }
+  if (gone) {
+    const note = document.createElement('div');
+    note.className = 'sd-earlier';
+    note.textContent = `${gone} earlier message${gone > 1 ? 's' : ''}`;
+    room.prepend(note);
+    for (let i = gone; over() && i < folds.length - 1; i++) { folds[i].hidden = true; note.textContent = `${i + 1} earlier messages`; }
+  }
+  // 3. The book or a long card: a little smaller text.
+  for (let size = 14; over() && size > 10.5; size -= 0.5) room.style.fontSize = `${size}px`;
+}
+
+function showPicker() {
+  if (picker) return drawPicker();
+  picker = document.createElement('div');
+  picker.className = 'wev-pick';
+  picker.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cv]');
+    if (!b) return;
+    setConvoStyle(Number(b.dataset.cv));
+    drawPicker();
+    draw();
+  });
+  document.body.append(picker);
+  drawPicker();
+}
+function drawPicker() {
+  picker.innerHTML = `<span>Messages</span>${Object.entries(CONVO_LAYOUTS)
+    .map(([n, name]) => `<button data-cv="${n}" class="${Number(n) === style ? 'is-on' : ''}" data-tip="${name}">${n}</button>`)
+    .join('')}<em>${CONVO_LAYOUTS[style]}</em>`;
+}
+
+// ---------------------------------------------------------------- conversations
+
+// Their lines arrive one by one, each after a moment of "typing".
+async function arrive(lead) {
+  const me = run;
+  for (const line of splitLines(lead)) {
+    typingNow = true;
+    draw();
+    await wait(items.length ? 480 : 260);
+    if (me !== run) return;
+    typingNow = false;
+    items.push({ from: 'them', text: line });
+    draw();
+  }
+}
+
+export function openConversation(c) {
+  run++;
+  mode = 'convo';
+  convo = c;
+  items = [];
+  typingNow = false;
+  setBodyMode();
+  showPicker();
+  return arrive(c.lead);
+}
+
+export function conversationSay(text) {
+  items.push({ from: 'you', text });
+  draw();
+}
+
+export const conversationMore = (lead) => arrive(lead);
+
+// A whole conversation at once, with no typing (for measuring that every
+// version fits: items = [{ from: 'them' | 'you', text }]).
+export function drawConversation(c, all) {
+  run++;
+  mode = 'convo';
+  convo = c;
+  items = all;
+  typingNow = false;
+  setBodyMode();
+  draw();
+  const room = box.querySelector('[data-room]');
+  const panel = box.firstElementChild.getBoundingClientRect();
+  return {
+    cut: room.scrollHeight - room.clientHeight,
+    outside: panel.left < 0 || panel.top < 0 || panel.right > window.innerWidth || panel.bottom > window.innerHeight,
+    tucked: room.querySelectorAll('[hidden]').length,
+  };
+}
+
+// ---------------------------------------------------------------- the apps
+
+export function showSideCard(c) {
+  run++;
+  mode = 'card';
+  card = c;
+  setBodyMode();
+  picker?.remove();
+  picker = null;
+  draw();
+}
+
+export function showBookPage(p) {
+  run++;
+  mode = 'book';
+  page = p;
+  setBodyMode();
+  draw();
+}
+
 export function closeSide() {
-  typing++;
+  run++;
+  mode = null;
   convo = null;
-  after = null;
+  items = [];
   card = null;
+  page = null;
   if (box) {
     box.hidden = true;
     box.innerHTML = '';
   }
   picker?.remove();
   picker = null;
-  document.body.classList.remove('has-side', 'side-v1', 'side-v2', 'side-v3');
-}
-
-// "Messages 1 2 3" at the top of the screen while a panel is open (until the user picks one).
-function showPicker() {
-  if (!picker) {
-    picker = document.createElement('div');
-    picker.className = 'wev-pick';
-    picker.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-sv]');
-      if (!b) return;
-      setSideStyle(Number(b.dataset.sv));
-      drawPicker();
-      if (convo || card) draw(convo ? convo.lines.length : 0);
-    });
-    document.body.append(picker);
-  }
-  drawPicker();
-}
-function drawPicker() {
-  picker.innerHTML = `<span>Messages</span>${Object.entries(SIDE_LAYOUTS)
-    .map(([n, name]) => `<button data-sv="${n}" class="${Number(n) === style ? 'is-on' : ''}" data-tip="${name}">${n}</button>`)
-    .join('')}<em>${SIDE_LAYOUTS[style]}</em>`;
+  const b = document.body.classList;
+  [...b].filter((c) => c === 'has-side' || c.startsWith('side-')).forEach((c) => b.remove(c));
 }

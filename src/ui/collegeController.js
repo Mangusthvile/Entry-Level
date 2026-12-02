@@ -26,7 +26,7 @@ import * as college from '../engine/college.js';
 import { renderWatch, openWatchEvent, dockWatch } from './watch.js';
 import { borrowOffer } from './borrowOffer.js';
 import { rollDice, endWarnings } from './collegeParts.js';
-import { replyViews, resultView, familyText, recurringEvent } from './eventView.js';
+import { eventSession, familyText, recurringEvent } from './eventView.js';
 import { moneyText } from './format.js';
 import { familyHelpLeft } from '../engine/resources.js';
 import { showSkillNotes } from './skillNotes.js';
@@ -65,24 +65,25 @@ export function mountCollege(root, { render, onGraduate, onFailed }) {
     ui.fresh = false;
   }
 
-  // One event on the watch. Calls done(result of choose) when it is closed.
+  // One event on the watch (a conversation goes on over several replies).
+  // Calls done(the engine's answer to the last reply) when it is closed.
   function showEvent(ev, { act = null, choose, closeLabel, done }) {
     busy = true;
-    const { shown, replies } = replyViews(s, ev, act);
-    let out = null;
+    const go = eventSession(s, ev, choose, act);
     closeEvent = openWatchEvent({
       event: ev,
-      replies,
+      replies: go.replies,
+      conversation: go.conversation,
       closeLabel,
       choose(n) {
-        out = choose(shown[n]);
+        const out = go.choose(n);
         showStats();
-        return resultView(out);
+        return out;
       },
       onClose() {
         closeEvent = null;
         busy = false;
-        done(out);
+        done(go.last);
       },
     });
   }
@@ -115,7 +116,7 @@ export function mountCollege(root, { render, onGraduate, onFailed }) {
       return showEvent(ev, {
         act,
         closeLabel: 'On with it',
-        choose: (i) => college.chooseActivityEvent(s, ev, i, act),
+        choose: (e, i) => college.chooseActivityEvent(s, e, i, act),
         done: (out) => doIt(act, out?.mods ?? {}),
       });
     }
@@ -186,7 +187,7 @@ export function mountCollege(root, { render, onGraduate, onFailed }) {
       if (!ev) return nextYear(billNews);
       showEvent(ev, {
         closeLabel: queue.length ? 'Next' : 'Back to it',
-        choose: (i) => college.chooseEvent(s, ev, i),
+        choose: (e, i) => college.chooseEvent(s, e, i),
         done: next,
       });
     };

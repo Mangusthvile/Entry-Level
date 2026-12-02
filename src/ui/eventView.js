@@ -11,6 +11,7 @@
 
 import { data, byId } from '../data/index.js';
 import { eventChoiceStatus, activityById, gradeLetter } from '../engine/college.js';
+import { isConversation, nextStep } from '../engine/events.js';
 import { formatEffect, moneyText } from './format.js';
 
 // What a reply will do, as shown on its button. A skill or hidden condition is
@@ -31,10 +32,13 @@ export function replyText(st) {
   return text || 'Nothing changes';
 }
 
-// The replies of an event that can be seen (a reply unlocked by a skill you
-// lack isn't drawn). `shown[n]` is the index in ev.choices of reply n.
+// The replies of an event that you can pick. A reply you can't pick isn't
+// drawn at all (the user, Version 1.7: "if you can't choose an option it
+// shouldn't be visible"): one a skill or item you lack would unlock, one a
+// hidden condition closes, one you can't afford or haven't the attribute for.
+// `shown[n]` is the index in ev.choices of reply n.
 export function replyViews(s, ev, act = null) {
-  const shown = ev.choices.map((_, i) => i).filter((i) => eventChoiceStatus(s, ev, i, act).shown);
+  const shown = ev.choices.map((_, i) => i).filter((i) => eventChoiceStatus(s, ev, i, act).ok);
   const replies = shown.map((i) => {
     const st = eventChoiceStatus(s, ev, i, act);
     return {
@@ -79,6 +83,44 @@ export function resultView(out) {
     ignoredText: formatEffect(out.ignored),
     fact: out.fact,
   };
+}
+
+/*
+  One event on the watch, from its first message to its last (Version 1.7): an
+  ordinary event has one choice; a conversation goes on while a reply has a
+  `next` step. resolve(stepEvent, index) runs the engine (college.chooseEvent,
+  career.chooseCareerEvent...) and returns its answer.
+    const go = eventSession(s, ev, (e, i) => college.chooseEvent(s, e, i));
+    openWatchEvent({ event: ev, replies: go.replies, conversation: go.conversation, choose: go.choose });
+  go.last is the engine's answer to the last reply (for done()).
+  What earlier steps changed is added up with the last step's "what happened".
+*/
+export function eventSession(s, first, resolve, act = null) {
+  let ev = first;
+  let view = replyViews(s, ev, act);
+  const before = {}; // what earlier steps changed, added up: { charisma: 1 }
+  const go = {
+    conversation: isConversation(first),
+    replies: view.replies,
+    last: null,
+    choose(n) {
+      const i = view.shown[n];
+      const out = resolve(ev, i);
+      go.last = out;
+      const next = out.success ? nextStep(ev, ev.choices[i]) : null;
+      if (next) {
+        for (const [k, v] of Object.entries(out.effect ?? {})) before[k] = (before[k] ?? 0) + v;
+        ev = next;
+        view = replyViews(s, ev, act);
+        return { next: { lead: ev.lead, replies: view.replies } };
+      }
+      // The whole conversation's changes, added up (Charisma +1 then +2 is Charisma +3).
+      const all = { ...before };
+      for (const [k, v] of Object.entries(out.effect ?? {})) all[k] = (all[k] ?? 0) + v;
+      return resultView({ ...out, effect: all });
+    },
+  };
+  return go;
 }
 
 // A recurring event's sentence, with its numbers filled in (money in $100s).

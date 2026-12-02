@@ -877,7 +877,7 @@ check('Every id is unique within its list', [
   // Every part a `when` rule can have (src/engine/events.js), and the rest of an event.
   const WHEN_KEYS = new Set(['needs', 'below', 'years', 'rounds', 'employed', 'finance', 'hasSkill', 'lacksSkill', 'hasHidden', 'lacksHidden', 'hasItem', 'lacksItem', 'lostSkill', 'didThisYear', 'didThisRound', 'category', 'activities', 'weight', 'weightPer', 'places']);
   const EVENT_KEYS = new Set(['id', 'name', 'sender', 'lead', 'type', 'tags', 'when', 'choices', 'fact']);
-  const CHOICE_KEYS = new Set(['label', 'effect', 'roll', 'skill', 'loseSkill', 'project', 'item', 'gradeBoost', 'needsSkill', 'needsItem', 'needs', 'blockedBy', 'blockedText', 'addsHidden', 'clearsHidden', 'tally', 'failTally', 'time', 'rollBonus']);
+  const CHOICE_KEYS = new Set(['label', 'effect', 'roll', 'skill', 'loseSkill', 'project', 'item', 'gradeBoost', 'needsSkill', 'needsItem', 'needs', 'blockedBy', 'blockedText', 'addsHidden', 'clearsHidden', 'tally', 'failTally', 'time', 'rollBonus', 'next']);
   const list = (x) => (x === undefined ? [] : Array.isArray(x) ? x : [x]);
   const QUALITIES = ['poor', 'satisfactory', 'good', 'excellent'];
   const placeIds = ids(data.places);
@@ -892,9 +892,21 @@ check('Every id is unique within its list', [
     for (const field of ['name', 'sender', 'lead']) if (!e[field]) p.push(`${e.id}: no ${field}`);
     p.push(...badKeys(e, EVENT_KEYS, e.id));
     if (prepIds.has(e.id)) p.push(`${e.id}: an event can't share its id with a city activity (the career log mixes them)`);
-    // 2 to 4 replies, and at least 2 that anyone can see (not unlocked by a skill or an item).
-    const plain = e.choices.filter((c) => !c.needsItem && !c.needsSkill).length;
-    if (plain < 2 || e.choices.length > 4) p.push(`${e.id}: needs 2 to 4 replies, 2 of them shown to everyone`);
+    // Every step of the event: its first message, and in a conversation (Version 1.7)
+    // each `next` that a reply leads to. Each step is checked like an event of its own.
+    const steps = [];
+    const walk = (choices, depth) => {
+      steps.push({ choices, depth });
+      for (const c of choices) if (c.next) walk(c.next.choices ?? [], depth + 1);
+    };
+    walk(e.choices, 1);
+    for (const st of steps) {
+      // 2 to 4 replies, and at least 2 that anyone can see (not unlocked by a skill or an item).
+      const plain = st.choices.filter((c) => !c.needsItem && !c.needsSkill).length;
+      if (plain < 2 || st.choices.length > 4) p.push(`${e.id}${st.depth > 1 ? ` (step ${st.depth})` : ''}: needs 2 to 4 replies, 2 of them shown to everyone`);
+    }
+    if (steps.length > 1 && kind === 'activity') p.push(`${e.id}: a conversation can't happen inside an activity`);
+    if (steps.some((st) => st.depth > 3)) p.push(`${e.id}: a conversation is at most 3 steps`);
 
     // Its types and tags.
     for (const x of types(e)) if (!data.eventTypes.includes(x)) p.push(`${e.id}: type "${x}" isn't one of ${data.eventTypes.join(', ')}`);
@@ -936,9 +948,12 @@ check('Every id is unique within its list', [
     if (kind === 'activity' && !w.category && !w.activities) p.push(`${e.id}: an activity event should say which category or activities it belongs to`);
     if (kind !== 'activity' && (w.category || w.activities)) p.push(`${e.id}: only activity events can use category or activities`);
 
-    // The replies.
-    for (const c of e.choices) {
+    // The replies, of every step.
+    for (const c of steps.flatMap((st) => st.choices)) {
       const at = `${e.id} "${c.label}"`;
+      if (c.next && (!c.next.lead || !Array.isArray(c.next.choices))) p.push(`${at}: next needs a lead and choices`);
+      if (c.next && c.roll) p.push(`${at}: a reply that leads on can't have a roll (the roll comes at the end)`);
+      p.push(...badKeys(c.next, new Set(['lead', 'choices']), `${at} next`));
       if (!c.label) p.push(`${e.id}: a reply has no label`);
       if (!c.effect) p.push(`${at}: no effect (use {} for none)`);
       p.push(...badKeys(c, CHOICE_KEYS, at));
@@ -966,7 +981,7 @@ check('Every id is unique within its list', [
     }
     // A player with no money, no Time left and no special skill must still be able to answer.
     const alwaysOpen = (c) => !(c.effect?.money < 0) && !c.time && !c.needsSkill && !c.needsItem && !c.blockedBy && !c.needs;
-    if (!e.choices.some(alwaysOpen)) p.push(`${e.id}: every reply costs money or Time, or can be locked. One reply must always be open.`);
+    for (const st of steps) if (!st.choices.some(alwaysOpen)) p.push(`${e.id}${st.depth > 1 ? ` (step ${st.depth})` : ''}: every reply costs money or Time, or can be locked. One reply must always be open.`);
     useFacts(e.fact ? [e.fact] : [], `${kind} event: ${e.name}`, p);
   }
 
@@ -1933,6 +1948,17 @@ check('Every id is unique within its list', [
     expect('Damaged Reputation: Show Portfolio x0.9', show.parts.some((x) => x.label === 'Damaged Reputation' && Math.abs(x.x - 0.9) < 1e-9), true);
     battle.runToEnd(f);
     expect('...and the log names it the first time', f.log.filter((l) => l.kind === 'hidden' && l.source === 'damagedReputation').length, 1);
+
+    // A conversation (after review): a reply with `next` leads to another step, with its own replies.
+    s = start();
+    const chat = byId(data.collegeEvents, 'groupChat');
+    expect('The Group Chat is a conversation', eventsEngine.isConversation(chat), true);
+    college.chooseEvent(s, chat, 0); // hop on a call: Energy -4
+    const step2 = eventsEngine.nextStep(chat, chat.choices[0]);
+    expect('...its next step has the same id and new replies', `${step2.id},${step2.step},${step2.choices.length}`, 'groupChat,2,3');
+    college.chooseEvent(s, step2, 0); // message Sam: Charisma +1, a friend, a commitment kept
+    expect('...and both replies count', `${s.stats.charisma},${s.counters.friends},${s.tally.kept},${s.college.log.filter((l) => l.id === 'groupChat').length}`, '1,1,1,2');
+    expect('A reply that ends it has no next step', eventsEngine.nextStep(step2, step2.choices[0]), null);
 
     // Event odds: conditions, finance tiers, skills and places.
     s = start();

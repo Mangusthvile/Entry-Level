@@ -2,12 +2,11 @@
   The Game Dictionary on screen (Version 1.2). What it says comes from
   src/ui/dictionaryModel.js; this file draws it.
 
-  It opens two ways, and looks the same both times:
-    - from the title screen, as its own screen (src/screens/dictionary.js)
-    - from the watch's Dictionary app, on top of the game (openDictionary())
+  It opens from the title screen, as its own screen (src/screens/dictionary.js).
+  In a run, the watch's Dictionary app shows it one page at a time beside the
+  watch instead (Version 1.7, src/ui/watchApps.js and src/ui/watchSide.js).
 
   mountDictionary(root, { onClose, start })   draws into root, returns a cleanup function
-  openDictionary({ start })                   the same, as an overlay over the game
     start: { section: 'skills', entry: 'portfolio' }  where to open (optional)
 
   The look is an open book ("Open book", picked in Version 1.2 from three; the
@@ -133,19 +132,4 @@ export function mountDictionary(root, { onClose, start = {}, closeLabel = 'Back'
     root.removeEventListener('input', onInput);
     document.removeEventListener('keydown', onKey);
   };
-}
-
-// Over the game (from the watch's Dictionary app). Returns a function that closes it.
-export function openDictionary({ start, onClose } = {}) {
-  const layer = document.createElement('div');
-  layer.className = 'dict-layer';
-  document.body.append(layer);
-  let cleanup = null;
-  const close = () => {
-    cleanup?.();
-    layer.remove();
-    onClose?.();
-  };
-  cleanup = mountDictionary(layer, { start, onClose: close, closeLabel: 'Back to the game' });
-  return close;
 }

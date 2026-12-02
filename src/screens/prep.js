@@ -31,7 +31,7 @@ import { renderWatch, dockWatch, openWatchEvent } from '../ui/watch.js';
 import { youPanel } from '../ui/youPanel.js';
 import { icon } from '../ui/icons.js';
 import { escapeHtml, formatEffect, moneyText } from '../ui/format.js';
-import { replyViews, resultView, recurringText, recurringEvent, familyText } from '../ui/eventView.js';
+import { eventSession, recurringText, recurringEvent, familyText } from '../ui/eventView.js';
 import { familyHelpLeft } from '../engine/resources.js';
 import { run, ladderOf, goFight } from '../ui/careerController.js';
 import { borrowOffer } from '../ui/borrowOffer.js';
@@ -132,7 +132,7 @@ export const prepScreen = {
     }
 
     // A message on the watch. replies: [{ label, ok, why, effectText, act(i) -> result }]
-    function message(ev, replies, choose, done, closeLabel = 'Back to it') {
+    function message(ev, replies, choose, done, closeLabel = 'Back to it', conversation = false) {
       ui.busy = true;
       // A keeper's message shows their face beside the watch (Version 1.7).
       const keeper = data.places.find((pl) => ev.sender?.startsWith(pl.keeper.name))?.keeper;
@@ -140,6 +140,7 @@ export const prepScreen = {
         event: keeper && !ev.portrait ? { ...ev, portrait: keeper.look } : ev,
         replies,
         closeLabel,
+        conversation,
         choose(i) {
           const out = choose(i);
           showStats();
@@ -195,8 +196,8 @@ export const prepScreen = {
       const next = () => {
         const ev = queue.shift();
         if (!ev) return;
-        const { shown, replies } = replyViews(s, ev);
-        message(ev, replies, (n) => resultView(career.chooseCareerEvent(s, ev, shown[n])), next, queue.length ? 'Next' : 'Back to it');
+        const go = eventSession(s, ev, (e, i) => career.chooseCareerEvent(s, e, i));
+        message(ev, go.replies, (n) => go.choose(n), next, queue.length ? 'Next' : 'Back to it', go.conversation);
       };
       if (queue.length) timer = setTimeout(next, 500);
     }
