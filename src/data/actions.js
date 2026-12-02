@@ -114,6 +114,19 @@ export const ACTIONS = [
     text: 'Stand up and explain it to the room. Every 3rd turn. 3 + 1.2 x Charisma.',
   },
   {
+    // Version 1.9: the one new action, from the Research skill. Discipline now
+    // counts on the attack side too (it was only Stay on Track).
+    id: 'lookItUp',
+    name: 'Look It Up',
+    icon: 'search',
+    skill: 'research',
+    kind: 'attack',
+    type: 'technical',
+    power: { base: 2, per: { knowledge: 0.8, discipline: 1.2 } },
+    every: 3,
+    text: 'Find the paper, the docs, the answer someone already wrote. Every 3rd turn. 2 + 0.8 x Knowledge + 1.2 x Discipline.',
+  },
+  {
     id: 'teammate',
     name: 'Teammate',
     icon: 'users',

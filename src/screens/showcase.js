@@ -123,10 +123,32 @@ function sampleTable() {
   });
 }
 
+// Version 1.9: sample skills for the Skills app ("List", picked in 1.9). "Many"
+// is a strong run (28, every group); "few" an early one. The last three are new (unread).
+const SAMPLE_SKILLS = {
+  many: [
+    'programming', 'quickLearner', 'emotionalIntelligence', 'financialAid', 'effectiveStudying', 'fundamentals', 'teamwork',
+    'portfolio', 'webDevelopment', 'userFeedback', 'aiLiteracy', 'debugging', 'sideHustle', 'productivity', 'versionControl',
+    'healthyRoutine', 'borrowMoney', 'closeFriendship', 'realExperience', 'industryKnowledge', 'publicSpeaking', 'professionalReferral',
+    'prioritization', 'technicalWriting', 'professionalMentor', 'employerRecognition', 'perseverance', 'professionalReputation',
+  ],
+  few: ['programming', 'curiosity', 'creativeProblemSolving', 'portfolio', 'teamwork', 'healthyRoutine'],
+};
+function lendSkills(what) {
+  state.skills = [...SAMPLE_SKILLS[what]];
+  state.unread = state.skills.slice(-3);
+}
+
 // Screen choices waiting for a pick. Nothing is waiting now. A choice looks like:
 //   { id, version, title, about, versions: { 1: 'Name' }, tries: [['what', 'Label']], open(n, what) }
 // open() shows version n; it returns a close function, or nothing when it opens a screen.
 const CHOICES = [];
+
+// Decided in Version 1.9: the Skills app stays a List (Groups and Grid were removed).
+const DECIDED_19 = [
+  ['many', 'Skills: 28 skills'],
+  ['few', 'Skills: 6 skills'],
+];
 
 // Decided in Version 1.8: the Score Report ("Reveal first") and High Scores ("Podium").
 // Each opens for real with a made-up run or table.
@@ -139,7 +161,6 @@ const DECIDED_18 = [
 // Decided already (not a choice): shown here so they are easy to look at.
 const DECIDED = [
   ['conversation', 'Conversation'],
-  ['skills', 'Skills app'],
   ['inventory', 'Inventory app'],
   ['dictionary', 'Rulebook app'],
 ];
@@ -177,13 +198,18 @@ export const showcaseScreen = {
             </section>`).join('') : '<p class="faint">Nothing waiting. Every choice has been picked.</p>'}
           <section class="panel sc-card sc-card--decided">
             <header><small>Decided in Version 1.7</small><h2>Beside the watch</h2></header>
-            <p>A conversation (a rare event with several choices) as a chat beside the watch: take the call, then talk about your best project, to see all three steps. Skills and Inventory: the skill or item on a card. The Rulebook: one page of the book, with its tabs.</p>
+            <p>A conversation (a rare event with several choices) as a chat beside the watch: take the call, then talk about your best project, to see all three steps. Inventory: the item on a card (Skills works the same way, below). The Rulebook: one page of the book, with its tabs.</p>
             <div class="sc-v">${DECIDED.map(([app, label]) => `<button class="btn btn--sm" data-app-try="${app}">${label}</button>`).join('')}</div>
           </section>
           <section class="panel sc-card sc-card--decided">
             <header><small>Decided in Version 1.8</small><h2>Score Report and High Scores</h2></header>
             <p>The Score Report opens the ending: the Score counts up alone in big digits, a tile for college and each round, then your review ("Your Score" opens it again). High Scores: the top three on a podium, the rest under them. Both open here with made-up runs (the sample win plays the new-high-score moment).</p>
             <div class="sc-v">${DECIDED_18.map(([what, label]) => `<button class="btn btn--sm" data-try18="${what}">${label}</button>`).join('')}</div>
+          </section>
+          <section class="panel sc-card sc-card--decided">
+            <header><small>Decided in Version 1.9</small><h2>Skills app</h2></header>
+            <p>With 84 skills, a strong run holds 20 to 30. The Skills app stays one list, newest first, that scrolls (picked over Groups and Grid). The skill you pick opens on the card beside the watch.</p>
+            <div class="sc-v">${DECIDED_19.map(([what, label]) => `<button class="btn btn--sm" data-try19="${what}">${label}</button>`).join('')}</div>
           </section>
         </div>
       </div>`;
@@ -198,6 +224,11 @@ export const showcaseScreen = {
         return;
       }
       if (appTry) return openApps({ app: appTry.dataset.appTry, skill: appTry.dataset.appTry === 'skills' ? 'networking' : null });
+      const t19 = e.target.closest('[data-try19]')?.dataset.try19;
+      if (t19) {
+        lendSkills(t19);
+        return openApps({ app: 'skills' });
+      }
       const t18 = e.target.closest('[data-try18]')?.dataset.try18;
       if (t18 === 'table') return showScreen('highScores', { back: 'showcase', sample: sampleTable() });
       if (t18) return showScreen('ending', { sample: sampleRun(t18 === 'won') });
@@ -211,6 +242,7 @@ export const showcaseScreen = {
     return () => {
       close?.();
       root.removeEventListener('click', onClick);
+
       resetState(); // the samples were only for the Showcase
     };
   },

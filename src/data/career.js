@@ -160,6 +160,13 @@ export const PLACES = [
     needs                 minimum values, as in college: { projects: 1 }
     employed              true = only once you have a job, false = only before
     onlyIfLost            only shown while you have lost this skill; doing it brings it back
+    needsSkill            only shown if you have this skill (Version 1.9: Side Hustle,
+                          Entrepreneurship, Workplace Initiative). Marked with the skill's icon.
+    oncePerRound          true = once a Round (a conditional skill's choice)
+    skillPay              money from this skill's effect.pay instead of `money`:
+                          { base, per: { attribute: n }, max } = base + attribute / n (rounded down)
+    award                 a skill handed out for a result this good or better:
+                          { skill, atLeast } or a list of them (Version 1.9). Never shown.
     choices               replies that change it: { label, time, money, energy, rollBonus, effect }
                           (no choices = one reply, `go`)
 */
@@ -182,13 +189,13 @@ export const PREP_ACTIVITIES = [
     lead: 'Two people at the corner table are arguing about tabs and spaces. Join in?', go: 'Pull up a chair' }),
   cafe({ id: 'newFriend', name: 'Coffee with someone new', icon: 'user-plus', time: 1, energy: -2, money: -1, difficulty: 'easy', attrs: ['charisma', 'adaptability'], gain: { charisma: 1, friends: 1 }, cat: 'socialize',
     lead: "Someone from your old building is in line. You never really talked. Buy them a coffee?", go: 'Buy two coffees' }),
-  cafe({ id: 'coffeeChat', name: 'Coffee chat with a developer', icon: 'coffee', time: 2, energy: -4, money: -1, difficulty: 'moderate', attrs: ['charisma', 'experience'], gain: { charisma: 1, experience: 1 }, cat: 'socialize', tags: ['outreach'],
+  cafe({ id: 'coffeeChat', name: 'Coffee chat with a developer', icon: 'coffee', time: 2, energy: -4, money: -1, difficulty: 'moderate', attrs: ['charisma', 'experience'], skills: ['networking'], gain: { charisma: 1, experience: 1 }, cat: 'socialize', tags: ['outreach'],
     lead: 'A developer from a studio downtown said yes to a coffee. You have 30 minutes.',
     choices: [
       { label: 'Ask how they got hired' },
       { label: 'Ask them to look at your portfolio', rollBonus: 1, needs: { projects: 1 }, energy: -3 },
     ] }),
-  cafe({ id: 'meetup', name: 'Networking meetup', icon: 'users', time: 2, energy: -6, difficulty: 'moderate', attrs: ['charisma', 'adaptability'], gain: { charisma: 2 }, cat: 'socialize', tags: ['outreach'],
+  cafe({ id: 'meetup', name: 'Networking meetup', icon: 'users', time: 2, energy: -6, difficulty: 'moderate', attrs: ['charisma', 'adaptability'], skills: ['networking'], gain: { charisma: 2 }, cat: 'socialize', tags: ['outreach'],
     lead: 'Forty name tags, one long table, and a speaker who is running late.',
     choices: [
       { label: 'Work the room', rollBonus: 1, energy: -3 },
@@ -220,6 +227,9 @@ export const PREP_ACTIVITIES = [
     ] }),
   coworking({ id: 'openSource', name: 'Contribute to open source', icon: 'git-pull-request', time: 2, energy: -6, difficulty: 'hard', attrs: ['knowledge', 'experience'], gain: { experience: 2 }, cat: 'projects', makes: 'openSource',
     lead: 'A project you use has an issue labelled "good first issue". It has been open for a year.', go: 'Fork it' }),
+  // Version 1.9: the Workplace Initiative skill's own activity (once you have a job).
+  coworking({ id: 'extraTicket', name: 'Take on an extra ticket', icon: 'hand-helping', time: 1, money: 1, energy: -3, difficulty: 'easy', attrs: ['experience', 'discipline'], gain: { experience: 1 }, cat: 'employment', tags: ['work'], employed: true, needsSkill: 'workplaceInitiative', oncePerRound: true,
+    lead: 'Your lead mentions a ticket nobody has picked up. "Only if you have time." You have an hour.', go: 'Pick it up' }),
   coworking({ id: 'userFeedback', name: 'Gather feedback from users', icon: 'message-square-heart', time: 1, energy: -2, difficulty: 'easy', attrs: ['charisma', 'adaptability'], gain: { users: 1 }, needs: { projects: 2 },
     lead: 'Put your project in front of five strangers and watch them use it. Painful. Useful.', go: 'Hand them the laptop' }),
 
@@ -250,7 +260,7 @@ export const PREP_ACTIVITIES = [
     lead: 'This week: pottery. You have never touched clay.', go: 'Get messy' }),
   community({ id: 'volunteer', name: 'Volunteer', icon: 'hand-heart', time: 2, energy: -5, difficulty: 'easy', attrs: ['adaptability', 'charisma'], gain: { adaptability: 1, friends: 1 }, cat: 'socialize',
     lead: 'The food bank needs a spreadsheet fixed and boxes moved. Mostly boxes.', go: 'Sign up' }),
-  community({ id: 'improv', name: 'Improv night', icon: 'drama', time: 2, energy: -5, difficulty: 'moderate', attrs: ['adaptability', 'charisma'], gain: { adaptability: 2 },
+  community({ id: 'improv', award: { skill: 'improvisation', atLeast: 'satisfactory' }, name: 'Improv night', icon: 'drama', time: 2, energy: -5, difficulty: 'moderate', attrs: ['adaptability', 'charisma'], gain: { adaptability: 2 },
     lead: '"Yes, and..." Everything you say on stage is a gift to the next person.',
     choices: [
       { label: 'Volunteer for the first scene', rollBonus: 1, energy: -2 },
@@ -274,9 +284,9 @@ export const PREP_ACTIVITIES = [
     lead: 'Your old laptop drive might still have your projects on it. Priya can try.', go: 'Pay for recovery' }),
 
   // ------------------------------------------------ Career Center
-  careerCenter({ id: 'resume', name: 'Improve your résumé', icon: 'file-text', time: 1, energy: -2, difficulty: 'easy', attrs: ['creativity', 'charisma'], gain: { charisma: 1 }, employed: false,
+  careerCenter({ id: 'resume', award: { skill: 'resumeBuilding', atLeast: 'good' }, name: 'Improve your résumé', icon: 'file-text', time: 1, energy: -2, difficulty: 'easy', attrs: ['creativity', 'charisma'], gain: { charisma: 1 }, employed: false,
     lead: 'Ms. Alvarez reads it twice and asks what "various tasks" means.', go: 'Rewrite it together' }),
-  careerCenter({ id: 'mockInterview', name: 'Practice an interview', icon: 'mic', time: 2, energy: -5, difficulty: 'moderate', attrs: ['knowledge', 'charisma'], gain: { knowledge: 1, charisma: 1 },
+  careerCenter({ id: 'mockInterview', award: { skill: 'interviewPreparation', atLeast: 'good' }, name: 'Practice an interview', icon: 'mic', time: 2, energy: -5, difficulty: 'moderate', attrs: ['knowledge', 'charisma'], gain: { knowledge: 1, charisma: 1 },
     lead: 'A practice interview with a whiteboard question at the end. Just like the real thing.',
     choices: [
       { label: 'Answer as you would for real' },
@@ -284,6 +294,9 @@ export const PREP_ACTIVITIES = [
     ] }),
   careerCenter({ id: 'mentorship', name: 'Book a mentor', icon: 'phone-call', time: 1, gives: 'mentorCall', needs: { charisma: 2 },
     lead: 'A senior developer will take one call from you, whenever you need it.', go: 'Book the call' }),
+  // Version 1.9: the Entrepreneurship skill's own activity.
+  careerCenter({ id: 'pitchFunding', name: 'Pitch for funding', icon: 'briefcase-business', time: 1, energy: -3, difficulty: 'moderate', attrs: ['charisma', 'creativity'], pay: { failure: 0, poor: 1, satisfactory: 2, good: 4, excellent: 5 }, gain: {}, needs: { projects: 1 }, needsSkill: 'entrepreneurship', oncePerRound: true,
+    lead: 'A small fund for local makers meets on Thursdays. Five minutes, one project, one ask.', go: 'Make the pitch' }),
   careerCenter({ id: 'presentation', name: 'Practice a presentation', icon: 'presentation', time: 1, energy: -3, difficulty: 'moderate', attrs: ['charisma', 'creativity'], gain: { charisma: 1, creativity: 1 }, employed: true,
     lead: 'Your team demo is next week. Run it here first, in front of strangers.', go: 'Start the slides' }),
 
@@ -304,6 +317,9 @@ export const PREP_ACTIVITIES = [
     ] }),
   agency({ id: 'tutoring', name: 'Tutor a student', icon: 'graduation-cap', time: 2, energy: -4, difficulty: 'moderate', attrs: ['knowledge', 'charisma'], pay: { failure: 0, poor: 2, satisfactory: 3, good: 4, excellent: 5 }, gain: {}, cat: 'employment', tags: ['work'], needs: { knowledge: 4 },
     lead: 'A first-year is failing intro programming. Their parents are paying well.', go: 'Meet the student' }),
+  // Version 1.9: Side Hustle's gig is an activity like the others (it was its own row and rule).
+  agency({ id: 'sideHustle', name: 'Pick up a gig', icon: 'badge-dollar-sign', time: 2, needsSkill: 'sideHustle', oncePerRound: true, skillPay: 'sideHustle', cat: 'employment', tags: ['work'],
+    lead: 'The gig app has three jobs near you tonight. They pay better if you show up on time.', go: 'Take the gigs' }),
   agency({ id: 'freelance', name: 'Freelance development', icon: 'laptop', time: 3, energy: -8, difficulty: 'hard', attrs: ['knowledge', 'experience'], pay: { failure: 0, poor: 2, satisfactory: 4, good: 6, excellent: 7 }, gain: { experience: 1 }, cat: 'employment', tags: ['work'], needs: { knowledge: 6 },
     lead: 'A small business wants a booking page by Friday. They found you online.',
     choices: [
@@ -312,13 +328,6 @@ export const PREP_ACTIVITIES = [
     ] }),
 ];
 
-/*
-  Two skills add a choice at one place (Version 1.2; engine/career.js):
-    Borrow Money   at the Café, no Time: a friend lends you money until next round
-    Side Hustle    at the Employment Agency, 2 Time: paid gig work, once a round
-*/
-export const SKILL_PLACES = { sideHustle: 'agency' }; // Borrow Money is an offer when rent is due (Version 1.6)
-export const SIDE_HUSTLE_TIME = 2;
 
 // The boss waits in a tower at the edge of the city. One line per boss for the
 // top of the screen. ALL DRAFT.
@@ -338,6 +347,7 @@ export const PREP_DAYS = {
     cost       in $100s. null = not sold (an activity hands it out)
     effect     what it does in a fight (consumables you click in the fight)
     prep       what it does when you use it in the city (from the Inventory or the bag)
+    food       true = something to eat (the Meal Preparation skill makes it give more Energy)
     rollPlus   equipment: +1 to the rolls of a place's activities: { place, amount }
     fight      equipment: works by itself in a challenge (Version 1.6): those
                battle actions (data/actions.js) are pct% stronger
@@ -358,12 +368,12 @@ export const ITEMS = [
     effect: { blockNextAttack: true }, text: "In a fight: block the boss's next attack. From the Career Center." },
 
   // ------------------------------------------------ consumables you use in the city
-  { id: 'pastry', name: 'Croissant', kind: 'consumable', icon: 'croissant', art: 'pastry', cost: 1, prep: { energy: 6 }, text: 'Eat it in the city: Energy +6.' },
-  { id: 'snackBar', name: 'Cookies', kind: 'consumable', icon: 'cookie', art: 'snackBar', cost: 1, prep: { energy: 5 }, text: 'Eat them in the city: Energy +5.' },
-  { id: 'sandwich', name: 'Sandwich', kind: 'consumable', icon: 'sandwich', art: 'sandwich', cost: 2, prep: { energy: 12 }, text: 'Eat it in the city: Energy +12.' },
-  { id: 'cheapMeal', name: 'Hot Dog', kind: 'consumable', icon: 'beef', art: 'cheapMeal', cost: 1, prep: { energy: 8 }, text: 'Eat it in the city: Energy +8.' },
-  { id: 'standardMeal', name: 'Pizza', kind: 'consumable', icon: 'pizza', art: 'standardMeal', cost: 2, prep: { energy: 16 }, text: 'Eat it in the city: Energy +16.' },
-  { id: 'premiumMeal', name: 'Roast Dinner', kind: 'consumable', icon: 'chef-hat', art: 'premiumMeal', cost: 4, prep: { energy: 26, maxEnergy: 1 }, text: 'Eat it in the city: Energy +26 and Max Energy +1.' },
+  { id: 'pastry', name: 'Croissant', kind: 'consumable', food: true, icon: 'croissant', art: 'pastry', cost: 1, prep: { energy: 6 }, text: 'Eat it in the city: Energy +6.' },
+  { id: 'snackBar', name: 'Cookies', kind: 'consumable', food: true, icon: 'cookie', art: 'snackBar', cost: 1, prep: { energy: 5 }, text: 'Eat them in the city: Energy +5.' },
+  { id: 'sandwich', name: 'Sandwich', kind: 'consumable', food: true, icon: 'sandwich', art: 'sandwich', cost: 2, prep: { energy: 12 }, text: 'Eat it in the city: Energy +12.' },
+  { id: 'cheapMeal', name: 'Hot Dog', kind: 'consumable', food: true, icon: 'beef', art: 'cheapMeal', cost: 1, prep: { energy: 8 }, text: 'Eat it in the city: Energy +8.' },
+  { id: 'standardMeal', name: 'Pizza', kind: 'consumable', food: true, icon: 'pizza', art: 'standardMeal', cost: 2, prep: { energy: 16 }, text: 'Eat it in the city: Energy +16.' },
+  { id: 'premiumMeal', name: 'Roast Dinner', kind: 'consumable', food: true, icon: 'chef-hat', art: 'premiumMeal', cost: 4, prep: { energy: 26, maxEnergy: 1 }, text: 'Eat it in the city: Energy +26 and Max Energy +1.' },
 
   // ------------------------------------------------ equipment: kept, works while you own it
   { id: 'mechanicalKeyboard', name: 'Mechanical Keyboard', kind: 'equipment', icon: 'keyboard', art: 'mechanicalKeyboard', cost: 6,

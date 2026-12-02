@@ -133,7 +133,13 @@ export function trayMine(view) {
         <b class="t2__val" data-val>${h(v.badge)}</b>
         <span class="t2__cool"></span>
       </div>`).join('');
-  const helpers = view.helpers.map((x) => `<span class="${x.off ? 'is-off' : ''}" data-helper="${x.id}" data-tip="${h(x.tip)}" tabindex="0">${ficon(x.icon)}<b data-val>${h(x.badge)}</b></span>`).join('');
+  // Version 1.9: with many skills the row could run out of room. At most
+  // HELPERS_SHOWN icons; the rest are named in one "+N" chip's tooltip.
+  const HELPERS_SHOWN = 16;
+  const shownHelpers = view.helpers.length > HELPERS_SHOWN ? view.helpers.slice(0, HELPERS_SHOWN - 1) : view.helpers;
+  const moreHelpers = view.helpers.slice(shownHelpers.length);
+  const helpers = shownHelpers.map((x) => `<span class="${x.off ? 'is-off' : ''}" data-helper="${x.id}" data-tip="${h(x.tip)}" tabindex="0">${ficon(x.icon)}<b data-val>${h(x.badge)}</b></span>`).join('')
+    + (moreHelpers.length ? `<span class="t2helpers__more" data-tip="${h(moreHelpers.map((x) => `${x.name} ${x.badge}`).join(' · '))}" tabindex="0">+${moreHelpers.length}</span>` : '');
   return `
       <section class="fs-mine fs-mine--2 panel panel--tight panel--accent">
         <div class="t2bars">${bars(view.f)}</div>

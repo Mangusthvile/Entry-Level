@@ -10,6 +10,8 @@
 */
 
 import { STATS, MAX_ENERGY, COUNTERS, MONEY_UNIT } from '../data/stats.js';
+import { SKILLS } from '../data/skills.js';
+import { ITEMS } from '../data/career.js';
 
 // Every key an effect can use, with the name the player sees.
 const LABELS = Object.fromEntries(
@@ -58,4 +60,14 @@ export function escapeHtml(text) {
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
+}
+
+// News from a skill as a period begins (engine/skills.js periodStart, Version 1.9):
+// "Scholarship Recipient: +$200", "Close Friendship: a friend checks in, Energy +9".
+export function skillNewsText(n) {
+  const name = SKILLS.find((k) => k.id === n.skill)?.name ?? n.skill;
+  if (n.item) return `${name}: your mentor offers a call (a ${ITEMS.find((i) => i.id === n.item)?.name ?? n.item} in your bag)`;
+  if (n.energy) return `${name}: a friend checks in, Energy ${signed(n.energy)}`;
+  if (n.money) return `${name}: ${signedMoney(n.money)}`;
+  return name;
 }

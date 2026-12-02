@@ -18,11 +18,11 @@ import { INTERESTS, FINANCE_TIERS, PERSONALITY_GROUPS, PERSONALITY_TYPES } from 
 import {
   COLLEGE, CATEGORIES, DEPARTMENTS, DIFFICULTY, OUTCOMES, GRADES, ACTIVITIES, PROJECTS, PROJECT_POINTS, PROJECT_USERS_FROM, QUALITY_NAMES,
 } from './college.js';
-import { SKILLS } from './skills.js';
+import { SKILLS, SKILL_GROUPS } from './skills.js';
 import { ACTIONS, ACTION_TYPES } from './actions.js';
 import { HIDDEN_CONDITIONS, TALLIES, HIDDEN_RULES } from './hidden.js';
 import { DICTIONARY } from './dictionary.js';
-import { PREP, PLACES, PREP_ACTIVITIES, SKILL_PLACES, SIDE_HUSTLE_TIME, PREP_DAYS, ITEMS, FIGHT } from './career.js';
+import { PREP, PLACES, PREP_ACTIVITIES, PREP_DAYS, ITEMS, FIGHT } from './career.js';
 import { SHARED_LADDER, BOSSES } from './bosses.js';
 import { SCENES } from './scenes.js';
 import { EVENT_TYPES, EVENT_TAGS, COLLEGE_EVENTS, ACTIVITY_EVENTS, CAREER_EVENTS, RECURRING_EVENTS } from './events.js';
@@ -69,6 +69,7 @@ export const data = {
   qualityNames: QUALITY_NAMES,
 
   skills: SKILLS, // Version 1.2: they replaced the 8 abilities
+  skillGroups: SKILL_GROUPS, // Version 1.9
   actions: ACTIONS, // Version 1.6: what you can do in a fight, from skills and basics
   actionTypes: ACTION_TYPES,
   hiddenConditions: HIDDEN_CONDITIONS,
@@ -79,8 +80,6 @@ export const data = {
   prep: PREP, // rounds: Time, rent, paycheck (Version 1.5)
   places: PLACES, // the city's 12 places
   prepActivities: PREP_ACTIVITIES, // what you can do at them
-  skillPlaces: SKILL_PLACES, // where Side Hustle is used
-  sideHustleTime: SIDE_HUSTLE_TIME,
   prepDays: PREP_DAYS, // one line per boss for the top of the city
   items: ITEMS, // consumables, equipment, utilities
   fight: FIGHT,

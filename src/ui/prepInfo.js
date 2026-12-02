@@ -140,19 +140,10 @@ function activityRow(s, act) {
     ok: st.ok,
     why: st.why,
     tip,
+    skill: Boolean(act.needsSkill), // a skill's own activity: marked with a gold edge
   };
 }
 
-// The row for the skill that adds a choice at one place (Side Hustle). Borrow
-// Money is no longer a row: a friend offers when the rent is due (Version 1.6).
-function skillRows(s, placeId) {
-  const rows = [];
-  if (data.skillPlaces.sideHustle === placeId) {
-    const st = career.sideHustleStatus(s);
-    if (st.has) rows.push({ id: 'skill:sideHustle', name: `Pick up a gig for ${moneyText(st.amount)}`, icon: 'badge-dollar-sign', time: st.time, money: st.amount, energy: 0, die: '', gives: 'Side Hustle · once per round', ok: st.ok, why: st.why, skill: true, tip: 'Your Side Hustle skill: paid gig work, once a round.' });
-  }
-  return rows;
-}
 
 export function placeView(s, id) {
   const place = career.placeById(id);
@@ -162,7 +153,8 @@ export function placeView(s, id) {
       const st = career.itemShopStatus(s, itemId);
       return { item: st.item, cost: st.cost, ok: st.ok, why: st.why, owned: s.career.items.filter((x) => x === itemId).length };
     }),
-    activities: [...skillRows(s, id), ...career.placeActivities(s, id).map((a) => activityRow(s, a))],
+    // A skill's own activity (Side Hustle's gig...) comes first, marked as the skill's.
+    activities: career.placeActivities(s, id).sort((a, b) => Boolean(b.needsSkill) - Boolean(a.needsSkill)).map((a) => activityRow(s, a)),
     carried: career.consumablesCarried(s),
     maxCarried: data.prep.maxConsumables,
   };

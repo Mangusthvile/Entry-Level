@@ -48,7 +48,7 @@ function statEntries() {
   const more = {
     energy: ['In a challenge, 0 Energy loses.', 'Outside one, at 0 you must rest first.', 'Energy carries from one challenge to the next.'],
     money: ['Shown in dollars. Spending down to $0 is fine.', 'A required payment you cannot make is covered by family a limited number of times; after that the run ends.'],
-    time: ['College: 6 a year, some of it locked into a job by your finances.', 'Preparation: 4 to 6 a Round, for activities in the city.', 'Leftover Time is lost.'],
+    time: ['College: 8 a year, one for each month from September to April. The same for everyone.', 'Preparation: 4 to 6 a Round, for activities in the city.', 'Leftover Time is lost.'],
   };
   const res = data.resources.map((r) => ({
     id: r.key, name: r.label, icon: r.key, sub: 'Resource', chips: [],
@@ -65,13 +65,35 @@ function startsWith(id) {
   return `${types.length > 1 ? `${types.slice(0, -1).join(', ')} and ${types.at(-1)}` : types[0]} start${types.length > 1 ? '' : 's'} with it.`;
 }
 
+// Version 1.9: two lines the Dictionary writes from the data itself, so they
+// can't disagree with the game: how each challenge counts a skill's action,
+// and which events it makes likelier.
+const ODDS_WORDS = {
+  money: 'money trouble', aid: 'help with money', burnout: 'burnout', academic: 'academic', deadline: 'deadline',
+  professional: 'career chance', recruiter: 'recruiter', help: 'someone asking for help', social: 'social',
+  equipment: 'broken equipment', ai: 'AI', team: 'teamwork',
+};
+// "Show Portfolio: x1.5 Job Hunt, Pitch Meeting; x1.25 Technical Interview; not in Deadline..."
+function countsLine(actionId) {
+  const action = data.actions.find((x) => x.id === actionId);
+  const fit = (b) => b.fits?.[action.type] ?? 1;
+  const short = (b) => b.name.replace(/^The /, '');
+  const values = [...new Set(data.bosses.map(fit))].filter((x) => x !== 1).sort((a, b) => b - a);
+  const parts = values.map((x) => `${x === 0 ? 'not in' : `x${x}`} ${data.bosses.filter((b) => fit(b) === x).map(short).join(', ')}`);
+  return parts.length ? `${action.name}: ${parts.join('; ')}.` : '';
+}
+function oddsLine(k) {
+  const bits = Object.entries(k.eventOdds ?? {}).map(([tag, x]) => `${ODDS_WORDS[tag] ?? tag} events ${x === 0.5 ? 'half as likely' : `x${x}`}`);
+  return bits.length ? `Events: ${bits.join(', ')}.` : '';
+}
+
 function skillEntries() {
   return data.skills.map((k) => ({
-    id: k.id, name: k.name, icon: k.icon, sub: cap(k.type), chips: tagsOf(k),
+    id: k.id, name: k.name, icon: k.icon, sub: `${cap(k.type)} · ${data.skillGroups.find((g) => g.id === k.group).name}`, chips: tagsOf(k),
     blocks: [
-      { h: 'What it is', lines: [k.description] },
+      { h: 'What it is', lines: [k.description, ...(k.merged?.length ? [`Also covers: ${k.merged.join(', ')}.`] : [])] },
       // Battle actions are part of the exact effects ('Battle Action "Write Code": ...').
-      { h: k.battle ? 'Exact effects and battle actions' : 'Exact effects (no battle action)', lines: k.exact },
+      { h: k.battle ? 'Exact effects and battle actions' : 'Exact effects (no battle action)', lines: [...k.exact, ...(k.battle?.actions ?? []).map(countsLine), oddsLine(k)].filter(Boolean) },
       { h: 'How you earn it', lines: [k.acquisition.personality ? `${k.acquisition.text} ${startsWith(k.id)}` : k.acquisition.text] },
       { h: 'How you lose it', lines: [k.loss?.text ?? 'It cannot be lost.'] },
       { h: 'Scaling and limits', lines: [`Scaling: ${k.scaling} Fed by ${k.tags.association.join(', ')}.`, `Limits: ${k.limits}`] },
@@ -82,9 +104,12 @@ function skillEntries() {
 function tagEntries() {
   return data.dictionary.tags.map((t) => {
     const having = data.skills.filter((k) => tagsOf(k).includes(t.name)).map((k) => k.name);
+    // Version 1.9: with 84 skills a tag can have 50; the page names the first 24.
+    const SHOWN = 24;
+    const list = having.length > SHOWN ? `${having.slice(0, SHOWN).join(', ')}, and ${having.length - SHOWN} more (search the Skills section for "${t.name}").` : having.join(', ');
     return {
       id: t.name, name: t.name, icon: 'tag', sub: t.category, chips: [],
-      blocks: [{ h: 'Meaning', lines: [t.text] }, ...(having.length ? [{ h: 'Skills with this tag', lines: [having.join(', ')] }] : [])],
+      blocks: [{ h: 'Meaning', lines: [t.text] }, ...(having.length ? [{ h: `Skills with this tag (${having.length})`, lines: [list] }] : [])],
     };
   });
 }

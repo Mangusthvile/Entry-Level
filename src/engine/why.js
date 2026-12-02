@@ -159,8 +159,13 @@ function helpsAgainst(s, fight, attack) {
       out.push(`You carried ${def.name}: it grew faster for you. ${def.clears.replace(/\.$/, '')} in college would have cleared it.`);
     }
   }
-  const softer = fight.bonuses.find((b) => b.damageTakenPct && b.bosses?.includes(fight.boss.id));
-  if (softer) out.push(`Your ${softer.label} took ${-softer.damageTakenPct}% off.`);
+  // Skills that soften attacks (Time Management at The Deadline; since Version 1.9
+  // also skills for one attack, like Algorithms for Whiteboard Problem).
+  const fits = (e) => e?.damageTakenPct < 0 && (!e.bosses || e.bosses.includes(fight.boss.id)) && (!e.attacks || e.attacks.includes(attack.id));
+  for (const b of fight.bonuses.filter((x) => x.skill && fits(x))) out.push(`Your ${b.label} took ${-b.damageTakenPct}% off.`);
+  // One skill you don't have that is made for this attack, with a plain hint.
+  const missed = data.skills.find((k) => !has.has(k.id) && k.battle?.effect?.attacks?.includes(attack.id) && fits(k.battle.effect));
+  if (missed) out.push(`The ${missed.name} skill would have taken ${-missed.battle.effect.damageTakenPct}% off. It comes from ${missed.acquisition.hint}.`);
   if (attack.disables && has.has(attack.disables) && fight.aiDependency) {
     out.push(`It also switched off your ${byId(data.skills, attack.disables).name}.`);
   }

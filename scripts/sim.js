@@ -88,13 +88,16 @@ npm run sim -- [options]
   --real             play like a real player: --items and --events together
                      (the Stage 7 targets are judged this way)
   --log              print run 1 in full, fight by fight
+  --skills           (Version 1.9) every build, both interests, types mixed, with
+                     items and events: how often each skill is earned by the
+                     end of a run, and how many skills a run ends with
 `;
 
 const VALUE_OPTIONS = ['build', 'stats', 'interest', 'finance', 'type', 'boss', 'runs', 'seed', 'rest-below'];
 
 function parseArgs(argv) {
   const o = { runs: 2000, 'rest-below': 75 };
-  const flags = new Set(['all', 'types', 'items', 'events', 'real', 'log', 'help']);
+  const flags = new Set(['all', 'types', 'items', 'events', 'real', 'log', 'help', 'skills']);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith('--')) fail(`Not an option: ${a}`);
@@ -283,8 +286,7 @@ function prep(s, o, rng) {
       if (open('relax')) { go('relax'); continue; }
     }
     if (!r.rentPaid && s.stats.money < data.prep.rent) {
-      if (career.sideHustleStatus(s).ok) { career.doSideHustle(s); continue; }
-      const job = ['tutoring', 'tempJob', 'delivery'].find(open);
+      const job = ['sideHustle', 'tutoring', 'tempJob', 'delivery'].find(open);
       if (job) { go(job); continue; }
     }
     const plan = [];
@@ -407,6 +409,8 @@ function simulate(o, build) {
     grad: { stats: {}, counters: {}, skills: {}, probation: 0, gpa: 0, withGpa: 0, classesTaken: 0, classesPassed: 0, projects: 0, familyHelp: 0 },
     skipped: {},
     first: null,
+    ever: {}, // skill id -> runs that held it at some point (--skills)
+    skillCounts: [], // how many skills each run held at some point
   };
   for (let n = 0; n < o.runs; n++) {
     const run = oneRun(o, build, rng, n);
@@ -416,6 +420,10 @@ function simulate(o, build) {
 
     run.s.score ??= [];
     t.allScores.push(score.finalScore(run.s));
+    // Every skill this run ever held (lost ones too), for --skills.
+    const ever = new Set([...run.s.skills, ...Object.keys(run.s.skillsLost ?? {})]);
+    for (const id of ever) t.ever[id] = (t.ever[id] ?? 0) + 1;
+    t.skillCounts.push(ever.size);
     // Failed college: counted, and nothing else to add up for this run.
     if (run.failed) {
       t.failed[run.failed]++;
@@ -725,11 +733,38 @@ Every personality type · build "${name}" · ${byId(data.interests, c.interest).
 `);
 }
 
+// --skills (Version 1.9): is every skill earned by ordinary play, and how often?
+function printSkills(o) {
+  const ever = {};
+  const counts = [];
+  let runs = 0;
+  for (const interest of ['games', 'software']) {
+    for (const [name, build] of Object.entries(BUILDS)) {
+      const t = simulate({ ...o, interest, type: 'mix', items: true, events: true }, build);
+      for (const [id, n] of Object.entries(t.ever)) ever[id] = (ever[id] ?? 0) + n;
+      counts.push(...t.skillCounts);
+      runs += t.runs;
+    }
+  }
+  console.log(`\nSkills: how often each is held at some point in a run (${runs} runs: every build, both interests, types mixed, items and events on)\n`);
+  const rows = [['Skill', 'group', 'runs', 'how you earn it']];
+  for (const sk of [...data.skills].sort((a, b) => (ever[b.id] ?? 0) - (ever[a.id] ?? 0))) {
+    rows.push([sk.name, sk.group, pctOf(ever[sk.id] ?? 0, runs), sk.acquisition.hint]);
+  }
+  console.log(table(rows));
+  const never = data.skills.filter((sk) => !ever[sk.id]).map((sk) => sk.name);
+  console.log(`\n  Skills a run holds: ${pctile(counts, 0.1)} (lowest 10%) / ${pctile(counts, 0.5)} (middle) / ${pctile(counts, 0.9)} (highest 10%), out of ${data.skills.length}.`);
+  console.log(never.length ? `  Never seen in these runs: ${never.join(', ')}. (The fixed plans don't do everything a player can.)` : '  Every skill was earned in some run.');
+  console.log('');
+}
+
 // ---------------------------------------------------------------- go
 
 const o = parseArgs(process.argv.slice(2));
 if (o.help) {
   console.log(HELP);
+} else if (o.skills) {
+  printSkills(o);
 } else if (o.types) {
   if (o.all || o.type || o.statsList) fail('--types runs every type with one build; leave out --all, --type and --stats');
   printTypes(o);

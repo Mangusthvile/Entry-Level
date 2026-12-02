@@ -183,7 +183,54 @@ import i_box from 'lucide-static/icons/box.svg?url';
 import i_list_checks from 'lucide-static/icons/list-checks.svg?url';
 import i_life_buoy from 'lucide-static/icons/life-buoy.svg?url';
 
+// Version 1.9: the new skills (Individual Skill Development).
+import s_school from 'lucide-static/icons/school.svg?url';
+import s_scroll from 'lucide-static/icons/scroll.svg?url';
+import s_calculator from 'lucide-static/icons/calculator.svg?url';
+import s_briefcase_business from 'lucide-static/icons/briefcase-business.svg?url';
+import s_recycle from 'lucide-static/icons/recycle.svg?url';
+import s_notebook_tabs from 'lucide-static/icons/notebook-tabs.svg?url';
+import s_file_pen_line from 'lucide-static/icons/file-pen-line.svg?url';
+import s_microscope from 'lucide-static/icons/microscope.svg?url';
+import s_calendar_check from 'lucide-static/icons/calendar-check.svg?url';
+import s_users_round from 'lucide-static/icons/users-round.svg?url';
+import s_book_user from 'lucide-static/icons/book-user.svg?url';
+import s_bug_off from 'lucide-static/icons/bug-off.svg?url';
+import s_binary from 'lucide-static/icons/binary.svg?url';
+import s_network from 'lucide-static/icons/network.svg?url';
+import s_flask_conical from 'lucide-static/icons/flask-conical.svg?url';
+import s_git_compare from 'lucide-static/icons/git-compare.svg?url';
+import s_git_branch from 'lucide-static/icons/git-branch.svg?url';
+import s_tablet_smartphone from 'lucide-static/icons/tablet-smartphone.svg?url';
+import s_database from 'lucide-static/icons/database.svg?url';
+import s_workflow from 'lucide-static/icons/workflow.svg?url';
+import s_lock_keyhole from 'lucide-static/icons/lock-keyhole.svg?url';
+import s_cloud from 'lucide-static/icons/cloud.svg?url';
+import s_file_search from 'lucide-static/icons/file-search.svg?url';
+import s_monitor_cog from 'lucide-static/icons/monitor-cog.svg?url';
+import s_sticky_note from 'lucide-static/icons/sticky-note.svg?url';
+import s_boxes from 'lucide-static/icons/boxes.svg?url';
+import s_mouse_pointer_click from 'lucide-static/icons/mouse-pointer-click.svg?url';
+import s_chart_pie from 'lucide-static/icons/chart-pie.svg?url';
+import s_glasses from 'lucide-static/icons/glasses.svg?url';
+import s_megaphone from 'lucide-static/icons/megaphone.svg?url';
+import s_clipboard_check from 'lucide-static/icons/clipboard-check.svg?url';
+import s_file_user from 'lucide-static/icons/file-user.svg?url';
+import s_user_check from 'lucide-static/icons/user-check.svg?url';
+import s_badge_check from 'lucide-static/icons/badge-check.svg?url';
+import s_square_kanban from 'lucide-static/icons/square-kanban.svg?url';
+import s_list_ordered from 'lucide-static/icons/list-ordered.svg?url';
+import s_timer from 'lucide-static/icons/timer.svg?url';
+import s_share_2 from 'lucide-static/icons/share-2.svg?url';
+import s_scissors from 'lucide-static/icons/scissors.svg?url';
+import s_shield_alert from 'lucide-static/icons/shield-alert.svg?url';
+import s_siren from 'lucide-static/icons/siren.svg?url';
+import s_hand_helping from 'lucide-static/icons/hand-helping.svg?url';
+import s_mountain from 'lucide-static/icons/mountain.svg?url';
+import s_wand_sparkles from 'lucide-static/icons/wand-sparkles.svg?url';
+
 const ICONS = {
+  'school': s_school, 'scroll': s_scroll, 'calculator': s_calculator, 'briefcase-business': s_briefcase_business, 'recycle': s_recycle, 'notebook-tabs': s_notebook_tabs, 'file-pen-line': s_file_pen_line, 'microscope': s_microscope, 'calendar-check': s_calendar_check, 'users-round': s_users_round, 'book-user': s_book_user, 'bug-off': s_bug_off, 'binary': s_binary, 'network': s_network, 'flask-conical': s_flask_conical, 'git-compare': s_git_compare, 'git-branch': s_git_branch, 'tablet-smartphone': s_tablet_smartphone, 'database': s_database, 'workflow': s_workflow, 'lock-keyhole': s_lock_keyhole, 'cloud': s_cloud, 'file-search': s_file_search, 'monitor-cog': s_monitor_cog, 'sticky-note': s_sticky_note, 'boxes': s_boxes, 'mouse-pointer-click': s_mouse_pointer_click, 'chart-pie': s_chart_pie, 'glasses': s_glasses, 'megaphone': s_megaphone, 'clipboard-check': s_clipboard_check, 'file-user': s_file_user, 'user-check': s_user_check, 'badge-check': s_badge_check, 'square-kanban': s_square_kanban, 'list-ordered': s_list_ordered, 'timer': s_timer, 'share-2': s_share_2, 'scissors': s_scissors, 'shield-alert': s_shield_alert, 'siren': s_siren, 'hand-helping': s_hand_helping, 'mountain': s_mountain, 'wand-sparkles': s_wand_sparkles,
   'message-circle': i_message_circle, 'user-plus': i_user_plus, 'languages': i_languages, 'bug': i_bug, 'message-square-heart': i_message_square_heart, 'dumbbell': i_dumbbell, 'heart-pulse': i_heart_pulse, 'flower': i_flower, 'lightbulb': i_lightbulb, 'pen-tool': i_pen_tool, 'shapes': i_shapes, 'hand-heart': i_hand_heart, 'drama': i_drama, 'cooking-pot': i_cooking_pot, 'wrench': i_wrench, 'hard-drive': i_hard_drive, 'file-text': i_file_text, 'wine': i_wine, 'bike': i_bike, 'palette': i_palette, 'cpu': i_cpu, 'utensils': i_utensils, 'battery-charging': i_battery_charging, 'croissant': i_croissant, 'cookie': i_cookie, 'sandwich': i_sandwich, 'beef': i_beef, 'pizza': i_pizza, 'chef-hat': i_chef_hat, 'keyboard': i_keyboard, 'headphones': i_headphones, 'tablet': i_tablet, 'building-2': i_building_2, 'door-open': i_door_open, 'receipt': i_receipt, 'moon': i_moon, 'sun': i_sun, 'box': i_box,
   'list-checks': i_list_checks, 'life-buoy': i_life_buoy,
   'brain-circuit': brainCircuit, 'scan-search': scanSearch, telescope, crown, 'heart-handshake': heartHandshake, 'focus': focusIcon, leaf, scale, shield, compass, 'calendar-clock': calendarClock, ear, puzzle, anchor,

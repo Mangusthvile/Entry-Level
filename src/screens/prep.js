@@ -30,7 +30,7 @@ import * as career from '../engine/career.js';
 import { renderWatch, dockWatch, openWatchEvent } from '../ui/watch.js';
 import { youPanel } from '../ui/youPanel.js';
 import { icon } from '../ui/icons.js';
-import { escapeHtml, formatEffect, moneyText } from '../ui/format.js';
+import { escapeHtml, formatEffect, moneyText, skillNewsText } from '../ui/format.js';
 import { eventSession, recurringText, recurringEvent, familyText } from '../ui/eventView.js';
 import { familyHelpLeft } from '../engine/resources.js';
 import { run, ladderOf, goFight } from '../ui/careerController.js';
@@ -167,6 +167,7 @@ export const prepScreen = {
       const lines = news.flatMap((n) => {
         if (n.kind === 'paycheck') return [recurringText('payday', 'got', { money: n.money })];
         if (n.kind === 'gift') return [recurringText('familyGift', 'got', { money: n.money })];
+        if (n.kind === 'skill') return [`${skillNewsText(n)}.`];
         return [];
       });
       const debt = news.find((n) => n.kind === 'repaid');
@@ -272,7 +273,6 @@ export const prepScreen = {
       if (act) {
         if (act.getAttribute('aria-disabled') === 'true') return play('error');
         const id = act.dataset.act;
-        if (id === 'skill:sideHustle') { const n = career.doSideHustle(s); ui.say = `Gig done: +${moneyText(n)}.`; draw(); showStats(); return maybeEvent(); }
         return openActivity(id);
       }
       const place = t.closest('[data-place]');

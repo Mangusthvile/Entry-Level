@@ -144,6 +144,23 @@ export function helperViews(f, s) {
       badge = `+${e.damageBonusPct}%`;
     } else if (e.damageTakenPct) {
       badge = `${e.damageTakenPct}%`;
+      if (e.attacks) note = ` Here it softens ${f.boss.attacks.filter((a) => e.attacks.includes(a.id)).map((a) => a.name).join(' and ')}.`;
+    } else if (e.healTakenPct) {
+      badge = `${e.healTakenPct}%`;
+    } else if (e.lowEnergyTakenPct) {
+      const on = f.player.energy < (e.belowPct / 100) * f.player.maxEnergy;
+      badge = on ? `${e.lowEnergyTakenPct}%` : 'ready';
+      note = on ? ' Your Energy is low: it is working now.' : ` It starts when your Energy drops under ${e.belowPct}%.`;
+    } else if (e.speedPct || e.teammateSpeedPct) {
+      badge = `+${e.speedPct ?? e.teammateSpeedPct}%`;
+    } else if (e.actionEvery) {
+      badge = `every ${Object.values(e.actionEvery)[0]}`;
+    } else if (e.actionAdd) {
+      badge = `+${Math.min(e.actionAdd.cap, e.actionAdd.amount * (valueOf(s, e.actionAdd.per) ?? 0))}`;
+    } else if (e.fitFloor) {
+      badge = `x${e.fitFloor}`;
+    } else if (e.kind === 'attackGrows') {
+      badge = `${e.extraPerUse > 0 ? '+' : ''}${e.extraPerUse}`;
     } else if (e.teammateDamagePct) {
       badge = `+${e.teammateDamagePct}%`;
     } else if (e.actionBonusPct) {
@@ -167,10 +184,20 @@ export function helperViews(f, s) {
 
 // Does a skill's effect do anything in this fight? (Only its bosses; a Teammate
 // bonus only with a Teammate; an action bonus only if you have that action.)
+// Version 1.9: also only the attacks it softens, the actions it changes, a heal to shrink.
 function matters(f, e) {
+  const hasAction = (id) => f.actions.some((a) => a.id === id);
+  const hasAttack = (id) => f.boss.attacks.some((a) => a.id === id);
   if (e.bosses && !e.bosses.includes(f.boss.id)) return false;
-  if (e.teammateDamagePct && !f.teammate) return false;
-  if (e.action && !f.actions.some((a) => a.id === e.action)) return false;
+  if ((e.teammateDamagePct || e.teammateSpeedPct) && !f.teammate) return false;
+  if (e.action && !hasAction(e.action)) return false;
+  if (e.actions && !e.actions.some(hasAction)) return false;
+  if (e.actionAdd && !hasAction(e.actionAdd.action)) return false;
+  if (e.actionEvery && !Object.keys(e.actionEvery).some(hasAction)) return false;
+  if (e.attacks && !e.attacks.some(hasAttack)) return false;
+  if (e.attack && !hasAttack(e.attack)) return false;
+  if (e.healTakenPct && !f.boss.attacks.some((a) => a.heal)) return false;
+  if (e.fitFloor && !f.actions.some((a) => { const x = fitOf(f.boss, a); return x > 0 && x < 1; })) return false;
   return true;
 }
 

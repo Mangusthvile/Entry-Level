@@ -8,7 +8,7 @@
 import { data, byId } from '../data/index.js';
 import * as college from '../engine/college.js';
 import { heldSkills } from '../engine/skills.js';
-import { signedFor, signedMoney, moneyText, signed, escapeHtml } from './format.js';
+import { signedFor, signedMoney, moneyText, signed, escapeHtml, skillNewsText } from './format.js';
 import { icon } from './icons.js';
 
 // ---------------------------------------------------------------- categories and activities
@@ -222,6 +222,7 @@ export function newsText(news) {
     if (n.kind === 'allowance') return `Family sent ${signedMoney(n.money)}`;
     if (n.kind === 'repaid') return n.lost ? `You could only repay ${moneyText(n.paid)} of ${moneyText(n.amount)}` : `You repaid your friend ${moneyText(n.amount)}`;
     if (n.kind === 'bill') return n.helped ? `Bills ${moneyText(n.amount)}: family covered what you couldn't` : `Bills paid: ${moneyText(-n.amount)}`;
+    if (n.kind === 'skill') return skillNewsText(n);
     return '';
   }).filter(Boolean).join('. ');
 }

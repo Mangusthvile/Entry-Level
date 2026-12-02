@@ -19,7 +19,7 @@
 import { data, byId } from '../data/index.js';
 import { record, recordAttributeGains } from './score.js';
 import { moneyText } from '../ui/format.js';
-import { syncSkills, gainSkill, loseSkill, hasSkill, skillById } from './skills.js';
+import { syncSkills, gainSkill, loseSkill, hasSkill, skillById, periodStart, requiredLess, useRequiredLess, skillEffects } from './skills.js';
 import { valueOf, missing, gpa, gpaOrNull, COMPUTED } from './values.js';
 import { payRequired, familyHelpLeft, mustRest } from './resources.js';
 import * as events from './events.js';
@@ -38,25 +38,34 @@ export const categoryOf = (act) => byId(data.categories, act.cat);
 
 // ---------------------------------------------------------------- what skills and conditions change here
 
-// The college effects of every skill you hold (data/skills.js effect.college).
-function collegeEffects(s) {
-  return s.skills.map((id) => skillById(id).effect?.college).filter(Boolean);
+// What the skills you hold change about activities, in college AND in the city
+// (data/skills.js effect.activities; it was effect.college until Version 1.9).
+function activityEffects(s) {
+  return s.skills.map((id) => skillById(id).effect?.activities).filter(Boolean);
+}
+// The same, with the skill each came from: [{ skill, e }].
+function activityEffectsBy(s) {
+  return s.skills.map(skillById).filter((k) => k.effect?.activities).map((k) => ({ skill: k, e: k.effect.activities }));
 }
 
-// Does a target from a skill's list ('cat:clubs', 'classes:hard', 'tag:outreach',
-// an activity id) name this activity?
+// Does a target from a skill's list name this activity?
+//   an activity id, 'cat:clubs', 'tag:outreach', 'classes:hard' (a class of that
+//   difficulty), 'diff:hard' (any roll of that difficulty), 'place:library' (a city place)
 export function targets(act, target) {
   if (target === act.id) return true;
   if (target.startsWith('cat:')) return act.cat === target.slice(4);
   if (target.startsWith('tag:')) return Boolean(act.tags?.includes(target.slice(4)));
   if (target.startsWith('classes:')) return act.cat === 'classes' && act.difficulty === target.slice(8);
+  if (target.startsWith('diff:')) return act.difficulty === target.slice(5);
+  if (target.startsWith('place:')) return act.place === target.slice(6);
   return false;
 }
+const hits = (act, list) => (list ?? []).some((x) => targets(act, x));
 
 // The skill that lets you roll two dice and keep the better here (Analytical
 // Mind, Curiosity...), or null.
 export function twiceSkill(s, act) {
-  return s.skills.map(skillById).find((k) => k.effect?.college?.twice?.some((x) => targets(act, x))) ?? null;
+  return s.skills.map(skillById).find((k) => hits(act, k.effect?.activities?.twice)) ?? null;
 }
 
 // The skill that makes you ignore the bad side of event replies (Resilience), or null.
@@ -66,17 +75,47 @@ export function downsideSkill(s) {
 
 // What an activity really does to your Energy and Money for you: Focus makes
 // classes cheaper, Stress Management makes Rest give more, Negotiation makes jobs pay more.
+//   energySaved { on, amount }   these cost less Energy (never below 0)
+//   restBonus                    Rest gives this much more Energy
+//   restMore { on, amount }      these give this much more Energy (Meal Preparation)
 export function energyFor(s, act) {
   let energy = act.energy ?? 0;
-  for (const e of collegeEffects(s)) {
-    if (energy < 0 && e.energySaved && e.energySaved.cat === act.cat) energy = Math.min(0, energy + e.energySaved.amount);
+  for (const e of activityEffects(s)) {
+    if (energy < 0 && e.energySaved && hits(act, e.energySaved.on)) energy = Math.min(0, energy + e.energySaved.amount);
     if (energy > 0 && act.cat === 'rest' && e.restBonus) energy += e.restBonus;
+    if (energy > 0 && e.restMore && hits(act, e.restMore.on)) energy += e.restMore.amount;
   }
   return energy;
 }
+//   jobPay                 jobs (Employment) pay this much more
+//   payOn { on, flat, per, max }   these pay more: flat, plus 1 for every `per`
+//                          points of an attribute ({ knowledge: 4 }), at most max
+//   costLess               a college activity that costs money costs this much less (Financial Aid)
 export function jobPayFor(s, act, money) {
-  if (act.cat !== 'employment' || !(money > 0)) return money;
-  return money + collegeEffects(s).reduce((sum, e) => sum + (e.jobPay ?? 0), 0);
+  if (money < 0 && !act.place) {
+    const less = activityEffects(s).reduce((n, e) => n + (e.costLess ?? 0), 0);
+    return Math.min(0, money + less);
+  }
+  if (!(money > 0)) return money;
+  let more = 0;
+  for (const e of activityEffects(s)) {
+    if (act.cat === 'employment' && e.jobPay) more += e.jobPay;
+    if (e.payOn && hits(act, e.payOn.on)) {
+      let n = e.payOn.flat ?? 0;
+      for (const [key, per] of Object.entries(e.payOn.per ?? {})) n += Math.floor(s.stats[key] / per);
+      more += Math.min(e.payOn.max ?? Infinity, n);
+    }
+  }
+  return money + more;
+}
+
+// Skill effects on finishing a project (Version 1.9):
+//   projectSafety   a roll one step too low still finishes it (Prototyping)
+//   usersFrom       a project this good finds users (UX Design: 'satisfactory')
+export const projectSafety = (s) => activityEffects(s).some((e) => e.projectSafety);
+function usersFrom(s) {
+  const from = activityEffects(s).map((e) => e.usersFrom).filter(Boolean);
+  return from.length ? from.reduce((a, b) => (rank(a) < rank(b) ? a : b)) : data.projectUsersFrom;
 }
 
 export function rollDie(rng = Math.random, sides = 6) {
@@ -164,15 +203,14 @@ export function rollBonus(s, act) {
   // (Prep activities, Version 1.5, count from the career's own log.)
   const doneBefore = s.college.log.some((e) => e.kind === 'activity' && e.id === act.id) || (s.career?.log ?? []).some((e) => e.id === act.id);
   if (act.cat !== 'classes' && !doneBefore) {
-    for (const id of s.skills) {
-      const plus = skillById(id).effect?.college?.firstTime;
-      if (plus) parts.push({ label: `${skillById(id).name} (first time)`, amount: plus, skill: id });
+    for (const { skill, e } of activityEffectsBy(s)) {
+      if (e.firstTime) parts.push({ label: `${skill.name} (first time)`, amount: e.firstTime, skill: skill.id });
     }
   }
-  // A skill that adds to the roll of a whole group (Creative Problem Solving: Projects).
-  for (const id of s.skills) {
-    const e = skillById(id).effect?.college;
-    if (e?.plus && e.on.some((x) => targets(act, x))) parts.push({ label: skillById(id).name, amount: e.plus, skill: id });
+  // A skill that adds to the roll of a whole group (Effective Studying: classes
+  // and the Library). An activity that lists the skill already got its +1 above.
+  for (const { skill, e } of activityEffectsBy(s)) {
+    if (e.plus && hits(act, e.on) && !(act.skills ?? []).includes(skill.id)) parts.push({ label: skill.name, amount: e.plus, skill: skill.id });
   }
   // A hidden condition can lower a roll. It is named only vaguely here ("Your
   // study habits"): hidden conditions are never listed on screen.
@@ -261,15 +299,25 @@ export function startYear(s) {
       applyEffect(s, { money: allowance });
       news.push({ year: c.year, kind: 'allowance', money: allowance });
     }
+    // Skills that pay or help as a period starts (Scholarship Recipient,
+    // Financial Literacy, Close Friendship; engine/skills.js periodStart).
+    for (const n of periodStart(s, applyEffect)) news.push({ year: c.year, ...n });
   }
   c.log.push(...news);
   syncSkills(s);
   return news;
 }
 
+// This year's bills. Resourcefulness takes some off when you are short
+// (engine/skills.js requiredLess).
+export function billFor(s) {
+  const bill = finance(s).bill;
+  return Math.max(0, bill - requiredLess(s, bill));
+}
+
 // This year's bills, and what would happen if you paid them now.
 export function billStatus(s) {
-  const bill = finance(s).bill;
+  const bill = billFor(s);
   const short = Math.max(0, bill - s.stats.money);
   const help = familyHelpLeft(s);
   return { bill, short, canPay: short === 0, help, endsRun: short > 0 && help <= 0, paid: s.college.billPaid };
@@ -289,7 +337,8 @@ export function endYearStatus(s) {
 export function payBills(s) {
   const c = s.college;
   if (c.billPaid) return { paid: true, already: true };
-  const bill = finance(s).bill;
+  const bill = billFor(s);
+  if (bill < finance(s).bill) useRequiredLess(s);
   const out = payRequired(s, bill, `Year ${c.year} bills`);
   c.billPaid = out.paid;
   c.log.push({ year: c.year, kind: 'bill', amount: bill, ...out });
@@ -408,7 +457,7 @@ export function activityStatus(s, act) {
 export function addProject(s, type, quality, difficulty) {
   const def = byId(data.projects, type);
   const points = data.projectPoints[difficulty ?? def.difficulty ?? 'easy'][quality];
-  const users = rank(quality) >= rank(data.projectUsersFrom) ? 1 : 0;
+  const users = rank(quality) >= rank(usersFrom(s)) ? 1 : 0;
   const project = { type, quality, year: s.college?.year ?? 0, points, users };
   s.projects.push(project);
   const key = projectKey(project);
@@ -455,6 +504,13 @@ export function doActivity(s, activityId, rng = Math.random, mods = {}) {
     final = Math.max(0, kept + bonus);
     if (act.cat === 'classes') {
       grade = gradeFor(final, status.sides);
+      // Study Group (Version 1.9): once a year, your group pulls a failing grade up to a D.
+      const [saved] = skillEffects(s, 'passOnce');
+      if (grade < data.grades.pass && saved && c.passOnceYear !== c.year) {
+        c.passOnceYear = c.year;
+        grade = data.grades.pass;
+        parts.push({ label: `${saved.skill.name}: a D, not an F`, amount: 0, skill: saved.skill.id });
+      }
       outcome = outcomeById(data.grades.outcomes.find((o) => grade >= o.from).outcome);
       c.classes.push({ id: act.id, grade, year: c.year, passed: grade >= data.grades.pass });
     } else {
@@ -471,9 +527,12 @@ export function doActivity(s, activityId, rng = Math.random, mods = {}) {
   // A project to show for it (a project activity, or one that `makes` something).
   let project = null;
   const makes = act.cat === 'projects' ? act.id : act.makes;
-  const madeIt = outcome ? rank(outcome.id) >= rank(act.cat === 'projects' || act.cat === 'classes' ? 'poor' : 'satisfactory') : true;
+  const least = rank(act.cat === 'projects' || act.cat === 'classes' ? 'poor' : 'satisfactory') - (act.cat === 'projects' && projectSafety(s) ? 1 : 0);
+  const madeIt = outcome ? rank(outcome.id) >= least : true;
   if (makes && outcome && madeIt) {
-    project = addProject(s, makes, outcome.id, act.cat === 'projects' ? act.difficulty : undefined);
+    // Prototyping: a failed project still leaves something rough to show.
+    const quality = outcome.id === 'failure' ? 'poor' : outcome.id;
+    project = addProject(s, makes, quality, act.cat === 'projects' ? act.difficulty : undefined);
     effect.projects = (effect.projects ?? 0) + project.points;
     if (project.users) effect.users = (effect.users ?? 0) + project.users;
   }
@@ -482,7 +541,9 @@ export function doActivity(s, activityId, rng = Math.random, mods = {}) {
 
   // A skill for doing it well. Never announced ahead of time.
   let awarded = null;
-  if (act.award && outcome && rank(outcome.id) >= rank(act.award.atLeast) && gainSkill(s, act.award.skill)) awarded = act.award.skill;
+  for (const a of [act.award ?? []].flat()) {
+    if (outcome && rank(outcome.id) >= rank(a.atLeast) && gainSkill(s, a.skill)) awarded = a.skill;
+  }
 
   // The Score (engine/score.js, data/score.js).
   recordAttributeGains(s, applied, act.name);

@@ -42,13 +42,13 @@ export const BOSSES = [
     number: 1,
     name: 'The Job Hunt',
     bg: 'boss1',
-    health: 880,
+    health: 1100,
     attacks: [
       {
         id: 'ghosted',
         name: 'Ghosted',
         damage: 5,
-        tip: 'Nothing softens being ghosted. A stronger portfolio ends the hunt sooner, so you get ghosted less.', // DRAFT
+        tip: 'A stronger portfolio ends the hunt sooner, so you get ghosted less.', // DRAFT
       },
       {
         id: 'entryLevel',
@@ -66,7 +66,7 @@ export const BOSSES = [
     number: 2,
     name: 'The Technical Interview',
     bg: 'boss2',
-    health: 1000,
+    health: 1120,
     attacks: [
       { id: 'whiteboard', name: 'Whiteboard Problem', damage: 9, technical: true },
       {
@@ -86,7 +86,7 @@ export const BOSSES = [
     number: 3,
     name: 'The Legacy Codebase',
     bg: 'boss3',
-    health: 1080,
+    health: 1250,
     attacks: [
       { id: 'undocumented', name: 'Undocumented Function', damage: 9, technical: true },
       { id: 'mergeConflict', name: 'Merge Conflict', damage: 8, halvedIf: { skill: 'teamwork' } },
@@ -100,7 +100,7 @@ export const BOSSES = [
     number: 4,
     name: 'The Deadline',
     bg: 'boss4',
-    health: 935,
+    health: 1045,
     attacks: [
       {
         id: 'crunch',
@@ -121,7 +121,7 @@ export const BOSSES = [
     name: 'The Pitch Meeting',
     interest: 'games',
     bg: 'boss5a',
-    health: 1300,
+    health: 1455,
     attacks: [
       { id: 'isItFun', name: '"Is It Fun?"', damage: 12, halvedIf: { skill: 'userFeedback' } },
       { id: 'willItSell', name: '"Will It Sell?"', damage: 12, halvedIf: { min: { charisma: 6 } } },
@@ -135,13 +135,13 @@ export const BOSSES = [
     name: 'The Production Outage',
     interest: 'software',
     bg: 'boss5b',
-    health: 1400,
+    health: 1570,
     attacks: [
       {
         id: 'threeAmPage',
         name: '3 AM Page',
         damage: 8,
-        tip: 'Nothing softens a 3 AM page. Come in rested, or keep a Mentor Call to block one.', // DRAFT
+        tip: 'Come in rested, or keep a Mentor Call to block one.', // DRAFT
       },
       {
         id: 'rootCause',

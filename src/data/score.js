@@ -24,7 +24,7 @@
 export const SCORE_LINES = [
   // ---------------------------------------------------------- anywhere
   { id: 'attributeUp', label: 'Raised an attribute', icon: 'arrow-up', points: 600, cap: 15, capPer: 'key' },
-  { id: 'skillGained', label: 'Earned a skill', icon: 'sparkles', points: 2000, cap: 1, capPer: 'key' },
+  { id: 'skillGained', label: 'Earned a skill', icon: 'sparkles', points: 1500, cap: 1, capPer: 'key' },
   { id: 'skillGainedRare', label: 'Earned an exceptional skill', icon: 'award', points: 6000, cap: 1, capPer: 'key' },
   { id: 'skillLost', label: 'Lost a skill', icon: 'arrow-down', points: -2500, cap: 1, capPer: 'key' },
   { id: 'eventAnswered', label: 'Answered an event', icon: 'message-square', points: 1000, cap: 4, capPer: 'period' },
@@ -57,7 +57,7 @@ export const SCORE_LINES = [
 ];
 
 // Skills that count as "exceptional" (design: +5,000 instead of an ordinary skill's points).
-export const RARE_SKILLS = ['realExperience', 'academicHonors', 'employerRecognition', 'professionalReferral'];
+export const RARE_SKILLS = ['realExperience', 'academicHonors', 'employerRecognition', 'professionalReferral', 'productLaunch', 'professionalReputation', 'vrDevelopment'];
 
 // A quick win: points for each second under this (design: "time required to overcome the Boss").
 export const SCORE_PAR_SECONDS = 45;

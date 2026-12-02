@@ -101,7 +101,19 @@ function equipment(s) {
 //   teammateDamagePct          the Teammate adds more or less (Active Listening, Social Isolation)
 //   actionBonusPct + actions   those actions are stronger (Creative Problem Solving, equipment)
 //   lowEnergyBonusPct + belowPct   your side adds more while Energy is low (Composure)
-//   attackGrows                an attack grows faster (Procrastination)
+//   attackGrows                an attack grows faster (Procrastination), or slower
+//                              with a negative extraPerUse (Project Management)
+// Version 1.9 adds:
+//   damageTakenPct + attacks   only those attacks cost you less (Code Review: Explain Your Code)
+//   actionBonusPct + bosses    that action is stronger only in those fights
+//   actionAdd { action, per, amount, cap }   +amount on that action for each point
+//                              of a counter (Product Launch: users), up to cap
+//   healTakenPct               the boss's heals do less (Scope Management)
+//   lowEnergyTakenPct + belowPct   attacks cost less while your Energy is low (Crisis Management)
+//   speedPct                   your bar fills this much faster (Productivity)
+//   teammateSpeedPct           your Teammate's bar fills faster (Delegation)
+//   actionEvery { action: n }  that action is ready every n turns (Brainstorming)
+//   fitFloor                   an action a fight counts less counts at least this (Open Mindedness)
 const OWN_RULE = new Set(['realExperience', 'userFeedback', 'fundamentals', 'aiLiteracy']);
 function bonuses(s) {
   const fromSkills = s.skills
@@ -146,6 +158,10 @@ export function createFight(s, bossId, { rng = Math.random } = {}) {
   const has = new Set(s.skills);
   const hp = bossStartHealth(s, boss);
   const actions = actionsIn(s, boss);
+  const fx = bonuses(s);
+  const sum = (key) => fx.reduce((n, b) => n + (b[key] ?? 0), 0);
+  // How many of your turns between uses (Brainstorming makes Pitch an Idea come sooner).
+  const every = Object.fromEntries(actions.map((a) => [a.id, Math.min(a.every ?? 1, ...fx.map((b) => b.actionEvery?.[a.id] ?? Infinity))]));
   const fight = {
     boss,
     rng,
@@ -159,13 +175,15 @@ export function createFight(s, bossId, { rng = Math.random } = {}) {
     supports: actions.filter((a) => a.kind === 'guard' || a.kind === 'recover'),
     // Your turn number from which each action can be used again. An attack is
     // first ready on turn `every`, a support action from turn 1.
-    readyAt: Object.fromEntries(actions.map((a) => [a.id, a.kind === 'attack' ? a.every : 1])),
+    every,
+    readyAt: Object.fromEntries(actions.map((a) => [a.id, a.kind === 'attack' ? every[a.id] : 1])),
+    fitFloor: Math.max(0, ...fx.map((b) => b.fitFloor ?? 0)),
     aiDependency: hiddenStacks(s, 'aiDependency'), // hidden condition: AI shortcuts, once there are 2+
     // Turns lost at the start (Neglected Maintenance: the laptop freezes), with the condition behind it.
     frozen: s.hidden.map((h) => ({ id: h.id, e: hiddenOf(h.id).battle })).filter((x) => x.e?.kind === 'lostTurns').map((x) => ({ id: x.id, turns: x.e.turns }))[0] ?? null,
     stats: { ...s.stats },
     counters: { ...s.counters },
-    bonuses: bonuses(s),
+    bonuses: fx,
     items: s.career.items.filter((id) => byId(data.items, id).effect), // the ones a fight can use
     healthChanges: hp.changes,
 
@@ -174,7 +192,7 @@ export function createFight(s, bossId, { rng = Math.random } = {}) {
       startEnergy: Math.min(s.stats.energy, s.stats.maxEnergy),
       maxEnergy: s.stats.maxEnergy,
       charge: 0, // seconds of charge so far
-      interval: data.fight.playerInterval,
+      interval: data.fight.playerInterval / (1 + sum('speedPct') / 100),
       actions: 0, // how many turns you have taken
       coffeeLeft: 0, // turns left that charge twice as fast
     },
@@ -187,7 +205,7 @@ export function createFight(s, bossId, { rng = Math.random } = {}) {
       uses: {}, // attack id -> times used (for Crunch)
     },
     teammate: actions.some((a) => a.kind === 'ally')
-      ? { charge: 0, interval: data.fight.teammateInterval }
+      ? { charge: 0, interval: data.fight.teammateInterval / (1 + sum('teammateSpeedPct') / 100) }
       : null,
 
     aiActive: has.has('aiLiteracy'), // AI Literacy can be switched off mid-fight
@@ -238,16 +256,24 @@ export function fitOf(boss, action) {
 }
 
 function fitPart(f, action) {
-  const x = fitOf(f.boss, action);
+  let x = fitOf(f.boss, action);
+  if (x > 0 && x < 1 && f.fitFloor) x = Math.max(x, f.fitFloor); // Open Mindedness
   if (x === 1) return [];
   return [{ label: x > 1 ? 'counts extra here' : 'counts less here', x, fit: true }];
 }
 
-// Bonuses that make one action stronger (Creative Problem Solving, equipment).
+// Bonuses that make one action stronger (Creative Problem Solving, equipment),
+// and flat ones that grow with a counter (Product Launch).
 function actionParts(f, action) {
-  return f.bonuses
-    .filter((b) => b.actionBonusPct && b.actions?.includes(action.id))
+  const here = (b) => !b.bosses || b.bosses.includes(f.boss.id);
+  const flat = f.bonuses
+    .filter((b) => b.actionAdd?.action === action.id)
+    .map((b) => ({ label: b.label, add: Math.min(b.actionAdd.cap, b.actionAdd.amount * (f.counters[b.actionAdd.per] ?? 0)) }))
+    .filter((p) => p.add > 0);
+  const mult = f.bonuses
+    .filter((b) => b.actionBonusPct && b.actions?.includes(action.id) && here(b))
     .map((b) => ({ label: b.label, x: pct(b.actionBonusPct), item: b.item, hidden: b.hidden }));
+  return [...flat, ...mult];
 }
 
 // Multipliers on everything your side adds (you and the Teammate).
@@ -368,7 +394,11 @@ function supportWanted(f, a) {
   { label, add } for extra damage, { label, x } for halving and softening.
 */
 export function previewBossHit(f, attack = f.foe.next) {
-  if (attack.heal) return { attack, damage: 0, heal: attack.heal, parts: [] };
+  if (attack.heal) {
+    // Scope Management: the boss's heals do less.
+    const parts = f.bonuses.filter((b) => b.healTakenPct).map((b) => ({ label: b.label, x: pct(b.healTakenPct) }));
+    return { attack, damage: 0, heal: round(total(attack.heal, parts)), parts };
+  }
   const parts = [];
   // The hidden condition AI Dependency: worse for every AI shortcut you took.
   if (attack.perAiShortcut && f.aiDependency) {
@@ -378,11 +408,13 @@ export function previewBossHit(f, attack = f.foe.next) {
   if (attack.growsPerUse && f.foe.uses[attack.id]) {
     const add = attack.growsPerUse * f.foe.uses[attack.id];
     parts.push({ label: 'grown', add, worse: `It grows every time it is used (+${add} so far).` });
-    // A hidden condition that makes it grow faster (Procrastination: the Crunch).
+    // A hidden condition that makes it grow faster (Procrastination: the Crunch),
+    // or a skill that makes it grow slower (Project Management).
     for (const b of f.bonuses) {
       if (b.kind === 'attackGrows' && b.attack === attack.id) {
         const more = b.extraPerUse * f.foe.uses[attack.id];
-        parts.push({ label: b.label, add: more, worse: `It grew faster for you (+${more}).`, hidden: b.hidden });
+        if (more >= 0) parts.push({ label: b.label, add: more, worse: `It grew faster for you (+${more}).`, hidden: b.hidden });
+        else parts.push({ label: b.label, add: Math.max(more, -add) });
       }
     }
   }
@@ -392,8 +424,11 @@ export function previewBossHit(f, attack = f.foe.next) {
     parts.push({ label: 'Fundamentals', x: pct(effectOf('fundamentals').technicalDamageTakenPct) });
   }
   for (const b of f.bonuses) {
-    if (b.damageTakenPct && (!b.bosses || b.bosses.includes(f.boss.id))) {
+    if (b.damageTakenPct && (!b.bosses || b.bosses.includes(f.boss.id)) && (!b.attacks || b.attacks.includes(attack.id))) {
       parts.push({ label: b.label, x: pct(b.damageTakenPct) });
+    }
+    if (b.lowEnergyTakenPct && f.player.energy < (b.belowPct / 100) * f.player.maxEnergy) {
+      parts.push({ label: b.label, x: pct(b.lowEnergyTakenPct) });
     }
   }
   if (f.guard) parts.push({ label: f.guard.action.name, x: 1 - f.guard.pct / 100, guard: true });
@@ -455,7 +490,7 @@ function hitBoss(f, amount) {
 }
 
 function supportActs(f, a, n) {
-  f.readyAt[a.id] = n + a.every;
+  f.readyAt[a.id] = n + f.every[a.id];
   const { amount, parts } = supportAmount(f, a);
   if (a.kind === 'guard') {
     f.guard = { pct: amount, action: a };
@@ -495,7 +530,7 @@ function playerActs(f) {
   f.player.actions = n;
   // A hidden condition that weakens this action (Damaged Reputation) names itself the first time.
   for (const p of hit.parts) if (p.hidden && p.x < 1) { const l = note(f, p.hidden); if (l) lines.push(l); }
-  f.readyAt[hit.action.id] = n + hit.action.every;
+  f.readyAt[hit.action.id] = n + f.every[hit.action.id];
   if (f.player.coffeeLeft > 0) f.player.coffeeLeft -= 1;
   addDealt(f, hit.action.id, hit.damage);
   const why = hit.parts.length ? ` (${explain(hit.parts)})` : '';
@@ -740,10 +775,20 @@ export function rewardFor(s, f) {
   const stars = fightStars(s, f);
   const skills = [];
   if (stars === 3 && !s.skills.includes('employerRecognition')) skills.push('employerRecognition');
+  // Version 1.9: Perseverance for pulling through on almost nothing; Professional
+  // Reputation for a second win of 2 stars or more.
+  if (f.player.energy < 0.25 * f.player.maxEnergy && !s.skills.includes('perseverance')) skills.push('perseverance');
+  if (stars >= 2 && (s.career?.stars ?? []).some((n) => n >= 2) && !s.skills.includes('professionalReputation')) skills.push('professionalReputation');
+  const effect = { ...(f.boss.reward?.effect ?? {}) };
+  // Perseverance (held before this win): +1 to your lowest attribute.
+  if (s.skills.includes('perseverance')) {
+    const low = data.attributes.map((a) => a.key).sort((a, b) => s.stats[a] - s.stats[b])[0];
+    effect[low] = (effect[low] ?? 0) + skillOf('perseverance').effect.afterWinRaise;
+  }
   const back = energyBackAfterWin(s);
   return {
     text: f.boss.reward?.text ?? '',
-    effect: { ...(f.boss.reward?.effect ?? {}) },
+    effect,
     skills,
     energyPct: back.pct,
     energyChanges: back.changes,

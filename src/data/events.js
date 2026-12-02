@@ -85,6 +85,7 @@ export const COLLEGE_EVENTS = [
     choices: [
       { label: "Build a friend's app for free", effect: { money: -1, energy: -4 }, project: { type: 'friendsApp', quality: 'satisfactory' } },
       { label: 'Pick up a shift instead', effect: { money: 2 } },
+      { label: 'Talk them into paying something', needsSkill: 'persuasion', effect: { money: 2, energy: -4 }, project: { type: 'friendsApp', quality: 'satisfactory' } },
       { label: 'Say yes, then never start', effect: {}, tally: { broke: 1, delays: 1 } },
     ],
     fact: 'grayCurrentJobs', // PICK
@@ -123,7 +124,7 @@ export const COLLEGE_EVENTS = [
     sender: 'Yourself',
     lead: 'You copy the same thing by hand every week. There has to be a script for this.',
     choices: [
-      { label: 'Automate it', effect: { creativity: 1, energy: -5 }, project: { type: 'weeklyScript', quality: 'satisfactory' } },
+      { label: 'Automate it', effect: { creativity: 1, energy: -5 }, project: { type: 'weeklyScript', quality: 'satisfactory' }, skill: 'automation' },
       { label: 'Live with it', effect: {} },
     ],
     fact: 'ryanAdvice', // PICK
@@ -175,6 +176,9 @@ export const COLLEGE_EVENTS = [
     tags: ['equipment', 'money'],
     choices: [
       { label: 'Pay for repair', effect: { money: -2 }, tally: { repairs: 1 } },
+      { label: 'Fix it yourself', needsSkill: 'computerRepair', effect: { money: -1, experience: 1 }, tally: { repairs: 1 } },
+      // Your files are safe in your repository (Version 1.9): no project is lost.
+      { label: 'Use the lab computers; your code is in your repository', needsSkill: 'versionControl', effect: { maxEnergy: -3 } },
       // Your project files die with the laptop: the Portfolio skill is lost until you finish another project.
       { label: 'Use the lab computers', effect: { maxEnergy: -3 }, loseSkill: 'portfolio' },
     ],
@@ -188,6 +192,7 @@ export const COLLEGE_EVENTS = [
     tags: ['equipment'],
     choices: [
       { label: 'Clean it out and replace the battery', effect: { money: -1 }, tally: { repairs: 1 } },
+      { label: 'Open it up and clean it yourself', needsSkill: 'computerRepair', effect: { experience: 1 }, tally: { repairs: 1 } },
       { label: 'Ignore it. It still turns on.', effect: {}, tally: { ignoredRepairs: 1 } },
     ],
     fact: null,
@@ -237,6 +242,7 @@ export const COLLEGE_EVENTS = [
     tags: ['money'],
     choices: [
       { label: 'Pay it all', effect: { money: -2 } },
+      { label: 'Find a cheaper way for each one', needsSkill: 'resourcefulness', effect: { money: -1, adaptability: 1 } },
       { label: 'Put it off until next month', effect: { energy: -5 }, tally: { delays: 1 } },
     ],
     fact: null,
@@ -374,6 +380,7 @@ export const COLLEGE_EVENTS = [
           choices: [
             { label: 'Show your projects', needs: { projects: 2 }, effect: { charisma: 1, experience: 1 } },
             { label: '"Nothing yet."', effect: { creativity: 1 } },
+            { label: 'Map out every class until graduation', effect: { discipline: 1 }, skill: 'academicPlanning' },
           ],
         },
       },
@@ -605,6 +612,7 @@ export const ACTIVITY_EVENTS = [
       { label: 'Stay calm and work through it', roll: { atLeast: 4, attrs: ['knowledge'], win: 'You knew this.', lose: 'Blank. Total blank.' }, rollBonus: 1, effect: {} },
       { label: 'Guess and move on', effect: {} },
       { label: 'Check it twice', needsSkill: 'attentionToDetail', rollBonus: 1, effect: {} },
+      { label: 'Answer what you can, bluff the rest with style', needsSkill: 'improvisation', rollBonus: 1, effect: { adaptability: 1 } },
     ],
     fact: 'grayCourseLoad', // PICK
   },
@@ -660,7 +668,7 @@ export const ACTIVITY_EVENTS = [
     when: { category: 'internships' },
     choices: [
       { label: 'Walk them through it', rollBonus: 2, effect: {}, blockedBy: 'aiDependency' },
-      { label: 'Take the notes and fix it', effect: { knowledge: 1 } },
+      { label: 'Take the notes and fix it', effect: { knowledge: 1 }, skill: 'codeReview' },
     ],
     fact: 'onetTasks', // PICK
   },
@@ -734,6 +742,7 @@ export const CAREER_EVENTS = [
     when: { employed: true },
     choices: [
       { label: 'Speak up to get it on track', effect: { charisma: 1 } },
+      { label: 'Turn it into a joke that ends the meeting', needsSkill: 'improvisation', effect: { charisma: 1, energy: 5 } },
       { label: 'Zone out', effect: { energy: 5 } },
     ],
     fact: 'onetContact', // PICK
@@ -771,6 +780,7 @@ export const CAREER_EVENTS = [
     when: { employed: true },
     choices: [
       { label: 'Update your portfolio', effect: { projects: 1 } },
+      { label: 'Volunteer to help with whatever comes next', needsSkill: 'improvisation', effect: { adaptability: 1, experience: 1 } },
       { label: 'Doomscroll', effect: { energy: -5 } },
     ],
     fact: 'blsGrowth', // PICK
@@ -785,6 +795,7 @@ export const CAREER_EVENTS = [
     choices: [
       { label: 'Negotiate', effect: { money: 3 } },
       { label: 'Negotiate like you mean it', needsSkill: 'negotiation', effect: { money: 4 } },
+      { label: 'Argue for both, and get both', needsSkill: 'persuasion', effect: { money: 2, charisma: 1 } },
       { label: 'Take the high-profile project', effect: { charisma: 1 } },
     ],
     fact: 'blsWages', // PICK
@@ -798,6 +809,7 @@ export const CAREER_EVENTS = [
     when: { needs: { projects: 1 } },
     choices: [
       { label: 'Restore everything from your backup', effect: {}, needsItem: 'backupDrive', tally: { repairs: 1 } },
+      { label: 'Clone your repositories onto a new drive', needsSkill: 'versionControl', effect: { money: -1 }, tally: { repairs: 1 } },
       { label: 'Pay for an emergency repair', effect: { money: -3 }, tally: { repairs: 1 } },
       { label: 'Let it go and start over', effect: { energy: -5 }, loseSkill: 'portfolio' },
     ],
@@ -811,6 +823,7 @@ export const CAREER_EVENTS = [
     tags: ['equipment'],
     choices: [
       { label: 'Get it serviced', effect: { money: -1 }, tally: { repairs: 1 } },
+      { label: 'Open it up and replace the thermal paste', needsSkill: 'computerRepair', effect: { experience: 1 }, tally: { repairs: 1 } },
       { label: 'Put it on a cold drink can and carry on', effect: {}, tally: { ignoredRepairs: 1 } },
     ],
     fact: null,
@@ -852,7 +865,7 @@ export const CAREER_EVENTS = [
     tags: ['recruiter'],
     when: { rounds: [2] },
     choices: [
-      { label: 'Practice with old interview questions', effect: { knowledge: 1, energy: -5 } },
+      { label: 'Practice with old interview questions', effect: { knowledge: 1, energy: -5 }, skill: 'interviewPreparation' },
       { label: 'Walk through your own projects out loud', needs: { projects: 2 }, blockedBy: 'aiDependency', effect: { experience: 1, charisma: 1 } },
       { label: 'Wing it', effect: { energy: 5 } },
     ],
@@ -896,6 +909,7 @@ export const CAREER_EVENTS = [
     choices: [
       { label: 'Talk it through', roll: { atLeast: 4, attrs: ['charisma'], win: 'You find a middle way.', lose: 'It got heated.' }, effect: { charisma: 1, experience: 1 } },
       { label: 'Listen first, then explain', needsSkill: 'emotionalIntelligence', effect: { charisma: 2 } },
+      { label: 'Show them why both changes can live together', needsSkill: 'persuasion', effect: { charisma: 1, experience: 1 }, tally: { kept: 1 } },
       { label: 'Take it to the manager', effect: { experience: 1, charisma: -1 } },
     ],
     fact: 'onetTeamwork', // PICK
@@ -922,7 +936,7 @@ export const CAREER_EVENTS = [
     tags: ['deadline'],
     when: { employed: true },
     choices: [
-      { label: 'Push back politely', roll: { atLeast: 4, attrs: ['charisma', 'discipline'], win: 'Friday stays Friday.', lose: 'They went over your head.' }, effect: { discipline: 1 } },
+      { label: 'Push back politely', roll: { atLeast: 4, attrs: ['charisma', 'discipline'], win: 'Friday stays Friday.', lose: 'They went over your head.' }, effect: { discipline: 1 }, skill: 'scopeManagement' },
       { label: 'Say yes to everything', effect: { experience: 1, energy: -7 } },
       { label: 'Say yes and hope', effect: {}, tally: { delays: 1, broke: 1 } },
     ],
@@ -951,7 +965,7 @@ export const CAREER_EVENTS = [
     tags: ['professional', 'money'],
     when: { needs: { projects: 4 } },
     choices: [
-      { label: 'Pitch it', roll: { atLeast: 4, attrs: ['creativity', 'charisma'], win: 'Funded!', lose: '"Not a fit for us right now."' }, effect: { money: 4, creativity: 1 }, blockedBy: 'damagedReputation' },
+      { label: 'Pitch it', roll: { atLeast: 4, attrs: ['creativity', 'charisma'], win: 'Funded!', lose: '"Not a fit for us right now."' }, effect: { money: 4, creativity: 1 }, blockedBy: 'damagedReputation', skill: 'entrepreneurship' },
       { label: 'Keep it a side project', effect: { creativity: 1 } },
     ],
     fact: 'ghagProducts', // PICK
@@ -980,7 +994,7 @@ export const CAREER_EVENTS = [
     tags: ['professional', 'help'],
     when: { employed: true },
     choices: [
-      { label: 'Yes', effect: { knowledge: 1 }, item: 'mentorCall' },
+      { label: 'Yes', effect: { knowledge: 1 }, item: 'mentorCall', skill: 'professionalMentor' },
       { label: 'You are fine on your own', effect: {} },
     ],
     fact: 'ryanAdvice', // PICK
@@ -993,6 +1007,7 @@ export const CAREER_EVENTS = [
     tags: ['money'],
     choices: [
       { label: 'Pay it', effect: { money: -2 } },
+      { label: 'Set up a payment plan and seal the windows', needsSkill: 'resourcefulness', effect: { money: -1, adaptability: 1 } },
       { label: 'Call and dispute it', roll: { atLeast: 4, attrs: ['charisma'], win: 'They fixed the meter reading.', lose: 'On hold for an hour, then the same bill.' }, effect: { charisma: 1 } },
     ],
     fact: null,
@@ -1223,7 +1238,7 @@ export const CAREER_EVENTS = [
         next: {
           lead: '"Pay? I thought it was a small thing." There is a long pause.',
           choices: [
-            { label: 'Explain what it takes and quote a price', roll: { atLeast: 4, attrs: ['charisma'], win: '"Okay. That is fair."', lose: '"We will find someone else."' }, effect: { money: 3, charisma: 1 } },
+            { label: 'Explain what it takes and quote a price', roll: { atLeast: 4, attrs: ['charisma'], win: '"Okay. That is fair."', lose: '"We will find someone else."' }, effect: { money: 3, charisma: 1 }, skill: 'scopeManagement' },
             { label: 'Do it for free, this once', effect: { experience: 1, energy: -6 }, tally: { kept: 1 } },
             { label: 'Say no', effect: {} },
           ],
@@ -1319,6 +1334,7 @@ export const CAREER_EVENTS = [
     when: { below: { energy: 10 } },
     choices: [
       { label: 'Go home and sleep', effect: { energy: 12 }, tally: { rested: 1 } },
+      { label: 'Cut today down to the one thing that matters', roll: { atLeast: 4, attrs: ['adaptability', 'discipline'], win: 'One thing, done. You go home on time.', lose: 'You tried. Everything still feels urgent.' }, effect: { energy: 8 }, skill: 'crisisManagement' },
       { label: 'Another coffee', effect: { energy: 4, maxEnergy: -2 } },
     ],
     fact: 'ghagHours', // PICK
@@ -1348,6 +1364,8 @@ export const CAREER_EVENTS = [
     when: { hasHidden: 'neglectedMaintenance', rounds: [2, 3, 4, 5] },
     choices: [
       { label: 'Restore from your backup on a new laptop', needsItem: 'backupDrive', effect: { money: -3 }, tally: { repairs: 1 } },
+      { label: 'Get a cheap used laptop and clone your repositories', needsSkill: 'versionControl', effect: { money: -2 }, tally: { repairs: 1 } },
+
       { label: 'Pay for the repair', effect: { money: -3 }, tally: { repairs: 1 } },
       { label: 'Borrow an old one and lose your files', effect: { energy: -5 }, loseSkill: 'portfolio', tally: { repairs: 1 } },
     ],
