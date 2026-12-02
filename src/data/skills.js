@@ -50,6 +50,7 @@
                               Version 1.6: the actions and their power live there)
                      effect   a constant effect, e.g. { damageBonusPct: 15 }
                      text     the whole thing in one line
+    eventOdds        optional (Version 1.7): { tag: x } events with that tag are x times as likely
     effect           what it does outside fights (read by the engine that owns
                      the rule: career.js, college.js)
     facts            fact ids shown with it (facts.js)
@@ -100,6 +101,7 @@ export const SKILLS = [
   },
   {
     id: 'teamwork',
+    eventOdds: { team: 1.5 }, // Version 1.7: events with these tags are likelier (data/events.js)
     name: 'Teamwork',
     icon: 'users',
     description: 'You know how to work with other people, so other people work with you.',
@@ -123,6 +125,7 @@ export const SKILLS = [
   },
   {
     id: 'professionalReferral',
+    eventOdds: { recruiter: 1.5 }, // Version 1.7: events with these tags are likelier (data/events.js)
     name: 'Professional Referral',
     icon: 'handshake',
     description: 'Someone inside is willing to say your name out loud.',
@@ -228,6 +231,7 @@ export const SKILLS = [
   // ------------------------------------------------ money
   {
     id: 'financialFreedom',
+    eventOdds: { money: 0.5 }, // Version 1.7: events with these tags are likelier (data/events.js)
     name: 'Financial Freedom',
     icon: 'gem',
     description: 'Money has never been the thing that decided what you could do.',
@@ -299,6 +303,7 @@ export const SKILLS = [
   // ------------------------------------------------ people, habits, accomplishments
   {
     id: 'networking',
+    eventOdds: { professional: 1.5, recruiter: 1.5 }, // Version 1.7: events with these tags are likelier (data/events.js)
     name: 'Networking',
     icon: 'mail',
     description: 'You write to strangers, and some of them write back.',
@@ -316,6 +321,7 @@ export const SKILLS = [
   },
   {
     id: 'healthyRoutine',
+    eventOdds: { burnout: 0.5 }, // Version 1.7: events with these tags are likelier (data/events.js)
     name: 'Healthy Routine',
     icon: 'bed',
     description: 'You learned early that rest is part of the work.',
@@ -485,6 +491,7 @@ export const SKILLS = [
   },
   {
     id: 'emotionalIntelligence',
+    eventOdds: { help: 1.5 }, // Version 1.7: events with these tags are likelier (data/events.js)
     name: 'Emotional Intelligence',
     icon: 'heart-handshake',
     description: "You notice how people feel, and what to say next.",
@@ -533,6 +540,7 @@ export const SKILLS = [
   },
   {
     id: 'stressManagement',
+    eventOdds: { burnout: 0.5 }, // Version 1.7: events with these tags are likelier (data/events.js)
     name: 'Stress Management',
     icon: 'leaf',
     description: "You know how to switch off, and you do it before you have to.",

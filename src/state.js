@@ -71,8 +71,10 @@ export function createState(choices = {}) {
     // Skills and hidden conditions (Version 1.2, engine/skills.js).
     skills: [], // ids of the skills you have, in the order you got them
     skillsLost: {}, // skills you lost, with what you had then (so they can come back)
-    hidden: [], // hidden conditions: [{ id, stacks }]. Never listed on screen.
-    hiddenCleared: [], // personality conditions grown out of (they never come back)
+    hidden: [], // hidden conditions: [{ id, stacks, since }]. Never listed on screen (engine/hidden.js).
+    hiddenBase: {}, // where each condition's build rule counts from (the start, or when it last cleared)
+    hiddenCleared: [], // conditions cleared at least once (they can come back, Version 1.7)
+    tally: {}, // things counted for the hidden conditions (data/hidden.js TALLIES)
     notes: [], // news for the watch: [{ kind: 'gained' | 'regained' | 'lost', id }]
     unread: [], // skills earned but not opened in the watch's Skills app yet (the green number)
     unreadItems: [], // new things in the watch's Inventory not looked at yet: an item id, or 'project:<type>:<quality>'
@@ -121,8 +123,10 @@ export function createState(choices = {}) {
 
     eventsSeen: [], // event ids already drawn, so they don't repeat
   };
-  // The personality's hidden condition (Version 1.4): never shown, cleared by doing something.
+  // The personality's hidden condition (Version 1.4) and the finance tier's
+  // (Version 1.7: Financial Instability). Never shown, cleared by doing something.
   if (type?.hidden) setHidden(s, type.hidden);
+  for (const h of data.hiddenConditions) if (h.startsWith?.includes(finance.id)) setHidden(s, h.id);
   // The skills everyone starts with (Programming), the 1%'s Financial Freedom,
   // and the personality's starting skills.
   syncSkills(s);

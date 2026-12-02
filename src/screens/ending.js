@@ -93,6 +93,23 @@ function salaryLine() {
     </p>`;
 }
 
+// The hidden conditions, named at last (Version 1.7; ROADMAP.md section 4, point 3):
+// what you still carried, and what you grew out of. Point at a name for how it clears.
+function hiddenLine(s) {
+  const def = (id) => byId(data.hiddenConditions, id);
+  const tag = (id) => `<span class="rc-hid__name" data-tip="${h(def(id).description)} ${h(def(id).consequence)} Clears: ${h(def(id).clears)}">${h(def(id).name)}</span>`;
+  const carried = s.hidden.map((x) => x.id);
+  const grew = s.hiddenCleared.filter((id) => !carried.includes(id));
+  if (!carried.length && !grew.length) return '';
+  return `
+    <p class="rc-hid">
+      <b>Hidden conditions</b>
+      ${carried.length ? `<span>Held you back: ${carried.map(tag).join(' ')}</span>` : '<span>Nothing held you back at the end.</span>'}
+      ${grew.length ? `<span class="rc-hid__grew">Grew out of: ${grew.map(tag).join(' ')}</span>` : ''}
+      <small>Point at one to see what it did and how it clears.</small>
+    </p>`;
+}
+
 export const endingScreen = {
   bg: 'ending',
   watch: false,
@@ -120,6 +137,7 @@ export const endingScreen = {
             <thead><tr><th>#</th><th>Boss</th><th>Result</th><th>Time</th><th>What carried you</th><th>What hurt you</th></tr></thead>
             <tbody>${rows(v)}</tbody>
           </table>
+          ${hiddenLine(s)}
           <footer class="rc__foot">
             ${salaryLine()}
             <div class="end-btns">

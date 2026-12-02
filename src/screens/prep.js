@@ -27,12 +27,12 @@
 import { showSkillNotes } from '../ui/skillNotes.js';
 import { data } from '../data/index.js';
 import * as career from '../engine/career.js';
-import { eventChoiceStatus } from '../engine/college.js';
 import { renderWatch, dockWatch, openWatchEvent } from '../ui/watch.js';
 import { youPanel } from '../ui/youPanel.js';
 import { icon } from '../ui/icons.js';
 import { escapeHtml, formatEffect, moneyText } from '../ui/format.js';
-import { replyText } from '../ui/collegeController.js';
+import { replyViews, resultView, recurringText, recurringEvent, familyText } from '../ui/eventView.js';
+import { familyHelpLeft } from '../engine/resources.js';
 import { run, ladderOf, goFight } from '../ui/careerController.js';
 import { borrowOffer } from '../ui/borrowOffer.js';
 import { roundView, cityPlaces, placeView, activityReplies, hqInfo } from '../ui/prepInfo.js';
@@ -153,46 +153,50 @@ export const prepScreen = {
       });
     }
 
-    // The news when a round begins: the paycheck, Financial Freedom, a loan repaid.
+    // The recurring events when a round begins (data/events.js RECURRING_EVENTS):
+    // Payday and money from home in one message from the bank, with the rent
+    // that is due; then the friend's Debt Repayment, if you owed them.
     function roundNews(after) {
       const r = s.career.round;
-      if (r.newsShown || !r.news?.length) return after?.();
+      if (r.newsShown) return after?.();
       r.newsShown = true;
-      const lines = r.news.map((n) => {
-        if (n.kind === 'paycheck') return `Your paycheck: +${moneyText(n.money)}.`;
-        if (n.kind === 'gift') return `From your family, as always: +${moneyText(n.money)}.`;
-        if (n.paid === n.amount) return `You paid your friend back ${moneyText(n.paid)}.`;
-        return `You could only pay your friend ${moneyText(n.paid)} of ${moneyText(n.amount)}.${n.lost ? ' They stopped answering.' : ''}`;
+      const news = r.news ?? [];
+      const lines = news.flatMap((n) => {
+        if (n.kind === 'paycheck') return [recurringText('payday', 'got', { money: n.money })];
+        if (n.kind === 'gift') return [recurringText('familyGift', 'got', { money: n.money })];
+        return [];
       });
+      const debt = news.find((n) => n.kind === 'repaid');
+      const friend = () => {
+        if (!debt) return after?.();
+        message(
+          { name: recurringEvent('debtRepayment').name, sender: recurringEvent('debtRepayment').sender, lead: recurringText('debtRepayment', debt.paid === debt.amount ? 'full' : 'short', debt) },
+          [{ label: debt.paid === debt.amount ? 'Thanks again' : 'Sorry', ok: true, why: '', effectText: `-${moneyText(debt.paid)}` }],
+          () => ({ close: true }),
+          after,
+        );
+      };
+      if (!lines.length) return friend();
       message(
-        { name: `Round ${r.number}`, sender: 'Your bank', lead: lines.join(' ') },
-        [{ label: 'Got it', ok: true, why: '', effectText: `You have ${moneyText(s.stats.money)}. Rent is ${moneyText(data.prep.rent)} this round.` }],
+        { name: `Round ${r.number}: ${recurringEvent('payday').name}`, sender: recurringEvent('payday').sender, lead: lines.join(' ') },
+        [{ label: 'Got it', ok: true, why: '', effectText: `You have ${moneyText(s.stats.money)}. ${recurringText('rentDue', 'due', { money: data.prep.rent })}` }],
         () => ({ close: true }),
-        after,
+        friend,
       );
     }
 
-    // From round 2, once half the round's Time is spent: one event on the watch.
+    // Once half the round's Time is spent: the round's events on the watch, one
+    // after another (an emergency or consequence, then one from the pool).
     function maybeEvent() {
       if (!career.prepEventDue(s)) return;
-      const ev = career.drawCareerEvent(s);
-      if (!ev) return;
-      const shown = ev.choices.map((_, i) => i).filter((i) => eventChoiceStatus(s, ev, i).shown);
-      const replies = shown.map((i) => {
-        const st = eventChoiceStatus(s, ev, i);
-        return { label: st.choice.label, ok: st.ok, why: st.why, effectText: replyText(st), ignoredText: formatEffect(st.ignored), ignoredBy: st.ignoredBy?.name };
-      });
-      timer = setTimeout(() => message(ev, replies, (n) => {
-        const out = career.chooseCareerEvent(s, ev, shown[n]);
-        return {
-          die: out.die,
-          success: out.success,
-          rollText: out.die ? `Rolled a ${out.die}. ${out.success ? out.choice.roll.win ?? 'It worked.' : out.choice.roll.lose ?? 'No luck.'}` : '',
-          effectText: formatEffect(Object.fromEntries(Object.entries(out.effect).filter(([, x]) => x))),
-          ignoredText: formatEffect(out.ignored),
-          fact: out.fact,
-        };
-      }), 500);
+      const queue = career.drawCareerEvents(s);
+      const next = () => {
+        const ev = queue.shift();
+        if (!ev) return;
+        const { shown, replies } = replyViews(s, ev);
+        message(ev, replies, (n) => resultView(career.chooseCareerEvent(s, ev, shown[n])), next, queue.length ? 'Next' : 'Back to it');
+      };
+      if (queue.length) timer = setTimeout(next, 500);
     }
 
     // An activity: its message on the watch, with its replies and "Not now".
@@ -299,6 +303,15 @@ export const prepScreen = {
       }
       const paid = career.payRent(s);
       if (!paid.paid) return showScreen('ending');
+      // Family covered the rent: their message first (the Family Assistance event).
+      if (paid.helped) {
+        return message(
+          { name: recurringEvent('familyAssistance').name, sender: recurringEvent('familyAssistance').sender, lead: familyText(paid.helped, familyHelpLeft(s)) },
+          [{ label: 'Thank you', ok: true, why: '', effectText: `Rent paid. You have ${moneyText(s.stats.money)}.` }],
+          () => ({ close: true }),
+          goFight,
+        );
+      }
       goFight();
     }
 

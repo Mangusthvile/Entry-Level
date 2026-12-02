@@ -15,7 +15,7 @@
     itemShopStatus / buyItem           the shops (no Time)
     usePrepItem(s, id)                 eat or drink something in the city
     borrow / doSideHustle              the two prep skills
-    prepEventDue / drawCareerEvent / chooseCareerEvent   one event a round, halfway through
+    prepEventDue / drawCareerEvents / chooseCareerEvent   the events halfway through a round
     rentStatus / payRent               rent, when you leave for the fight
     finishFight(s, fight)              stars, the reward, Energy back, and the next round
     finalEnding(s)                     which ending your total stars give
@@ -23,12 +23,13 @@
 
 import { data, byId } from '../data/index.js';
 import {
-  eventChoiceStatus, missing, rollDie, applyChoiceSkills, rollBonus, twiceSkill, energyFor,
-  jobPayFor, gainFor, outcomeFor, addProject,
+  missing, rollDie, rollBonus, twiceSkill, energyFor,
+  jobPayFor, gainFor, outcomeFor, addProject, resolveEvent, commitment,
 } from './college.js';
 import { syncSkills, hasSkill, skillById, gainSkill, loseSkill, usedThisRound, useThisRound, newRound } from './skills.js';
 import { summary, rewardFor } from './battle.js';
-import { pickEvent } from './events.js';
+import { cityEvents } from './events.js';
+import { hasHidden, endPeriod, afterPayment } from './hidden.js';
 import { payRequired, familyHelpLeft } from './resources.js';
 import { record, recordAttributeGains } from './score.js';
 import { moneyText } from '../ui/format.js';
@@ -214,6 +215,8 @@ export function doPrepActivity(s, id, choiceIndex = null, rng = Math.random) {
   }
 
   const applied = applyCareerEffect(s, effect);
+  commitment(s, act, outcome); // paid work kept or broken (engine/hidden.js)
+  s.career.round.lastPlace = act.place; // that place's events are likelier now
   let item = null;
   if (act.gives) item = giveItem(s, act.gives);
   let regained = null;
@@ -293,15 +296,17 @@ export const fightItems = (s) => s.career.items.filter((id) => itemById(id).effe
 // ---------------------------------------------------------------- the two prep skills
 
 /*
-  Borrow Money: once per Round at the Café, a friend lends you money (more
-  with Charisma). No Time. You carry the hidden condition Outstanding Debt until
-  it comes due at the start of the next round (repayDebt, below).
+  Borrow Money: when you leave for the fight short of the rent, a friend offers
+  a loan (more with Charisma), once per Round (src/ui/borrowOffer.js). You
+  carry the hidden condition Outstanding Debt until it comes due at the start
+  of the next round (repayDebt, below). Nobody offers while you keep to
+  yourself (Social Isolation).
 */
 export function borrowStatus(s) {
   if (!hasSkill(s, 'borrowMoney')) return { has: false, ok: false, why: '', amount: 0 };
   const e = skillById('borrowMoney').effect;
   const amount = Math.min(e.max, e.base + Math.floor(s.stats.charisma / e.perCharisma));
-  const why = s.debt > 0 ? `You still owe ${moneyText(s.debt)}` : usedThisRound(s, 'borrowMoney') ? 'Once per Round' : '';
+  const why = s.debt > 0 ? `You still owe ${moneyText(s.debt)}` : usedThisRound(s, 'borrowMoney') ? 'Once per Round' : hasHidden(s, 'socialIsolation') ? 'Nobody to ask' : '';
   return { has: true, ok: !why, why, amount };
 }
 
@@ -314,13 +319,15 @@ export function borrow(s) {
   return st.amount;
 }
 
-// Pay the friend back with what you have. Not enough: the friendship (and the
-// skill) is gone. Either way the debt is over. Returns { amount, paid, lost }.
+// The design's Debt Repayment (a recurring event): pay the friend back with what
+// you have. Not enough: the friendship (a friend, and the skill) is gone. Either
+// way the debt is over. Returns { amount, paid, lost }.
 function repayDebt(s) {
   const amount = s.debt;
   const paid = Math.min(amount, s.stats.money);
   s.debt = 0;
   applyCareerEffect(s, { money: -paid });
+  if (paid < amount) applyCareerEffect(s, { friends: -1 }); // first, so a new friend can bring the skill back
   const lost = paid < amount && loseSkill(s, 'borrowMoney');
   return { amount, paid, lost, money: -paid };
 }
@@ -348,39 +355,26 @@ export function doSideHustle(s) {
 
 // ---------------------------------------------------------------- events
 
-// One event a round from round 2 (PREP.eventsFromRound), once half the
-// round's Time is spent. The screen asks after every activity.
+// Events come once half the round's Time is spent (engine/events.js cityEvents:
+// an emergency or consequence from round 1, one from the pool from round 2).
+// The screen asks after every activity.
 export function prepEventDue(s) {
   const r = s.career.round;
-  return roundNumber(s) >= P().eventsFromRound && !r.eventDone && r.timeLeft <= r.total / 2;
+  return !r.eventDone && r.timeLeft <= r.total / 2;
 }
 
-export function drawCareerEvent(s, rng = Math.random) {
+// The events that arrive now, in order (often none in round 1). The place you
+// were just at makes its own events likelier.
+export function drawCareerEvents(s, rng = Math.random) {
   s.career.round.eventDone = true;
-  const pool = data.careerEvents.filter(
-    (e) => !s.eventsSeen.includes(e.id) && missing(s, e.needs).length === 0 && (!e.when?.employed || employed(s)),
-  );
-  if (pool.length === 0) return null;
-  const ev = pickEvent(s, pool, rng); // the personality's odds count here too
-  s.eventsSeen.push(ev.id);
-  return ev;
+  return cityEvents(s, rng, { place: s.career.round.lastPlace });
 }
 
 // Same reply rules as college events (Resilience ignores the bad side).
 export function chooseCareerEvent(s, ev, index, rng = Math.random) {
-  const st = eventChoiceStatus(s, ev, index);
-  if (!st.ok) throw new Error(`Can't choose "${st.choice.label}": ${st.why}`);
-  let die = null;
-  let success = true;
-  if (st.roll) {
-    die = rollDie(rng);
-    success = die >= st.roll.atLeast;
-  }
-  const effect = success ? applyCareerEffect(s, st.effect) : {};
-  if (success) applyChoiceSkills(s, st.choice);
-  record(s, 'eventAnswered', ev.name);
-  recordAttributeGains(s, effect, ev.name);
-  return { event: ev, choice: st.choice, index, die, success, effect, ignored: st.ignored, fact: ev.fact };
+  const out = resolveEvent(s, ev, index, rng, applyCareerEffect);
+  s.career.log.push({ kind: 'event', id: ev.id, round: roundNumber(s), choice: index, success: out.success });
+  return out;
 }
 
 // ---------------------------------------------------------------- rent
@@ -399,12 +393,29 @@ export function payRent(s) {
   if (r.rentPaid) return { paid: true, already: true };
   const out = payRequired(s, P().rent, `Rent, round ${roundNumber(s)}`);
   r.rentPaid = out.paid;
+  if (out.paid) {
+    roundHabits(s);
+    afterPayment(s); // money to spare counts toward clearing Financial Instability
+  }
   if (!out.paid) {
     s.career.failed = 'rent';
     s.phase = 'ending';
   }
   syncSkills(s);
   return { ...out, amount: P().rent };
+}
+
+// The round's habits (engine/hidden.js endPeriod), as you leave for the fight.
+function roundHabits(s) {
+  const r = s.career.round;
+  const acts = s.career.log.filter((e) => e.kind === 'prep' && e.round === r.number);
+  const cat = (c) => acts.some((e) => e.act?.cat === c);
+  endPeriod(s, {
+    rested: cat('rest'),
+    // Extra paid work on top of the job (the job alone doesn't count: everyone has one).
+    worked: cat('employment') || acts.some((e) => e.id === 'sideHustle'),
+    social: cat('socialize'),
+  });
 }
 
 // ---------------------------------------------------------------- after a fight

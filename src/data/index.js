@@ -18,12 +18,12 @@ import {
 } from './college.js';
 import { SKILLS } from './skills.js';
 import { ACTIONS, ACTION_TYPES } from './actions.js';
-import { HIDDEN_CONDITIONS } from './hidden.js';
+import { HIDDEN_CONDITIONS, TALLIES, HIDDEN_RULES } from './hidden.js';
 import { DICTIONARY } from './dictionary.js';
 import { PREP, PLACES, PREP_ACTIVITIES, SKILL_PLACES, SIDE_HUSTLE_TIME, PREP_DAYS, ITEMS, FIGHT } from './career.js';
 import { SHARED_LADDER, BOSSES } from './bosses.js';
 import { SCENES } from './scenes.js';
-import { COLLEGE_EVENTS, ACTIVITY_EVENTS, CAREER_EVENTS } from './events.js';
+import { EVENT_TYPES, EVENT_TAGS, COLLEGE_EVENTS, ACTIVITY_EVENTS, CAREER_EVENTS, RECURRING_EVENTS } from './events.js';
 import { DEFEAT_ENDINGS, COLLEGE_ENDINGS, CAREER_ENDINGS, FINAL_ENDINGS, ENDING_FACTS, SALARY_JOKE, SALARY } from './endings.js';
 import { SOURCES, FACTS } from './facts.js';
 import { CREDITS } from './credits.js';
@@ -60,6 +60,8 @@ export const data = {
   actions: ACTIONS, // Version 1.6: what you can do in a fight, from skills and basics
   actionTypes: ACTION_TYPES,
   hiddenConditions: HIDDEN_CONDITIONS,
+  tallies: TALLIES, // what the hidden conditions count (Version 1.7)
+  hiddenRules: HIDDEN_RULES,
   dictionary: DICTIONARY, // the Game Dictionary's own text (rulebook, tags, terms)
 
   prep: PREP, // rounds: Time, rent, paycheck (Version 1.5)
@@ -78,6 +80,9 @@ export const data = {
   collegeEvents: COLLEGE_EVENTS, // end-of-year events
   activityEvents: ACTIVITY_EVENTS, // events inside an activity
   careerEvents: CAREER_EVENTS,
+  recurringEvents: RECURRING_EVENTS, // rent, payday, debt, family help (Version 1.7)
+  eventTypes: EVENT_TYPES,
+  eventTags: EVENT_TAGS,
 
   defeatEndings: DEFEAT_ENDINGS,
   collegeEndings: COLLEGE_ENDINGS, // failing out of college (Version 1.3)

@@ -47,7 +47,11 @@ export const INTERESTS = [
 // a debt) can't be paid. Each time, family covers what is missing and adds up to
 // `amount` more, at most `times` times in a run. After that the run ends with the
 // money-trouble ending. `unlimited` (the 1%): running out never ends the run.
-// College bills use it (1.3); rent will (1.5).
+// College bills use it (1.3), and so does rent (1.5).
+// eventOdds (Version 1.7): { tag: x } events with that tag (data/events.js
+// EVENT_TAGS) are x times as likely. Need-based aid goes to those who need it.
+// Poor and Working Class also start with the hidden condition Financial
+// Instability (data/hidden.js startsWith).
 // The numbers are a first guess, balanced in Version 1.11.
 export const FINANCE_TIERS = [
   {
@@ -60,6 +64,7 @@ export const FINANCE_TIERS = [
     moneyPerYear: 0,
     bill: 5,
     familyHelp: { times: 0, amount: 0 },
+    eventOdds: { aid: 2 },
   },
   {
     id: 'workingClass',
@@ -71,6 +76,7 @@ export const FINANCE_TIERS = [
     moneyPerYear: 0,
     bill: 3,
     familyHelp: { times: 1, amount: 1 },
+    eventOdds: { aid: 1.5 },
   },
   {
     id: 'middleClass',
@@ -82,6 +88,7 @@ export const FINANCE_TIERS = [
     moneyPerYear: 1,
     bill: 2,
     familyHelp: { times: 2, amount: 2 },
+    eventOdds: {},
   },
   {
     id: 'upperClass',
@@ -93,6 +100,7 @@ export const FINANCE_TIERS = [
     moneyPerYear: 3,
     bill: 2,
     familyHelp: { times: 3, amount: 3 },
+    eventOdds: { money: 0.75, aid: 0.5 },
   },
   {
     id: 'onePercent',
@@ -104,6 +112,7 @@ export const FINANCE_TIERS = [
     moneyPerYear: 6,
     bill: 2,
     familyHelp: { unlimited: true, amount: 4 },
+    eventOdds: { money: 0.5, aid: 0 },
   },
 ];
 

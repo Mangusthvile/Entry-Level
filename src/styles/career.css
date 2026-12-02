@@ -289,3 +289,10 @@ body[data-screen='ending'] .screen { position: relative; min-height: 0; padding:
 .end-btns .btn { white-space: nowrap; }
 .end-btns .btn .icon { width: 15px; height: 15px; }
 
+
+/* The hidden conditions, named on the report card (Version 1.7). */
+.rc-hid { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; font-size: 13px; color: var(--text-muted); }
+.rc-hid b { color: #b9a7ff; }
+.rc-hid__name { display: inline-block; padding: 1px 8px; border-radius: 999px; background: rgba(163, 113, 247, 0.14); border: 1px solid rgba(163, 113, 247, 0.4); color: #d2c4ff; cursor: help; }
+.rc-hid__grew .rc-hid__name { background: transparent; border-style: dashed; color: var(--text-muted); }
+.rc-hid small { font-size: 12px; color: var(--text-faint); }

@@ -108,7 +108,7 @@ function bonuses(s) {
     .map((id) => ({ e: skillOf(id).battle?.effect, label: skillOf(id).name, skill: id }));
   const fromHidden = s.hidden.map((h) => ({ e: hiddenOf(h.id).battle, label: hiddenOf(h.id).name, hidden: h.id }));
   const list = [...fromSkills, ...fromHidden]
-    .filter((x) => x.e && x.e.kind !== 'bossHealth' && !x.e.disablesSkill)
+    .filter((x) => x.e && x.e.kind !== 'bossHealth' && x.e.kind !== 'lostTurns' && !x.e.disablesSkill)
     .map((x) => {
       const { action, ...rest } = x.e;
       return { ...rest, actions: action ? [action] : rest.actions, label: x.label, skill: x.skill, hidden: x.hidden };
@@ -160,6 +160,8 @@ export function createFight(s, bossId, { rng = Math.random } = {}) {
     // first ready on turn `every`, a support action from turn 1.
     readyAt: Object.fromEntries(actions.map((a) => [a.id, a.kind === 'attack' ? a.every : 1])),
     aiDependency: hiddenStacks(s, 'aiDependency'), // hidden condition: AI shortcuts, once there are 2+
+    // Turns lost at the start (Neglected Maintenance: the laptop freezes), with the condition behind it.
+    frozen: s.hidden.map((h) => ({ id: h.id, e: hiddenOf(h.id).battle })).filter((x) => x.e?.kind === 'lostTurns').map((x) => ({ id: x.id, turns: x.e.turns }))[0] ?? null,
     stats: { ...s.stats },
     counters: { ...s.counters },
     bonuses: bonuses(s),
@@ -244,7 +246,7 @@ function fitPart(f, action) {
 function actionParts(f, action) {
   return f.bonuses
     .filter((b) => b.actionBonusPct && b.actions?.includes(action.id))
-    .map((b) => ({ label: b.label, x: pct(b.actionBonusPct), item: b.item }));
+    .map((b) => ({ label: b.label, x: pct(b.actionBonusPct), item: b.item, hidden: b.hidden }));
 }
 
 // Multipliers on everything your side adds (you and the Teammate).
@@ -478,8 +480,20 @@ function playerActs(f) {
   for (const a of f.supports) {
     if (f.readyAt[a.id] <= n && supportWanted(f, a)) lines.push(supportActs(f, a, n));
   }
+  // A frozen laptop (Neglected Maintenance): the turn passes and nothing gets done.
+  if (f.frozen?.turns > 0) {
+    f.frozen.turns -= 1;
+    f.player.actions = n;
+    if (f.player.coffeeLeft > 0) f.player.coffeeLeft -= 1;
+    const l = note(f, f.frozen.id);
+    if (l) lines.push(l);
+    lines.push(say(f, { side: 'player', source: f.frozen.id, kind: 'frozen', amount: 0, text: 'Your laptop freezes. Nothing gets done this turn.' }));
+    return lines;
+  }
   const hit = nextAttack(f);
   f.player.actions = n;
+  // A hidden condition that weakens this action (Damaged Reputation) names itself the first time.
+  for (const p of hit.parts) if (p.hidden && p.x < 1) { const l = note(f, p.hidden); if (l) lines.push(l); }
   f.readyAt[hit.action.id] = n + hit.action.every;
   if (f.player.coffeeLeft > 0) f.player.coffeeLeft -= 1;
   addDealt(f, hit.action.id, hit.damage);

@@ -1,0 +1,14 @@
+/* The Showcase (Version 1.7): screen choices waiting for a pick (src/screens/showcase.js). */
+.sc { position: absolute; inset: 0; padding: 12px 24px 18px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 14px; }
+.sc-top { display: flex; align-items: baseline; gap: 16px; min-height: 32px; }
+.sc-top h1 { margin: 0; font-family: var(--font); font-size: 26px; }
+.sc-top .faint { font-size: 13px; }
+.sc-list { min-height: 0; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 16px; padding-top: 30px; }
+.sc-card { width: 460px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.sc-card header small { color: var(--text-muted); font-size: 12px; }
+.sc-card h2 { margin: 2px 0 0; font-family: var(--font); font-size: 20px; }
+.sc-card p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
+.sc-versions { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.sc-v { display: flex; align-items: center; gap: 10px; justify-content: flex-start; text-align: left; }
+.sc-v b { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 13px; }
+.sc-v .icon { margin-left: auto; }

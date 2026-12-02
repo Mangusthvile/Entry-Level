@@ -24,6 +24,7 @@ export const titleScreen = {
               <button class="btn" data-action="dictionary">Dictionary</button>
               <button class="btn" data-action="credits">Credits</button>
             </div>
+            <button class="btn btn--ghost btn--sm" data-action="showcase">Showcase: choices to pick</button>
             ${showDevTools ? `
             <div class="row">
               <button class="btn btn--ghost btn--sm" data-action="kit">UI Kit (dev)</button>
@@ -43,6 +44,7 @@ export const titleScreen = {
         showScreen('creator');
       } else if (act === 'credits') showScreen('credits');
       else if (act === 'dictionary') showScreen('dictionary');
+      else if (act === 'showcase') showScreen('showcase');
       else if (act === 'kit') showScreen('uiKit');
       else if (act === 'data') showScreen('dataViewer');
     };

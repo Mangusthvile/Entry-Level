@@ -875,41 +875,66 @@ check('Every id is unique within its list', [
     ...data.careerEvents.map((e) => ['career', e]),
   ];
   // Every part a `when` rule can have (src/engine/events.js), and the rest of an event.
-  const WHEN_KEYS = new Set(['needs', 'below', 'years', 'probation', 'hasSkill', 'lacksSkill', 'hasHidden', 'didThisYear', 'category', 'activities', 'type', 'weight']);
-  const EVENT_KEYS = new Set(['id', 'name', 'sender', 'lead', 'when', 'needs', 'choices', 'fact']);
-  const CHOICE_KEYS = new Set(['label', 'effect', 'roll', 'skill', 'loseSkill', 'project', 'gradeBoost', 'needsSkill', 'needsItem', 'blockedBy', 'time', 'rollBonus']);
+  const WHEN_KEYS = new Set(['needs', 'below', 'years', 'rounds', 'employed', 'finance', 'hasSkill', 'lacksSkill', 'hasHidden', 'lacksHidden', 'hasItem', 'lacksItem', 'lostSkill', 'didThisYear', 'didThisRound', 'category', 'activities', 'weight', 'weightPer', 'places']);
+  const EVENT_KEYS = new Set(['id', 'name', 'sender', 'lead', 'type', 'tags', 'when', 'choices', 'fact']);
+  const CHOICE_KEYS = new Set(['label', 'effect', 'roll', 'skill', 'loseSkill', 'project', 'item', 'gradeBoost', 'needsSkill', 'needsItem', 'needs', 'blockedBy', 'blockedText', 'addsHidden', 'clearsHidden', 'tally', 'failTally', 'time', 'rollBonus']);
   const list = (x) => (x === undefined ? [] : Array.isArray(x) ? x : [x]);
   const QUALITIES = ['poor', 'satisfactory', 'good', 'excellent'];
+  const placeIds = ids(data.places);
+  const itemIds = ids(data.items);
+  const prepIds = ids(data.prepActivities);
+  const tierIds = ids(data.financeTiers);
+  const tagIds = new Set(Object.keys(data.eventTags));
+  const tallyIds = new Set(Object.keys(data.tallies));
+  const types = eventsEngine.typesOf;
 
   for (const [kind, e] of all) {
     for (const field of ['name', 'sender', 'lead']) if (!e[field]) p.push(`${e.id}: no ${field}`);
     p.push(...badKeys(e, EVENT_KEYS, e.id));
-    // Two replies; a third only for players who own the item it needs (the Backup Drive).
-    if (e.choices.filter((c) => !c.needsItem).length !== 2 || e.choices.length > 3) p.push(`${e.id}: needs exactly 2 choices (plus one that needs an item)`);
+    if (prepIds.has(e.id)) p.push(`${e.id}: an event can't share its id with a city activity (the career log mixes them)`);
+    // 2 to 4 replies, and at least 2 that anyone can see (not unlocked by a skill or an item).
+    const plain = e.choices.filter((c) => !c.needsItem && !c.needsSkill).length;
+    if (plain < 2 || e.choices.length > 4) p.push(`${e.id}: needs 2 to 4 replies, 2 of them shown to everyone`);
+
+    // Its types and tags.
+    for (const x of types(e)) if (!data.eventTypes.includes(x)) p.push(`${e.id}: type "${x}" isn't one of ${data.eventTypes.join(', ')}`);
+    if (kind === 'activity' && types(e).join() !== 'activity') p.push(`${e.id}: an event inside an activity has type 'activity' (only)`);
+    if (kind !== 'activity' && types(e).includes('activity')) p.push(`${e.id}: only events inside activities have type 'activity'`);
+    if (types(e).includes('recurring')) p.push(`${e.id}: recurring events go in RECURRING_EVENTS`);
+    for (const tag of e.tags ?? []) if (!tagIds.has(tag)) p.push(`${e.id}: tag "${tag}" isn't in EVENT_TAGS`);
 
     // The `when` rule.
     const w = e.when ?? {};
     p.push(...badKeys(w, WHEN_KEYS, `${e.id} when`));
     p.push(...badKeys(w.needs, requireKeys, `${e.id} when.needs`));
     p.push(...badKeys(w.below, requireKeys, `${e.id} when.below`));
+    p.push(...badKeys(w.weightPer, requireKeys, `${e.id} when.weightPer`));
     for (const y of w.years ?? []) if (!(y >= 1 && y <= data.college.years)) p.push(`${e.id} when: year ${y} is not 1 to ${data.college.years}`);
-    for (const id of [...list(w.hasSkill), ...list(w.lacksSkill)]) if (!skillIds.has(id)) p.push(`${e.id} when: skill "${id}" doesn't exist`);
-    if (w.hasHidden && !hiddenIds.has(w.hasHidden)) p.push(`${e.id} when: hidden condition "${w.hasHidden}" doesn't exist`);
+    for (const r of w.rounds ?? []) if (!(r >= 1 && r <= data.sharedLadder.length + 1)) p.push(`${e.id} when: round ${r} doesn't exist`);
+    if (kind === 'career' && (w.years || w.didThisYear)) p.push(`${e.id}: a city event can't use college years`);
+    if (kind !== 'career' && (w.rounds || w.didThisRound || w.places || w.employed !== undefined)) p.push(`${e.id}: a college event can't use rounds, places or employed`);
+    for (const id of [...list(w.hasSkill), ...list(w.lacksSkill), ...list(w.lostSkill)]) if (!skillIds.has(id)) p.push(`${e.id} when: skill "${id}" doesn't exist`);
+    for (const id of [...list(w.hasHidden), ...list(w.lacksHidden)]) if (!hiddenIds.has(id)) p.push(`${e.id} when: hidden condition "${id}" doesn't exist`);
+    for (const id of [...list(w.hasItem), ...list(w.lacksItem)]) if (!itemIds.has(id)) p.push(`${e.id} when: item "${id}" doesn't exist`);
+    for (const id of w.finance ?? []) if (!tierIds.has(id)) p.push(`${e.id} when: finance tier "${id}" doesn't exist`);
+    for (const id of w.places ?? []) if (!placeIds.has(id)) p.push(`${e.id} when: place "${id}" doesn't exist`);
     for (const x of list(w.didThisYear)) {
       const real = x.startsWith('cat:') ? categoryIds.has(x.slice(4)) : activityIds.has(x);
       if (!real) p.push(`${e.id} when: didThisYear "${x}" isn't an activity or 'cat:<category>'`);
     }
+    for (const x of list(w.didThisRound)) {
+      const real = x.startsWith('cat:') ? categoryIds.has(x.slice(4)) : x.startsWith('place:') ? placeIds.has(x.slice(6)) : prepIds.has(x);
+      if (!real) p.push(`${e.id} when: didThisRound "${x}" isn't a city activity, 'cat:<category>' or 'place:<place>'`);
+    }
     if (w.category && !categoryIds.has(w.category)) p.push(`${e.id} when: category "${w.category}" doesn't exist`);
     for (const id of w.activities ?? []) if (!activityIds.has(id)) p.push(`${e.id} when: activity "${id}" doesn't exist`);
-    if (w.type && !['consequence', 'random'].includes(w.type)) p.push(`${e.id} when: type must be 'consequence' or 'random'`);
     if (w.weight !== undefined && !(w.weight > 0)) p.push(`${e.id} when: weight must be above 0`);
-    if (w.type === 'consequence' && Object.keys(w).length === 1) p.push(`${e.id}: a consequence with no rule would always happen`);
+    // A rule that actually limits it (weights and places only change the odds).
+    const gated = Object.keys(w).some((k) => !['weight', 'weightPer', 'places'].includes(k));
+    if ((types(e).includes('consequence') || types(e).includes('emergency')) && !gated) p.push(`${e.id}: a consequence or emergency with no rule would always happen`);
+    if (types(e).includes('opportunity') && !gated) p.push(`${e.id}: an opportunity needs a rule saying what earns it`);
     if (kind === 'activity' && !w.category && !w.activities) p.push(`${e.id}: an activity event should say which category or activities it belongs to`);
     if (kind !== 'activity' && (w.category || w.activities)) p.push(`${e.id}: only activity events can use category or activities`);
-    if (kind === 'activity' && w.type === 'consequence') p.push(`${e.id}: activity events are always random`);
-    if (kind === 'career' && e.when && Object.keys(e.when).some((k) => k !== 'employed')) p.push(`${e.id}: career events only read "when.employed" (engine/career.js uses "needs")`);
-    if (kind !== 'career' && e.needs) p.push(`${e.id}: college events put their requirements in when.needs`);
-    p.push(...badKeys(e.needs, requireKeys, `${e.id} needs`));
 
     // The replies.
     for (const c of e.choices) {
@@ -918,13 +943,20 @@ check('Every id is unique within its list', [
       if (!c.effect) p.push(`${at}: no effect (use {} for none)`);
       p.push(...badKeys(c, CHOICE_KEYS, at));
       p.push(...badKeys(c.effect, effectKeys, at));
+      p.push(...badKeys(c.needs, requireKeys, `${at} needs`));
       if (c.roll && !(c.roll.atLeast >= 2 && c.roll.atLeast <= 6 && c.roll.win && c.roll.lose)) p.push(`${at}: roll needs atLeast (2 to 6), win and lose`);
+      for (const a of c.roll?.attrs ?? []) if (!data.attributes.some((x) => x.key === a)) p.push(`${at}: roll attribute "${a}" isn't an attribute`);
       if (c.project) {
         if (!projectIds.has(c.project.type)) p.push(`${at}: project type "${c.project.type}" isn't in PROJECTS`);
         if (!QUALITIES.includes(c.project.quality)) p.push(`${at}: project quality "${c.project.quality}" must be one of ${QUALITIES.join(', ')}`);
       }
+      if (c.item && !itemIds.has(c.item)) p.push(`${at}: item "${c.item}" doesn't exist`);
+      if (c.item && kind !== 'career') p.push(`${at}: only city events hand out items`);
       if (c.gradeBoost !== undefined && !(c.gradeBoost > 0)) p.push(`${at}: gradeBoost must be above 0`);
-      if (c.blockedBy && !hiddenIds.has(c.blockedBy)) p.push(`${at}: blockedBy "${c.blockedBy}" isn't a hidden condition`);
+      for (const id of [...list(c.blockedBy), ...list(c.addsHidden), ...list(c.clearsHidden)]) if (!hiddenIds.has(id)) p.push(`${at}: "${id}" isn't a hidden condition`);
+      for (const id of list(c.blockedBy)) if (hiddenIds.has(id) && !c.blockedText && !byId(data.hiddenConditions, id).blockedText) p.push(`${at}: blocked by ${id}, which has no blockedText (give the reply one)`);
+      for (const k of [...Object.keys(c.tally ?? {}), ...Object.keys(c.failTally ?? {})]) if (!tallyIds.has(k)) p.push(`${at}: tally "${k}" isn't in TALLIES`);
+      if (c.failTally && !c.roll) p.push(`${at}: failTally only means something with a roll`);
       if (kind !== 'activity' && (c.time !== undefined || c.rollBonus !== undefined)) p.push(`${at}: only a reply inside an activity can cost Time or change the roll`);
       if (c.time !== undefined && !(Number.isInteger(c.time) && c.time > 0)) p.push(`${at}: time must be a whole number above 0`);
       // Extra Time is only safe inside a class. Inside anything else it could eat the Time
@@ -933,19 +965,36 @@ check('Every id is unique within its list', [
       if (c.rollBonus !== undefined && !Number.isInteger(c.rollBonus)) p.push(`${at}: rollBonus must be a whole number`);
     }
     // A player with no money, no Time left and no special skill must still be able to answer.
-    const alwaysOpen = (c) => !(c.effect?.money < 0) && !c.time && !c.needsSkill && !c.needsItem && !c.blockedBy;
+    const alwaysOpen = (c) => !(c.effect?.money < 0) && !c.time && !c.needsSkill && !c.needsItem && !c.blockedBy && !c.needs;
     if (!e.choices.some(alwaysOpen)) p.push(`${e.id}: every reply costs money or Time, or can be locked. One reply must always be open.`);
     useFacts(e.fact ? [e.fact] : [], `${kind} event: ${e.name}`, p);
   }
 
+  // Every hidden condition shows somewhere in events: an event that only comes
+  // because of it, a reply it blocks, or odds it changes on tagged events.
+  const allEvents = all.map(([, e]) => e);
+  for (const h of data.hiddenConditions) {
+    const named = allEvents.some((e) => list(e.when?.hasHidden).includes(h.id) || e.choices.some((c) => list(c.blockedBy).includes(h.id)));
+    const odds = Object.keys(h.odds ?? {}).some((tag) => allEvents.some((e) => e.tags?.includes(tag)));
+    if (!named && !odds) p.push(`hidden ${h.id}: no event shows it (no event needs it, no reply is blocked by it, no tagged event it changes)`);
+    for (const tag of Object.keys(h.odds ?? {})) if (!tagIds.has(tag)) p.push(`hidden ${h.id}: odds tag "${tag}" isn't in EVENT_TAGS`);
+    for (const k of Object.keys(h.build ?? {})) if (!tallyIds.has(k)) p.push(`hidden ${h.id}: build "${k}" must be a tally (TALLIES)`);
+    for (const k of Object.keys(h.clear ?? {})) if (!tallyIds.has(k) && !requireKeys.has(k)) p.push(`hidden ${h.id}: clear "${k}" isn't a tally or a value`);
+    if (!h.computed && !h.build && !h.personality && !h.startsWith) p.push(`hidden ${h.id}: nothing ever gives it`);
+    if (!h.computed && !h.clear) p.push(`hidden ${h.id}: it never clears`);
+    for (const id of h.startsWith ?? []) if (!tierIds.has(id)) p.push(`hidden ${h.id}: startsWith "${id}" isn't a finance tier`);
+  }
+  for (const t of [...data.financeTiers, ...data.skills]) for (const tag of Object.keys(t.eventOdds ?? {})) if (!tagIds.has(tag)) p.push(`${t.id}: eventOdds tag "${tag}" isn't in EVENT_TAGS`);
+  for (const r of data.recurringEvents) if (!r.sender || !r.lines || !eventsEngine.typesOf(r).includes('recurring')) p.push(`recurring ${r.id}: needs a sender, lines and type 'recurring'`);
+
   // Enough end-of-year events for a whole run. Each happens once, and the random
   // ones that can turn up in any year have to fill the usual number every year.
-  const anyYear = data.collegeEvents.filter((e) => e.when?.type !== 'consequence' && !e.when?.years && !e.when?.needs && !e.when?.below && !e.when?.hasSkill && !e.when?.didThisYear && !e.when?.hasHidden);
+  const anyYear = data.collegeEvents.filter((e) => types(e).join() === 'random' && !Object.keys(e.when ?? {}).some((k) => !['weight', 'weightPer'].includes(k)));
   const wanted = data.college.eventsPerYear * data.college.years;
   if (anyYear.length < wanted) p.push(`only ${anyYear.length} college events can happen in any year; ${wanted} are needed (${data.college.eventsPerYear} a year for ${data.college.years} years)`);
-  const cityEvents = data.sharedLadder.length + 1 - data.prep.eventsFromRound + 1;
-  if (data.careerEvents.length < cityEvents) p.push(`fewer career events (${data.careerEvents.length}) than rounds that have one (${cityEvents})`);
-  check(`Events: ${data.collegeEvents.length} college + ${data.activityEvents.length} inside activities + ${data.careerEvents.length} career, 2 choices each, rules use real names`, p);
+  const cityRounds = data.sharedLadder.length + 1 - data.prep.eventsFromRound + 1;
+  if (data.careerEvents.length < cityRounds) p.push(`fewer career events (${data.careerEvents.length}) than rounds that have one (${cityRounds})`);
+  check(`Events: ${data.collegeEvents.length} college + ${data.activityEvents.length} inside activities + ${data.careerEvents.length} career + ${data.recurringEvents.length} recurring; types, tags, rules and replies point at real things`, p);
   warn(
     'Categories with no event inside their activities yet',
     data.categories.filter((cat) => !data.activityEvents.some((e) => e.when?.category === cat.id || e.when?.activities?.some((id) => byId(data.activities, id).cat === cat.id))).map((cat) => cat.name),
@@ -1027,7 +1076,7 @@ check('Every id is unique within its list', [
     for (const id of t.skills) if (!run.skills.includes(id)) p.push(`${t.code}: doesn't start with ${id}`);
     const extra = run.skills.filter((id) => id !== 'programming' && !t.skills.includes(id));
     if (extra.length) p.push(`${t.code}: starts with skills it shouldn't: ${extra.join(', ')}`);
-    if (JSON.stringify(run.hidden) !== JSON.stringify([{ id: t.hidden, stacks: 1 }])) p.push(`${t.code}: hidden conditions at the start are ${JSON.stringify(run.hidden)}`);
+    if (JSON.stringify(run.hidden.map((h) => [h.id, h.stacks])) !== JSON.stringify([[t.hidden, 1]])) p.push(`${t.code}: hidden conditions at the start are ${JSON.stringify(run.hidden)}`);
     if (run.score.length) p.push(`${t.code}: starting skills shouldn't score`);
   }
   if (createState().character.type !== null) p.push('a run without a chosen type should have no personality');
@@ -1205,7 +1254,7 @@ check('Every id is unique within its list', [
     expect('Next year the failed class can be retaken', status(s, 'toolsTeamwork').ok, true);
     expect('...and the passed one cannot', status(s, 'introProgramming').kind, 'passed');
     done = college.doActivity(s, 'toolsTeamwork', loaded(6, 6));
-    expect('Retaken with a 6: an A', done.grade, 4);
+    expect('Retaken with a 6: an A (one failed class is not yet Academic Neglect)', done.grade, 4);
     expect('An Excellent class gives +1 extra', s.stats.discipline, 2);
     expect('Both tries stay on the record', s.college.classes.length, 3);
     expect('GPA: (2.5 + 0.5 + 4) / 3', college.gpa(s).toFixed(2), '2.33');
@@ -1609,13 +1658,17 @@ check('Every id is unique within its list', [
     expect('A reply adds its effect', `${s.stats.charisma},${out.effect.charisma}`, '1,1');
     expect('...is in the log as an event', `${s.college.log.at(-1).kind},${s.college.log.at(-1).event.id}`, 'event,groupProject');
     expect('...and in the score ledger', s.score.some((l) => l.id === 'eventAnswered'), true);
-    // A reply with a roll (a d6): Cold Email needs 3 or more.
+    // A reply with a roll (a d6 plus a third of the average of its attributes): Cold Email needs 3.
     s = start();
     out = college.chooseEvent(s, event('coldEmail'), 0, loaded(6, 3));
     expect('Cold Email with a 3: they wrote back', `${out.die},${out.success},${s.stats.charisma}`, '3,true,2');
     s = start();
     out = college.chooseEvent(s, event('coldEmail'), 0, loaded(6, 2));
     expect('Cold Email with a 2: no reply', `${out.success},${s.stats.charisma}`, 'false,0');
+    s = start();
+    s.stats.charisma = 3; // a third of 3: +1
+    out = college.chooseEvent(s, event('coldEmail'), 0, loaded(6, 2));
+    expect('Cold Email with a 2 and Charisma 3: 2 + 1 = 3, they wrote back', `${out.bonus},${out.success}`, '1,true');
 
     // gradeBoost raises your lowest grade.
     s = start();
@@ -1646,7 +1699,7 @@ check('Every id is unique within its list', [
     s = start();
     let got = college.yearEndEvents(s, makeRng(3));
     expect('Two events at the end of a normal year', got.length, data.college.eventsPerYear);
-    expect('...neither is a consequence', got.some((e) => e.when?.type === 'consequence'), false);
+    expect('...neither is a consequence', got.some((e) => eventsEngine.isType(e, 'consequence')), false);
     expect('...and both are remembered', got.every((e) => s.eventsSeen.includes(e.id)), true);
     // Never the same event twice in a run, on many different dice.
     let repeats = 0;
@@ -1745,6 +1798,178 @@ check('Every id is unique within its list', [
   });
 
   // ------------------------------------------------ borrowing from a friend
+  // ------------------------------------------------ hidden conditions and event odds (Version 1.7)
+  group('Hidden conditions (Version 1.7): how each builds up, clears and comes back, what it changes, and the event odds', (expect) => {
+    const has = (s, id) => skills.hasHidden(s, id);
+    const hidden = (id) => byId(data.hiddenConditions, id);
+    const bump = (s, key, n = 1) => { s.tally[key] = (s.tally[key] ?? 0) + n; skills.syncSkills(s); };
+
+    // Financial Instability: Poor and Working Class start with it.
+    expect('Poor starts with Financial Instability', has(start({ finance: 'poor' }), 'financialInstability'), true);
+    expect('...Working Class too', has(start({ finance: 'workingClass' }), 'financialInstability'), true);
+    expect('...Middle Class does not', has(start(), 'financialInstability'), false);
+    // It clears with money to spare after the bills ($500), and comes back when family covers a payment.
+    let s = start({ finance: 'workingClass' });
+    s.stats.money = 10;
+    college.payBills(s); // $300 of bills, $700 left
+    expect('$500 or more after the bills: Financial Instability clears', has(s, 'financialInstability'), false);
+    s.stats.money = 0;
+    college.payBills(s); // already paid this year: nothing happens
+    s.college.billPaid = false;
+    const paid = college.payBills(s);
+    expect('Family covers the next bills', paid.helped > 0, true);
+    expect('...and Financial Instability is back', has(s, 'financialInstability'), true);
+
+    // Overworking: two years of work with no rest builds it; resting in two clears it.
+    s = start(); // INTJ: Social Isolation only
+    const workYear = (x, rest) => {
+      x.college.log.push({ year: x.college.year, kind: 'activity', id: 'itHelpDesk', act: act('itHelpDesk'), time: 3 });
+      if (rest) x.college.log.push({ year: x.college.year, kind: 'activity', id: 'sleep', act: act('sleep'), time: 1 });
+      nextYear(x);
+    };
+    workYear(s, false);
+    expect('One year of work without rest: not yet', has(s, 'overworking'), false);
+    workYear(s, false);
+    expect('Two: Overworking', has(s, 'overworking'), true);
+    workYear(s, true);
+    expect('One year with rest: still there', has(s, 'overworking'), true);
+    workYear(s, true);
+    expect('Two years with rest: it clears', `${has(s, 'overworking')},${s.hiddenCleared.includes('overworking')}`, 'false,true');
+    expect('...and the score ledger notes it', s.score.some((l) => l.id === 'conditionCleared'), true);
+    // A personality condition can come back from behaviour (Version 1.7: it used to clear for good).
+    s = start(type('ENTJ'));
+    bump(s, 'rested', 2);
+    expect('ENTJ grows out of Overworking', has(s, 'overworking'), false);
+    bump(s, 'overworked', 2);
+    expect('...and can build it up again', has(s, 'overworking'), true);
+
+    // Social Isolation from two periods with nothing social.
+    s = start(type('ENFJ'));
+    bump(s, 'lonely', 2);
+    expect('Two lonely periods: Social Isolation', has(s, 'socialIsolation'), true);
+    college.applyEffect(s, { friends: 2 });
+    expect('...two friends clear it', has(s, 'socialIsolation'), false);
+
+    // Damaged Reputation: two broken commitments; two kept clear it.
+    s = start();
+    bump(s, 'broke');
+    expect('One broken commitment: not yet', has(s, 'damagedReputation'), false);
+    bump(s, 'broke');
+    expect('Two: Damaged Reputation', has(s, 'damagedReputation'), true);
+    expect('...-1 on an internship roll ("Your reputation")', college.rollBonus(s, act('itSupportIntern')).parts.find((x) => x.hidden === 'damagedReputation')?.amount, -1);
+    bump(s, 'kept', 2);
+    expect('Two kept: it clears', has(s, 'damagedReputation'), false);
+    // A job or an internship counts: a Failure breaks a commitment, a Good result keeps one.
+    s = start();
+    college.commitment(s, act('itSupportIntern'), byId(data.outcomes, 'failure'));
+    college.commitment(s, act('itHelpDesk'), byId(data.outcomes, 'good'));
+    college.commitment(s, act('sleep'), byId(data.outcomes, 'failure'));
+    expect('A Failure at an internship breaks one, a Good job keeps one, rest is neither', `${s.tally.broke},${s.tally.kept}`, '1,1');
+
+    // Procrastination from "later" replies; it blocks the study reply, with its own words.
+    s = start();
+    college.chooseEvent(s, byId(data.collegeEvents, 'carRepair'), 1); // "Put it off"
+    college.chooseEvent(s, byId(data.collegeEvents, 'needGrant'), 1); // "Later"
+    expect('Putting things off twice: Procrastination', has(s, 'procrastination'), true);
+    const exam = byId(data.activityEvents, 'upcomingExam');
+    const st = college.eventChoiceStatus(s, exam, 0, act('introProgramming'));
+    expect('..."Study for the examination" is shown but closed', `${st.shown},${st.ok},${st.blocked}`, 'true,false,true');
+    expect('...with words that never name the condition', st.why, hidden('procrastination').blockedText);
+
+    // Academic Neglect from two failed classes (one is not enough).
+    s = start();
+    s.college.classes = [{ id: 'introProgramming', grade: 0.5, passed: false, year: 1 }];
+    bump(s, 'classesFailed');
+    expect('One failed class: no Academic Neglect', has(s, 'academicNeglect'), false);
+    bump(s, 'classesFailed');
+    expect('Two: Academic Neglect (-1 on classes)', college.rollBonus(s, act('introProgramming')).parts.some((x) => x.hidden === 'academicNeglect' && x.amount === -1), true);
+
+    // Academic Probation closes paid internships, not unpaid ones.
+    s = start();
+    s.college.year = 3;
+    s.college.classes = classRecords(1.5, 2);
+    s.stats.knowledge = 9; s.counters.projects = 5;
+    skills.syncSkills(s);
+    expect('GPA under 2.0: Academic Probation', has(s, 'academicProbation'), true);
+    expect('...a paid internship is closed', status(s, 'webDevIntern').why, hidden('academicProbation').closedText);
+    expect('...an unpaid one is open', status(s, 'itSupportIntern').ok, true);
+    s.college.classes = classRecords(2.5, 2);
+    skills.syncSkills(s);
+    expect('GPA back up: it clears', has(s, 'academicProbation'), false);
+
+    // AI Dependency: a shortcut redone yourself takes one off.
+    s = start();
+    college.applyEffect(s, { aiShortcuts: 3 });
+    expect('Three AI shortcuts: AI Dependency x3', skills.hiddenStacks(s, 'aiDependency'), 3);
+    college.chooseEvent(s, byId(data.collegeEvents, 'explainThisLine'), 1); // redo it yourself
+    expect('...redoing one: x2', skills.hiddenStacks(s, 'aiDependency'), 2);
+    expect('"Walk them through it" is closed while you carry it', college.eventChoiceStatus(s, byId(data.collegeEvents, 'explainThisLine'), 0).ok, false);
+
+    // Poor Academic Record clears once you have the job.
+    s = start();
+    s.college.classes = classRecords(2.2, 4);
+    s.phase = 'graduation';
+    skills.syncSkills(s);
+    career.startCareer(s);
+    expect('Poor Academic Record at the first round', has(s, 'poorAcademicRecord'), true);
+    s.career.bossIndex = 1;
+    skills.syncSkills(s);
+    expect('...gone after The Job Hunt', has(s, 'poorAcademicRecord'), false);
+
+    // In a challenge: Neglected Maintenance freezes your first turn; Damaged Reputation weakens Show Portfolio.
+    s = start();
+    s.phase = 'graduation';
+    college.applyEffect(s, { projects: 6 });
+    career.startCareer(s);
+    skills.setHidden(s, 'neglectedMaintenance', 1);
+    let f = battle.createFight(s, 'jobHunt', { rng: () => 0 });
+    while (f.player.actions < 1 && !f.over) battle.advance(f, 0.1);
+    expect('Neglected Maintenance: a purple line names it', f.log.some((l) => l.kind === 'hidden' && l.source === 'neglectedMaintenance'), true);
+    expect('...and the first turn does nothing', `${f.log.some((l) => l.kind === 'frozen')},${Object.values(f.dealt).reduce((a, b) => a + b, 0)}`, 'true,0');
+    skills.setHidden(s, 'neglectedMaintenance', 0);
+    skills.setHidden(s, 'damagedReputation', 1);
+    f = battle.createFight(s, 'jobHunt', { rng: () => 0 });
+    const show = battle.previewAction(f, 'showPortfolio');
+    expect('Damaged Reputation: Show Portfolio x0.9', show.parts.some((x) => x.label === 'Damaged Reputation' && Math.abs(x.x - 0.9) < 1e-9), true);
+    battle.runToEnd(f);
+    expect('...and the log names it the first time', f.log.filter((l) => l.kind === 'hidden' && l.source === 'damagedReputation').length, 1);
+
+    // Event odds: conditions, finance tiers, skills and places.
+    s = start();
+    const burnout = byId(data.careerEvents, 'burnoutWarning');
+    const w0 = eventsEngine.eventWeight(s, burnout);
+    skills.setHidden(s, 'overworking', 1);
+    expect('Overworking makes a burnout event 3 times as likely', eventsEngine.eventWeight(s, burnout) / w0, 3);
+    const fund = byId(data.careerEvents, 'communityFund');
+    expect('The 1% never get need-based aid (weight 0)', eventsEngine.eventWeight(start({ finance: 'onePercent' }), fund), 0);
+    const critique = byId(data.careerEvents, 'openCritique');
+    expect('Right after the Creative Studio, its event is 3 times as likely', eventsEngine.eventWeight(s, critique, { place: 'studio' }) / eventsEngine.eventWeight(s, critique), data.prep.placeEventOdds);
+    const recruiter = byId(data.careerEvents, 'recruiterSpam');
+    s = start();
+    const r0 = eventsEngine.eventWeight(s, recruiter);
+    s.skills.push('networking');
+    expect('Networking makes recruiter events 1.5 times as likely', eventsEngine.eventWeight(s, recruiter) / r0, 1.5);
+
+    // The city's events: round 1 has only emergencies and consequences.
+    s = start();
+    s.college.classes = classRecords(2.2, 4);
+    s.phase = 'graduation';
+    career.startCareer(s);
+    s.career.round.timeLeft = 1;
+    expect('Round 1 halfway: an event is due', career.prepEventDue(s), true);
+    const got = career.drawCareerEvents(s, makeRng(5));
+    expect('...a Poor Academic Record brings "Your Transcript, Please", and nothing from the pool', got.map((e) => e.id).join(), 'transcriptPlease');
+    expect('...only once a round', career.prepEventDue(s), false);
+    s = start();
+    s.phase = 'graduation';
+    career.startCareer(s);
+    s.career.bossIndex = 2;
+    career.beginRound(s);
+    s.career.round.timeLeft = 0;
+    const round3 = career.drawCareerEvents(s, makeRng(9));
+    expect('Round 3 with nothing urgent: one event from the pool', `${round3.length},${eventsEngine.isType(round3[0], 'consequence')}`, '1,false');
+  });
+
   group('College rules: Borrow Money once a year, repaid at the start of the next, lost if it cannot be repaid', (expect) => {
     let s = start();
     expect('No skill, no loan', `${college.borrowStatus(s).has},${college.borrowStatus(s).ok}`, 'false,false');

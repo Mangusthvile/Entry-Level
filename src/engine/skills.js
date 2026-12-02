@@ -5,19 +5,19 @@
   Where things live in the state (src/state.js):
     s.skills      ids of the skills you have, in the order you got them
     s.skillsLost  { id: { ...values of what it needs, at the moment it was lost } }
-    s.hidden      hidden conditions: [{ id, stacks }]  (never listed on screen)
+    s.hidden      hidden conditions (engine/hidden.js; never listed on screen)
     s.notes       news for the watch: [{ kind: 'gained' | 'regained' | 'lost', id }]
     s.unread      skills earned (or earned back) but not opened in the Skills app yet
     s.roundUses   conditional skills already used this Round: { borrowMoney: true }
     s.debt        money owed to a friend (Borrow Money)
 
   Use:
-    syncSkills(s)            hand out every skill whose rule is now met, and update
-                             the hidden conditions. Called after anything changes
+    syncSkills(s)            update the hidden conditions (engine/hidden.js), then
+                             hand out every skill whose rule is now met. Called after anything changes
                              (college.applyEffect, career.applyCareerEffect).
     gainSkill(s, id)         for skills handed out by hand (an event reply, 3 stars)
     loseSkill(s, id)         take one away; it can come back (see canRegain)
-    hasSkill(s, id), hasHidden(s, id), hiddenStacks(s, id)
+    hasSkill(s, id)  (hasHidden and hiddenStacks are in engine/hidden.js)
     useThisRound(s, id) / usedThisRound(s, id) / newRound(s)
     takeNotes(s)             the screen calls this to show and clear the news
 */
@@ -25,7 +25,8 @@
 import { data, byId } from '../data/index.js';
 import { record } from './score.js';
 
-import { valueOf, gpa } from './values.js';
+import { valueOf } from './values.js';
+import { syncHidden } from './hidden.js';
 
 export const skillById = (id) => byId(data.skills, id);
 export const hasSkill = (s, id) => s.skills.includes(id);
@@ -114,45 +115,9 @@ export function loseSkill(s, id) {
 
 // ---------------------------------------------------------------- hidden conditions
 
-export const hasHidden = (s, id) => s.hidden.some((h) => h.id === id);
-export const hiddenStacks = (s, id) => s.hidden.find((h) => h.id === id)?.stacks ?? 0;
-
-export function setHidden(s, id, stacks = 1) {
-  byId(data.hiddenConditions, id); // throws on a typo
-  s.hidden = s.hidden.filter((h) => h.id !== id);
-  if (stacks > 0) s.hidden.push({ id, stacks });
-}
-
-function syncHidden(s) {
-  // AI Dependency: one stack per AI shortcut, from the second shortcut on.
-  const ai = byId(data.hiddenConditions, 'aiDependency');
-  const n = s.counters.aiShortcuts;
-  setHidden(s, 'aiDependency', n >= ai.minShortcuts ? n : 0);
-  // Poor Academic Record: decided on graduation day (Poor Standing: a GPA under 2.5).
-  // A run built without any classes (the simulator's exact stats) has no record at all.
-  const graduated = s.phase !== 'creator' && s.phase !== 'college';
-  const poor = graduated && s.college.classes.length > 0 && gpa(s) < data.grades.standings.find((st) => st.id === 'satisfactory').from;
-  setHidden(s, 'poorAcademicRecord', poor ? 1 : 0);
-  // Outstanding Debt: while you owe a friend.
-  setHidden(s, 'outstandingDebt', s.debt > 0 ? 1 : 0);
-  // Personality conditions (Version 1.4): gone for good once their clear rule is met.
-  for (const h of [...s.hidden]) {
-    const def = byId(data.hiddenConditions, h.id);
-    if (def.clear && clearMet(s, def.clear)) {
-      setHidden(s, h.id, 0);
-      if (!s.hiddenCleared.includes(h.id)) s.hiddenCleared.push(h.id);
-    }
-  }
-}
-
-// Is a hidden condition's clear rule met? { requires: { friends: 2 } } or { did: { rest: 2 } }
-function clearMet(s, rule) {
-  const v = ruleValues(s, rule);
-  return (
-    Object.entries(rule.requires ?? {}).every(([k, need]) => v[k] >= need) &&
-    Object.entries(rule.did ?? {}).every(([k, need]) => v[`did:${k}`] >= need)
-  );
-}
+// The rules moved to engine/hidden.js in Version 1.7. Re-exported here so the
+// files that already import them from this one keep working.
+export { hasHidden, hiddenStacks, setHidden } from './hidden.js';
 
 // ---------------------------------------------------------------- keeping it all up to date
 

@@ -22,6 +22,7 @@ import './styles/credits.css';
 import './styles/avatar.css';
 import './styles/apps.css';
 import './styles/dictionary.css';
+import './styles/showcase.css';
 
 import { registerScreen, showScreen } from './ui/router.js';
 import { initSound } from './ui/sound.js';
@@ -38,6 +39,7 @@ import { prepScreen } from './screens/prep.js';
 import { endingScreen } from './screens/ending.js';
 import { creditsScreen } from './screens/credits.js';
 import { dictionaryScreen } from './screens/dictionary.js';
+import { showcaseScreen } from './screens/showcase.js';
 import { initWatchApps } from './ui/watchApps.js';
 
 registerScreen('title', titleScreen);
@@ -51,6 +53,7 @@ registerScreen('prep', prepScreen);
 registerScreen('ending', endingScreen);
 registerScreen('credits', creditsScreen);
 registerScreen('dictionary', dictionaryScreen);
+registerScreen('showcase', showcaseScreen); // screen choices waiting for a pick (Version 1.7)
 
 initSound();
 initMute(); // the M key

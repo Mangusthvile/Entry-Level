@@ -32,7 +32,8 @@
              Duck at the start, an Energy Drink when 10 or more below max Energy,
              and Mentor Call when the next hit would drop you under 30%.
     events   Career events are off unless --events (then a random reply). With
-             them on, one comes halfway through each round from round 2.
+             them on, they come halfway through each round (Version 1.7: an
+             emergency or consequence in any round, one from the pool).
              College events always happen. They get a random reply, unless the
              build says otherwise (`reply` in scripts/sim-builds.js).
     --real   Plays like a real player: items and career events both on. The
@@ -261,8 +262,10 @@ function prep(s, o, rng) {
   }
   for (let guard = 0; r.timeLeft > 0 && s.phase === 'career' && guard < 40; guard++) {
     if (o.events && career.prepEventDue(s)) {
-      const ev = career.drawCareerEvent(s, rng);
-      if (ev) career.chooseCareerEvent(s, ev, pickReply(s, ev, rng), rng);
+      for (const ev of career.drawCareerEvents(s, rng)) {
+        const i = pickReply(s, ev, rng);
+        if (i !== undefined) career.chooseCareerEvent(s, ev, i, rng);
+      }
       continue;
     }
     if (s.stats.energy < o.restBelow * s.stats.maxEnergy) {
@@ -368,7 +371,7 @@ function oneRun(o, build, rng, n) {
     if (s.phase !== 'career') break;
     if (o.items) shop(s);
     career.payRent(s);
-    if (s.phase !== 'career') { if (process.env.DBG) console.log('RENT', s.career.round.number, 'money', s.stats.money, 'E', s.stats.energy, '/', s.stats.maxEnergy, 'help', s.familyHelpUsed, JSON.stringify(s.career.log.filter(l=>l.round===s.career.round.number).map(l=>l.id)), s.skills.join(',')); break; }
+    if (s.phase !== 'career') break;
     fights.push(playFight(s, career.currentBoss(s), o, rng));
   }
   return { s, fights, skipped, graduate };

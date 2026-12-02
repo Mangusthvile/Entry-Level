@@ -22,8 +22,13 @@ export const PREP = {
   employedAfter: 'jobHunt',
   // Most consumables you can carry at once. Equipment and utilities don't count.
   maxConsumables: 5,
-  // From this round on, one random event comes up halfway through the round's Time.
+  // Halfway through a round's Time the events arrive (engine/events.js cityEvents):
+  // an emergency or consequence in any round, one from the pool from this round on.
+  // (Round 1 was tried in Version 1.7: random events before The Job Hunt cost
+  // the balanced build 7 points, mostly by losing Portfolio before its best fight.)
   eventsFromRound: 2,
+  // An event tied to a place (when.places) is this many times as likely right after you did something there.
+  placeEventOdds: 3,
 };
 
 /*

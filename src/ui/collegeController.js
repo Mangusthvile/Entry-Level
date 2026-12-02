@@ -26,7 +26,9 @@ import * as college from '../engine/college.js';
 import { renderWatch, openWatchEvent, dockWatch } from './watch.js';
 import { borrowOffer } from './borrowOffer.js';
 import { rollDice, endWarnings } from './collegeParts.js';
-import { formatEffect } from './format.js';
+import { replyViews, resultView, familyText, recurringEvent } from './eventView.js';
+import { moneyText } from './format.js';
+import { familyHelpLeft } from '../engine/resources.js';
 import { showSkillNotes } from './skillNotes.js';
 import { play } from './sound.js';
 
@@ -66,11 +68,7 @@ export function mountCollege(root, { render, onGraduate, onFailed }) {
   // One event on the watch. Calls done(result of choose) when it is closed.
   function showEvent(ev, { act = null, choose, closeLabel, done }) {
     busy = true;
-    const shown = ev.choices.map((_, i) => i).filter((i) => college.eventChoiceStatus(s, ev, i, act).shown);
-    const replies = shown.map((i) => {
-      const st = college.eventChoiceStatus(s, ev, i, act);
-      return { label: st.choice.label, ok: st.ok, why: st.why, effectText: replyText(st), ignoredText: formatEffect(st.ignored), ignoredBy: st.ignoredBy?.name };
-    });
+    const { shown, replies } = replyViews(s, ev, act);
     let out = null;
     closeEvent = openWatchEvent({
       event: ev,
@@ -79,14 +77,7 @@ export function mountCollege(root, { render, onGraduate, onFailed }) {
       choose(n) {
         out = choose(shown[n]);
         showStats();
-        return {
-          die: out.die,
-          success: out.success,
-          rollText: out.die ? `Rolled a ${out.die}. ${out.success ? out.choice.roll.win ?? 'It worked.' : out.choice.roll.lose ?? 'No luck.'}` : '',
-          effectText: afterText(out),
-          ignoredText: formatEffect(out.ignored),
-          fact: out.fact,
-        };
+        return resultView(out);
       },
       onClose() {
         closeEvent = null;
@@ -176,6 +167,20 @@ export function mountCollege(root, { render, onGraduate, onFailed }) {
     const billNews = [{ kind: 'bill', amount: bills.bill, helped: bills.helped }];
     draw();
     const queue = college.yearEndEvents(s);
+    // Family covered the bills: their message comes first (the Family Assistance event).
+    if (bills.helped) {
+      busy = true;
+      closeEvent = openWatchEvent({
+        event: { name: recurringEvent('familyAssistance').name, sender: recurringEvent('familyAssistance').sender, lead: familyText(bills.helped, familyHelpLeft(s)) },
+        replies: [{ label: 'Thank you', ok: true, why: '', effectText: `You have ${moneyText(s.stats.money)} now.` }],
+        choose: () => ({ close: true }),
+        onClose() {
+          closeEvent = null;
+          busy = false;
+          next();
+        },
+      });
+    }
     const next = () => {
       const ev = queue.shift();
       if (!ev) return nextYear(billNews);
@@ -185,7 +190,7 @@ export function mountCollege(root, { render, onGraduate, onFailed }) {
         done: next,
       });
     };
-    next();
+    if (!bills.helped) next();
   }
 
   function nextYear(billNews) {
@@ -206,32 +211,4 @@ export function mountCollege(root, { render, onGraduate, onFailed }) {
     closeEvent?.();
     root.removeEventListener('click', onClick);
   };
-}
-
-// What a reply will do, as shown on its button. (The prep map uses it too.)
-// A skill is never mentioned; a project, extra Time and a roll bonus are.
-export function replyText(st) {
-  const c = st.choice;
-  const parts = [];
-  if (c.time) parts.push(`Time -${c.time}`);
-  if (c.rollBonus) parts.push(`Roll +${c.rollBonus}`);
-  const fx = formatEffect(st.effect);
-  if (fx) parts.push(fx);
-  if (c.project) parts.push('a finished project');
-  if (c.gradeBoost) parts.push(`your lowest grade +${c.gradeBoost}`);
-  const text = parts.join(', ');
-  if (st.roll) return `Roll ${st.roll.atLeast}+ for ${text}`;
-  return text || 'Nothing changes';
-}
-
-// What a reply did, after choosing it.
-function afterText(out) {
-  const parts = [];
-  if (out.mods?.time) parts.push(`Time -${out.mods.time}`);
-  if (out.mods?.rollBonus) parts.push(`Roll +${out.mods.rollBonus}`);
-  const fx = formatEffect(Object.fromEntries(Object.entries(out.effect).filter(([k, v]) => v && k !== 'projects' && k !== 'users')));
-  if (fx) parts.push(fx);
-  if (out.project) parts.push('a new project in your Inventory');
-  if (out.boosted) parts.push(`${college.activityById(out.boosted.id).name} is now ${college.gradeLetter(out.boosted.grade)}`);
-  return parts.join(', ');
 }

@@ -23,6 +23,7 @@ import { syncSkills, gainSkill, loseSkill, hasSkill, skillById } from './skills.
 import { valueOf, missing, gpa, gpaOrNull, COMPUTED } from './values.js';
 import { payRequired, familyHelpLeft, mustRest } from './resources.js';
 import * as events from './events.js';
+import { hiddenRolls, hiddenCloses, hasHidden, addHidden, clearHidden, bump, endPeriod, afterPayment } from './hidden.js';
 
 export { valueOf, missing, gpa, gpaOrNull };
 
@@ -42,10 +43,12 @@ function collegeEffects(s) {
   return s.skills.map((id) => skillById(id).effect?.college).filter(Boolean);
 }
 
-// Does a target from a skill's list ('cat:clubs', 'classes:hard', an activity id) name this activity?
-function targets(act, target) {
+// Does a target from a skill's list ('cat:clubs', 'classes:hard', 'tag:outreach',
+// an activity id) name this activity?
+export function targets(act, target) {
   if (target === act.id) return true;
   if (target.startsWith('cat:')) return act.cat === target.slice(4);
+  if (target.startsWith('tag:')) return Boolean(act.tags?.includes(target.slice(4)));
   if (target.startsWith('classes:')) return act.cat === 'classes' && act.difficulty === target.slice(8);
   return false;
 }
@@ -142,8 +145,9 @@ export function outcomeFor(final, sides) {
 /*
   The bonus an activity's roll gets, with where it comes from:
     a third of the average of its attributes (rounded down), +1 for each of
-    its skills you have, Quick Learner the first time, and Academic Neglect
-    (a hidden condition) on classes. { total, parts: [{ label, amount }] }
+    its skills you have, Quick Learner the first time, and hidden conditions
+    (Academic Neglect on classes, Damaged Reputation on internships and
+    networking). { total, parts: [{ label, amount }] }
 */
 export function rollBonus(s, act) {
   const parts = [];
@@ -169,14 +173,9 @@ export function rollBonus(s, act) {
     const e = skillById(id).effect?.college;
     if (e?.plus && e.on.some((x) => targets(act, x))) parts.push({ label: skillById(id).name, amount: e.plus, skill: id });
   }
-  // A hidden condition can lower a roll (Academic Neglect: classes). It is named
-  // only as "a bad habit" here: hidden conditions are never listed on screen.
-  if (act.cat === 'classes') {
-    for (const h of s.hidden) {
-      const minus = byId(data.hiddenConditions, h.id).college?.classRoll;
-      if (minus) parts.push({ label: 'Your study habits', amount: minus, hidden: h.id });
-    }
-  }
+  // A hidden condition can lower a roll. It is named only vaguely here ("Your
+  // study habits"): hidden conditions are never listed on screen.
+  parts.push(...hiddenRolls(s, act, targets));
   return { total: parts.reduce((sum, p) => sum + p.amount, 0), parts };
 }
 
@@ -247,6 +246,9 @@ export function startYear(s) {
       const paid = Math.min(amount, s.stats.money);
       s.debt = 0;
       applyEffect(s, { money: -paid });
+      // Version 1.7 (the design's Debt Repayment): not paying in full costs the friend
+      // too (first, so a new friend later can bring Borrow Money back).
+      if (paid < amount) applyEffect(s, { friends: -1 });
       const lost = paid < amount && loseSkill(s, 'borrowMoney');
       news.push({ year: c.year, kind: 'repaid', amount, paid, lost });
     }
@@ -290,6 +292,7 @@ export function payBills(s) {
   const out = payRequired(s, bill, `Year ${c.year} bills`);
   c.billPaid = out.paid;
   c.log.push({ year: c.year, kind: 'bill', amount: bill, ...out });
+  if (out.paid) afterPayment(s); // money to spare counts toward clearing Financial Instability
   if (!out.paid) {
     c.failed = 'money';
     s.phase = 'ending';
@@ -299,10 +302,24 @@ export function payBills(s) {
   return { ...out, bill };
 }
 
+// The year's habits (engine/hidden.js endPeriod): did you rest, work without
+// resting, do anything social?
+function endYearHabits(s) {
+  const c = s.college;
+  const acts = doneThisYear(s);
+  const workTime = acts.filter((e) => e.act.cat === 'employment' || e.act.cat === 'internships').reduce((sum, e) => sum + e.time, 0);
+  endPeriod(s, {
+    rested: acts.some((e) => e.act.cat === 'rest'),
+    worked: workTime >= data.hiddenRules.workTime,
+    social: acts.some((e) => e.act.cat === 'socialize' || e.act.cat === 'clubs'),
+  });
+}
+
 // Next year, or after the last one: graduation, or failing out.
 // Returns { graduated, failed, news }.
 export function finishYear(s) {
   const c = s.college;
+  endYearHabits(s);
   // Under 2.0: Academic Probation. It lifts as soon as the GPA is back up.
   c.probation = gpa(s) < data.grades.probationBelow;
   if (c.year >= data.college.years) {
@@ -372,6 +389,8 @@ export function activityStatus(s, act) {
   if (act.needsProject && !act.needsProject.some((type) => hasProject(s, type))) {
     return no('needs', `Needs ${act.needsProjectText ?? `a finished ${act.needsProject.map((type) => byId(data.projects, type).name).join(' or ')}`}`);
   }
+  const closedBy = hiddenCloses(s, act, targets);
+  if (closedBy) return no('needs', closedBy.closedText);
   if (act.time > c.timeLeft) return no('time', `Needs ${act.time} Time (${c.timeLeft} left)`);
   if (act.cat !== 'classes' && c.timeLeft - act.time < heldTime(s)) {
     return no('class', `Keep ${heldTime(s)} Time for this year's class`);
@@ -468,6 +487,10 @@ export function doActivity(s, activityId, rng = Math.random, mods = {}) {
   recordAttributeGains(s, applied, act.name);
   if (act.cat === 'classes' && outcome.id === 'excellent') record(s, 'classExcellent', act.name);
   if (act.cat === 'classes' && outcome.id === 'failure') record(s, 'classFailed', act.name);
+  // What the hidden conditions count (engine/hidden.js): a failed class, a
+  // commitment kept or broken at a job or internship.
+  if (act.cat === 'classes' && grade < data.grades.pass) bump(s, 'classesFailed');
+  commitment(s, act, outcome);
   if (act.cat === 'internships' && outcome?.id !== 'failure') record(s, 'internshipDone', act.name);
 
   const done = {
@@ -495,6 +518,14 @@ export function doActivity(s, activityId, rng = Math.random, mods = {}) {
   return done;
 }
 
+// A job or an internship is a commitment: a Good result keeps it, a Failure breaks it.
+// (Used by the city's paid work too.)
+export function commitment(s, act, outcome) {
+  if (!outcome || !(act.cat === 'employment' || act.cat === 'internships')) return;
+  if (rank(outcome.id) >= rank('good')) bump(s, 'kept');
+  if (outcome.id === 'failure') bump(s, 'broke');
+}
+
 // ---------------------------------------------------------------- borrowing in college
 
 // Borrow Money in college: once a year, a friend lends you money. It comes due
@@ -503,7 +534,7 @@ export function borrowStatus(s) {
   if (!hasSkill(s, 'borrowMoney')) return { has: false, ok: false, why: '', amount: 0 };
   const e = skillById('borrowMoney').effect;
   const amount = Math.min(e.max, e.base + Math.floor(s.stats.charisma / e.perCharisma));
-  const why = s.debt > 0 ? `You still owe ${moneyText(s.debt)}` : s.college.borrowedYear === s.college.year ? 'Once a year' : '';
+  const why = s.debt > 0 ? `You still owe ${moneyText(s.debt)}` : s.college.borrowedYear === s.college.year ? 'Once a year' : hasHidden(s, 'socialIsolation') ? 'Nobody to ask' : '';
   return { has: true, ok: !why, why, amount };
 }
 
@@ -523,12 +554,15 @@ export const yearEndEvents = events.yearEndEvents;
 export const activityEvent = events.activityEvent;
 
 /*
-  What a reply would do, before choosing it:
+  What a reply would do, before choosing it (college and city events):
     effect    what actually happens (the bad side removed by Resilience)
     ignored   the bad side that Resilience ignores ({} if none)
     ignoredBy the skill that ignores it (Resilience), or null
+    roll      the roll it asks for: { atLeast, sides, bonus, win, lose }, or null
     shown     false for a reply you haven't unlocked (it isn't drawn at all)
-    ok        false if it costs money or Time you don't have, or a hidden condition blocks it
+    ok        false if it costs money or Time you don't have, needs more of an
+              attribute, or a hidden condition blocks it (why: the reason)
+    unlockedBy  the skill or item that unlocked it (for the screen), or null
   `act` is the activity, for an event inside one.
 */
 export function eventChoiceStatus(s, ev, index, act = null) {
@@ -546,7 +580,14 @@ export function eventChoiceStatus(s, ev, index, act = null) {
   if (!why && money < 0 && s.stats.money + money < 0) why = `Needs ${moneyText(-money)} (you have ${moneyText(s.stats.money)})`;
   // Extra Time a reply costs must fit, and outside a class it can't use the Time kept for this year's class.
   if (!why && choice.time && act && s.college.timeLeft - act.time - choice.time < (act.cat === 'classes' ? 0 : heldTime(s))) why = 'No Time left for it';
-  return { choice, effect, ignored, ignoredBy: Object.keys(ignored).length ? downsideSkill(s) : null, roll: choice.roll ?? null, shown: open.shown, ok: open.shown && !why, why };
+  const unlockedBy = choice.needsSkill ? { kind: 'skill', id: choice.needsSkill, name: skillById(choice.needsSkill).name, icon: skillById(choice.needsSkill).icon }
+    : choice.needsItem ? { kind: 'item', id: choice.needsItem, name: byId(data.items, choice.needsItem).name, icon: byId(data.items, choice.needsItem).icon }
+    : null;
+  return {
+    choice, effect, ignored, ignoredBy: Object.keys(ignored).length ? downsideSkill(s) : null,
+    roll: events.replyRoll(s, choice), shown: open.shown, ok: open.shown && !why, why,
+    blocked: Boolean(open.blockedBy), unlockedBy,
+  };
 }
 
 // Raise your lowest grade (a reply's gradeBoost). Returns the class record, or null.
@@ -558,80 +599,76 @@ function boostLowestGrade(s, by) {
   return lowest;
 }
 
-// Everything a reply does besides its effect: skills, a project, a better grade.
-// The reply's button never mentions the skills: they are discovered.
-export function applyChoiceExtras(s, choice) {
+/*
+  Everything a reply does besides its effect: skills, a project, a better
+  grade, an item, and the hidden conditions (Version 1.7):
+    addsHidden / clearsHidden   a condition it gives you or takes away
+    tally                       things it counts toward one ({ broke: 1 })
+    item                        an item it hands you (the city)
+  The reply's button never mentions skills or hidden conditions: they are discovered.
+  `apply` adds an effect (applyEffect in college, applyCareerEffect in the city).
+*/
+export function applyChoiceExtras(s, choice, apply = applyEffect) {
   const out = {};
   if (choice.skill) gainSkill(s, choice.skill);
   if (choice.loseSkill) loseSkill(s, choice.loseSkill);
   if (choice.project) {
     out.project = addProject(s, choice.project.type, choice.project.quality);
-    applyEffect(s, { projects: out.project.points, users: out.project.users });
+    apply(s, { projects: out.project.points, users: out.project.users });
   }
   if (choice.gradeBoost) out.boosted = boostLowestGrade(s, choice.gradeBoost);
+  if (choice.item) {
+    s.career.items.push(choice.item);
+    if (!s.unreadItems.includes(choice.item)) s.unreadItems.push(choice.item);
+    out.item = byId(data.items, choice.item);
+  }
+  for (const [key, n] of Object.entries(choice.tally ?? {})) bump(s, key, n);
+  if (choice.addsHidden) addHidden(s, choice.addsHidden);
+  if (choice.clearsHidden) clearHidden(s, choice.clearsHidden);
   syncSkills(s);
   return out;
 }
-export const applyChoiceSkills = applyChoiceExtras; // the career's events use the same rule
 
-// The player replies to an end-of-year event.
-// Returns { choice, die, success, effect, ignored, fact, project, boosted }.
-export function chooseEvent(s, ev, index, rng = Math.random) {
-  const st = eventChoiceStatus(s, ev, index);
+/*
+  Reply to an event (college or city): the roll if it has one, then the effect
+  and the extras. Returns { event, choice, index, die, bonus, success, effect,
+  ignored, fact, project, boosted, item }.
+*/
+export function resolveEvent(s, ev, index, rng = Math.random, apply = applyEffect, act = null) {
+  const st = eventChoiceStatus(s, ev, index, act);
   if (!st.ok) throw new Error(`Can't choose "${st.choice.label}": ${st.why}`);
-
   let die = null;
   let success = true;
   if (st.roll) {
-    die = rollDie(rng);
-    success = die >= st.roll.atLeast;
+    die = rollDie(rng, st.roll.sides);
+    success = die + st.roll.bonus >= st.roll.atLeast;
   }
-  const applied = success ? applyEffect(s, st.effect) : {};
-  const extras = success ? applyChoiceExtras(s, st.choice) : {};
+  const applied = success ? apply(s, st.effect) : {};
+  const extras = success ? applyChoiceExtras(s, st.choice, apply) : {};
+  // A reply that only counts when it works out (a roll) can still mark a habit when it fails.
+  if (!success) for (const [key, n] of Object.entries(st.choice.failTally ?? {})) bump(s, key, n);
   record(s, 'eventAnswered', ev.name);
   recordAttributeGains(s, applied, ev.name);
+  return { id: ev.id, event: ev, choice: st.choice, index, die, bonus: st.roll?.bonus ?? 0, success, effect: applied, ignored: st.ignored, fact: ev.fact, ...extras };
+}
 
-  const out = {
-    year: s.college.year,
-    kind: 'event',
-    id: ev.id,
-    event: ev,
-    choice: st.choice,
-    index,
-    die,
-    success,
-    effect: applied,
-    ignored: st.ignored,
-    fact: ev.fact,
-    ...extras,
-  };
+// The player replies to an end-of-year event.
+export function chooseEvent(s, ev, index, rng = Math.random) {
+  const out = { year: s.college.year, kind: 'event', ...resolveEvent(s, ev, index, rng) };
   s.college.log.push(out);
   return out;
 }
 
 // The player replies to an event inside an activity. Returns the same as
 // chooseEvent plus `mods`, to hand to doActivity: { rollBonus, time, label }.
-export function chooseActivityEvent(s, ev, index, act) {
-  const st = eventChoiceStatus(s, ev, index, act);
-  if (!st.ok) throw new Error(`Can't choose "${st.choice.label}": ${st.why}`);
-  const applied = applyEffect(s, st.effect);
-  const extras = applyChoiceExtras(s, st.choice);
-  record(s, 'eventAnswered', ev.name);
+export function chooseActivityEvent(s, ev, index, act, rng = Math.random) {
+  const res = resolveEvent(s, ev, index, rng, applyEffect, act);
   const out = {
     year: s.college.year,
     kind: 'event',
     inside: act.id,
-    id: ev.id,
-    event: ev,
-    choice: st.choice,
-    index,
-    die: null,
-    success: true,
-    effect: applied,
-    ignored: st.ignored,
-    fact: ev.fact,
-    mods: { rollBonus: st.choice.rollBonus ?? 0, time: st.choice.time ?? 0, label: ev.name, committed: true },
-    ...extras,
+    ...res,
+    mods: { rollBonus: res.success ? res.choice.rollBonus ?? 0 : 0, time: res.choice.time ?? 0, label: ev.name, committed: true },
   };
   s.college.log.push(out);
   return out;

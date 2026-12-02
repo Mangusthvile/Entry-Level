@@ -7,7 +7,9 @@
     payment (tuition, rent, a debt) can't be paid. Then family covers it, a
     limited number of times by finances (data/creator.js familyHelp). When that
     help is gone, the run ends (s.brokeOut = true). The 1% never run out.
-    College bills use payRequired (engine/college.js payBills); rent arrives in 1.5.
+    College bills and the city's rent use payRequired (engine/college.js payBills,
+    engine/career.js payRent). Family covering one is the Family Assistance
+    event (data/events.js RECURRING_EVENTS) and can start Financial Instability.
 
   Energy
     In a fight, 0 Energy loses (engine/battle.js). In college and prep, 0 Energy
@@ -17,6 +19,7 @@
 
 import { data, byId } from '../data/index.js';
 import { record } from './score.js';
+import { bump } from './hidden.js';
 
 function tier(s) {
   return byId(data.financeTiers, s.character.finance);
@@ -46,6 +49,7 @@ export function payRequired(s, amount, reason = '') {
     s.familyHelpUsed = (s.familyHelpUsed ?? 0) + 1;
     s.stats.money = s.stats.money + helped - amount;
     record(s, 'familyHelp', reason);
+    bump(s, 'familyHelped'); // Version 1.7: this is how Financial Instability starts
     return { paid: true, helped };
   }
   s.brokeOut = true;
