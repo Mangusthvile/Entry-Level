@@ -37,13 +37,15 @@ const SOUNDS = {
   bossHit1: 0.65, bossHit2: 0.55,
   win: 0.8,
   lose: 0.7,
+  tick: 0.2, // the Score counting up (Version 1.8): quiet, it repeats
+  highScore: 0.9,
 };
 // "Keep the volume low by default": Normal is 30%. The Settings app can change it.
 const VOLUMES = { quiet: 0.14, normal: 0.3, loud: 0.55 };
 const volumeNow = () => VOLUMES[getSetting('volume')];
 const HIT_GAP = 0.26;          // seconds: at most one hit sound per side this often
 const HOVER_GAP = 0.06;        // seconds between hover ticks when sweeping across buttons
-const MUTE_KEY = 'entryLevel.muted'; // the only thing the game remembers between visits
+const MUTE_KEY = 'entryLevel.muted'; // remembered between visits, like the settings and the High Scores
 
 let ctx = null;
 let master = null;

@@ -23,7 +23,7 @@
 */
 
 import { data, byId } from '../data/index.js';
-import { record } from './score.js';
+import { record, recordSkill } from './score.js';
 
 import { valueOf } from './values.js';
 import { syncHidden } from './hidden.js';
@@ -98,7 +98,7 @@ export function gainSkill(s, id) {
   if (!s.unread.includes(id)) s.unread.push(id);
   // Score: a skill counts once, however often it is lost and found again.
   const a = skillById(id).acquisition;
-  if (!again && !a.start && !a.personality) record(s, 'skillGained', skillById(id).name);
+  if (!again && !a.start && !a.personality) recordSkill(s, skillById(id));
   return true;
 }
 
@@ -110,6 +110,7 @@ export function loseSkill(s, id) {
   s.unread = s.unread.filter((x) => x !== id);
   s.skillsLost[id] = ruleValues(s, skill);
   s.notes.push({ kind: 'lost', id });
+  record(s, 'skillLost', skill.name, { key: id }); // counts once per skill
   return true;
 }
 

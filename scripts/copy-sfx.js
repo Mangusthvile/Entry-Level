@@ -31,6 +31,8 @@ const PICKS = {
   bossHit2: ['Cancel', 4],
   win: ['Popup Open', 2],       // fight won: the brightest Popup Open
   lose: ['Error', 2],           // fight lost or stalled: the lowest Error
+  tick: ['Cursor', 7],          // the Score counting up on the ending (Version 1.8)
+  highScore: ['Popup Open', 5], // a new high score (Version 1.8), played with win just after
 };
 
 const PACK = 'JDSherbert - Ultimate UI SFX Pack (FULL)';

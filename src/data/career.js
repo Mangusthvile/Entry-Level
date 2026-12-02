@@ -393,11 +393,5 @@ export const FIGHT = {
   // (The paycheck moved to the start of each round in Version 1.5: PREP.paycheck.)
   afterWin: { energyRestorePct: 40 },
 
-  // Stars from Energy left at the end of a won fight. First match wins.
-  stars: [
-    { minEnergyPct: 45, stars: 3 },
-    { minEnergyPct: 20, stars: 2 },
-    { minEnergyPct: 0, stars: 1 },
-  ],
-
+  // Stars come from the round's Score since Version 1.8 (data/score.js ROUND_STARS).
 };

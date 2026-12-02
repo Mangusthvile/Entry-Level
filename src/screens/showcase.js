@@ -12,11 +12,19 @@
 */
 
 import { data, byId } from '../data/index.js';
-import { state, resetState } from '../state.js';
+import { state, resetState, createState } from '../state.js';
 import { showScreen } from '../ui/router.js';
 import { escapeHtml } from '../ui/format.js';
 import { renderWatch, openWatchEvent } from '../ui/watch.js';
 import { openApps } from '../ui/watchApps.js';
+import { autoYear, CAREFUL_PLAN } from '../engine/collegeAuto.js';
+import * as career from '../engine/career.js';
+import * as battle from '../engine/battle.js';
+import { whyFor } from '../engine/why.js';
+import { finalScore } from '../engine/score.js';
+import { randomLook } from '../ui/portrait.js';
+import { SCORE_STYLES } from '../ui/scoreReport.js';
+import { HIGH_SCORE_STYLES } from './highScores.js';
 
 const h = escapeHtml;
 const skill = (id) => byId(data.skills, id);
@@ -62,9 +70,88 @@ function sampleConversation() {
   });
 }
 
-// Nothing is waiting for a pick right now. A choice looks like:
+// ---------------------------------------------------------------- Version 1.8 samples
+
+// A made-up finished run for the Score Report: real college (the careful plan,
+// real dice) and real fights, with strong stats so it gets far. Not saved.
+function sampleRun(won) {
+  const who = won
+    ? { name: 'Sam', interest: 'games', finance: 'poor', type: 'ENFP' }
+    : { name: 'Riley', interest: 'software', finance: 'middleClass', type: 'ISTJ' };
+  let s;
+  let whys;
+  // Played again until it ends the way the sample wants (a win, or a loss at boss 3).
+  for (let tries = 0; tries < 20; tries++) {
+    s = createState({ ...who, avatar: randomLook() });
+    s.phase = 'college';
+    while (s.phase === 'college' && !s.college.failed) autoYear(s, CAREFUL_PLAN[s.college.year - 1]);
+    if (s.college.failed) continue;
+    career.startCareer(s);
+    if (won) Object.assign(s.stats, { knowledge: 30, charisma: 12, experience: 12, discipline: 10, creativity: 10, maxEnergy: 150, energy: 150 });
+    whys = [];
+    while (s.phase === 'career') {
+      if (!won && s.career.bossIndex === 2) s.stats.energy = 3; // the sample loses at boss 3
+      const fight = battle.createFight(s, career.currentBoss(s));
+      battle.runToEnd(fight);
+      whys.push(whyFor(s, fight));
+      career.finishFight(s, fight);
+    }
+    if (won ? career.finalEnding(s) : s.career.lostTo === s.career.ladder[2]) break;
+  }
+  const final = finalScore(s);
+  return { s, whys, saved: { rank: won ? 1 : 4, newHigh: won, best: won ? Math.round(final * 0.82) : null } };
+}
+
+// Ten made-up runs for the High Scores samples.
+function sampleTable() {
+  const rows = [
+    ['Sam', 'ENFP', 'poor', 'games', 'won', 'best', [3, 3, 2, 3, 3], 912400],
+    ['Alex', 'INTJ', 'workingClass', 'software', 'won', 'best', [3, 2, 3, 3, 2], 741250],
+    ['Jordan', 'ESFJ', 'middleClass', 'games', 'won', 'neutral', [2, 3, 2, 2, 3], 588300],
+    ['Casey', 'ISTP', 'middleClass', 'software', 'won', 'neutral', [2, 2, 1, 2, 2], 497100],
+    ['Morgan', 'ENTJ', 'upperClass', 'software', 'won', 'neutral', [3, 2, 2, 1, 2], 452900],
+    ['Taylor', 'INFP', 'onePercent', 'games', 'won', 'bad', [2, 1, 2, 2, 1], 371600],
+    ['Riley', 'ISTJ', 'middleClass', 'software', 'lost', null, [2, 2], 236800],
+    ['Jamie', 'ESTP', 'workingClass', 'games', 'lost', null, [1], 198450],
+    ['Quinn', 'INTP', 'poor', 'software', 'college', null, [], 61500],
+    ['Avery', 'ENFJ', 'upperClass', 'games', 'lost', null, [], 54200],
+  ];
+  return rows.map(([name, type, finance, interest, kind, id, stars, score], i) => {
+    const e = id ? byId(data.finalEndings, id) : null;
+    const ending = kind === 'won' ? { kind, id, title: e.title, short: e.title }
+      : kind === 'college' ? { kind, title: 'Academic Dismissal', short: 'Did not finish college' }
+      : { kind, title: 'Lost', short: `Lost at boss ${stars.length + 1}` };
+    return { id: `s${i}`, date: new Date(Date.now() - i * 86400000).toISOString(), name, type, finance, interest, avatar: randomLook(), ending, stars, score };
+  });
+}
+
+// Screen choices waiting for a pick. A choice looks like:
 //   { id, version, title, about, versions: { 1: 'Name' }, tries: [['what', 'Label']], open(n, what) }
-const CHOICES = [];
+// open() shows version n; it returns a close function, or nothing when it opens a screen.
+const CHOICES = [
+  {
+    id: 'scoreReport',
+    version: '1.8',
+    title: 'Score Report on the ending',
+    about: 'The Score counts up from 000,000, with the finances multiplier, college, each round, the biggest bonuses and deductions, and your best before. A new high score glows and plays a sound. 1: a column beside the report card, digit boxes, icons. 2: the Score alone in big rounded digits first, then your review. 3: a Score tab with a paper receipt, typewriter font, no icons.',
+    versions: SCORE_STYLES,
+    tries: [['won', 'A win (Poor, new high)'], ['lost', 'A loss']],
+    open(n, what) {
+      showScreen('ending', { style: n, sample: sampleRun(what === 'won') });
+    },
+  },
+  {
+    id: 'highScores',
+    version: '1.8',
+    title: 'High Scores screen',
+    about: 'From the title and the ending: the ten best runs in this browser (name, personality, finances, interest, ending, stars per boss, Score). 1: a table with every column. 2: the top three on a podium, the rest under them. 3: ranks down the left, the run you pick as a full card. "Your table" shows what this browser has saved.',
+    versions: HIGH_SCORE_STYLES,
+    tries: [['sample', 'Sample table'], ['yours', 'Your table']],
+    open(n, what) {
+      showScreen('highScores', { style: n, back: 'showcase', sample: what === 'sample' ? sampleTable() : null });
+    },
+  },
+];
 
 // Decided already (not a choice): shown here so they are easy to look at.
 const DECIDED = [

@@ -21,6 +21,7 @@ import * as career from '../src/engine/career.js';
 import * as eventsEngine from '../src/engine/events.js';
 import { makeRng } from '../src/engine/rng.js';
 import { whyFor } from '../src/engine/why.js';
+import * as score from '../src/engine/score.js';
 import * as resources from '../src/engine/resources.js';
 import * as skills from '../src/engine/skills.js';
 import { moneyText, signedMoney } from '../src/ui/format.js';
@@ -785,9 +786,7 @@ check('Every id is unique within its list', [
   }
   if (data.prep.timePerRound.length < data.sharedLadder.length + 1) p.push('timePerRound needs a number for every round');
   if (!bossIds.has(data.prep.employedAfter)) p.push(`prep.employedAfter: unknown boss "${data.prep.employedAfter}"`);
-  const starMins = data.fight.stars.map((s) => s.minEnergyPct);
-  if (starMins.at(-1) !== 0) p.push('the last star rule must start at 0% so every win gets a star');
-  check(`Career: ${data.places.length} places, ${data.prepActivities.length} activities, ${data.items.length} items, fight timers, star rules`, p);
+  check(`Career: ${data.places.length} places, ${data.prepActivities.length} activities, ${data.items.length} items, fight timers`, p);
 }
 
 // ---------------------------------------------------------------- the city: rounds, Time, rent, pay
@@ -1026,15 +1025,16 @@ check('Every id is unique within its list', [
   for (const id of bossIds) {
     if (!data.defeatEndings.some((d) => d.boss === id)) p.push(`no defeat ending for ${id}`);
   }
-  for (const s of [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) {
-    const n = data.finalEndings.filter((e) => s >= e.minStars && s <= e.maxStars).length;
-    if (n !== 1) p.push(`${s} stars matches ${n} final endings (should be exactly 1)`);
-  }
+  // Version 1.8: by the final Score. One starts at 0, and no two start at the same Score.
+  const mins = data.finalEndings.map((e) => e.minScore);
+  if (!mins.includes(0)) p.push('one final ending must start at a Score of 0');
+  if (new Set(mins).size !== mins.length) p.push('two final endings start at the same Score');
+  if (mins.some((m) => !(m >= 0 && m <= data.score.max))) p.push('a final ending starts outside 0 to 999,999');
   for (const e of data.finalEndings) {
     for (const i of interestIds) if (!e.text[i]) p.push(`final ending ${e.id}: no text for ${i}`);
   }
   useFacts(data.endingFacts, 'ending screen', p);
-  check('Endings: a defeat per boss, final endings cover 5 to 15 stars', p);
+  check('Endings: a defeat per boss, final endings cover every Score', p);
 }
 
 // ---------------------------------------------------------------- facts
@@ -1252,7 +1252,7 @@ check('Every id is unique within its list', [
     expect('The class record', JSON.stringify(s.college.classes), '[{"id":"introProgramming","grade":2.5,"year":1,"passed":true}]');
     expect('Knowledge +1', s.stats.knowledge, 2);
     expect('GPA after one class', college.gpa(s), 2.5);
-    expect('The score ledger has the activity and the attribute', `${s.score.some((l) => l.id === 'activityDone')},${s.score.some((l) => l.id === 'attributeUp')}`, 'true,true');
+    expect('The Score has the passed class and the attribute', `${s.score.some((l) => l.id === 'classPassed')},${s.score.some((l) => l.id === 'attributeUp')}`, 'true,true');
     // Tools, Teamwork and Time: d6, no bonus. A roll of 1 is 0.67 -> 0.5: failed.
     done = college.doActivity(s, 'toolsTeamwork', loaded(6, 1));
     expect('A failed class: the grade', done.grade, 0.5);
@@ -2379,9 +2379,6 @@ check('Every id is unique within its list', [
   while (!small.over) battle.advance(small, 1 / 60);
   expect('Same fight in one step and in 1/60 s steps', JSON.stringify(small.log), JSON.stringify(big.log));
 
-  // Stars: 45% or more is 3, 20% or more is 2, else 1.
-  expect('Stars', [45, 44, 20, 19, 1].map((e) => battle.starsFor(e, 100)).join(','), '3,2,2,1,1');
-
   // After a win: 40% Energy back (of max), +3 money, next boss.
   const s = hero({ knowledge: 30 });
   f = battle.createFight(s, 'jobHunt', { rng: always(0) });
@@ -2400,12 +2397,13 @@ check('Every id is unique within its list', [
   expect('Reward: Knowledge +1', `${rs.stats.knowledge - 30},${out.reward?.gained.knowledge}`, '1,1');
   expect('After a win: next boss', career.currentBoss(s), 'techInterview');
 
-  // Endings by total stars.
-  for (const [stars, want] of [[15, 'best'], [12, 'best'], [11, 'neutral'], [8, 'neutral'], [7, 'bad'], [5, 'bad']]) {
+  // Endings by the final Score (Version 1.8): 700,000+ best, 400,000+ neutral.
+  for (const [points, finance, want] of [[700000, 'middleClass', 'best'], [699999, 'middleClass', 'neutral'], [400000, 'middleClass', 'neutral'], [399999, 'middleClass', 'bad'], [0, 'middleClass', 'bad'], [500000, 'poor', 'best'], [900000, 'onePercent', 'neutral']]) {
     const e = hero();
+    e.character.finance = finance;
     e.career.bossIndex = 5;
-    e.career.stars = [stars];
-    expect(`Ending at ${stars} stars`, career.finalEnding(e)?.id, want);
+    e.score = [{ id: 'gameCompleted', points, round: null }];
+    expect(`Ending at ${points} (${finance})`, career.finalEnding(e)?.id, want);
   }
 
   // 2000 random fights: every fight ends, nothing goes below 0, the log explains every hit.
@@ -2439,6 +2437,123 @@ check('Every id is unique within its list', [
   }
 
   check('Fight rules: exact-number checks, plus 2000 random fights and their "why" cards', [...new Set(p)]);
+}
+
+// ---------------------------------------------------------------- the High Score System (Version 1.8)
+{
+  const p = [];
+  const expect = (what, got, want) => {
+    if (got !== want) p.push(`${what}: got ${got}, expected ${want}`);
+  };
+  const pts = (s, id) => s.score.filter((l) => l.id === id).reduce((a, l) => a + l.points, 0);
+  const def = (id) => byId(data.score.lines, id);
+
+  // The data: every line is written somewhere in the game, every tier has a multiplier,
+  // the rare skills exist, every round has its two star bars.
+  const engineDir = new URL('../src/engine/', import.meta.url);
+  const src = readdirSync(engineDir).map((f) => readFileSync(new URL(f, engineDir), 'utf8')).join('\n');
+  for (const l of data.score.lines) {
+    if (!src.includes(`'${l.id}'`)) p.push(`score line ${l.id}: nothing in src/engine writes it`);
+    if (!Number.isFinite(l.points)) p.push(`score line ${l.id}: no points`);
+  }
+  for (const t of data.financeTiers) if (!(data.score.multiplier[t.id] > 0)) p.push(`${t.id}: no Score multiplier`);
+  for (const id of data.score.rareSkills) if (!data.skills.some((k) => k.id === id)) p.push(`rare skill ${id}: no such skill`);
+  for (let n = 1; n <= data.sharedLadder.length + 1; n++) {
+    const r = data.score.roundStars.find((x) => x.round === n);
+    if (!r) p.push(`round ${n}: no star bars`);
+    else if (!(r.great < r.exceptional)) p.push(`round ${n}: the 2-star bar must be under the 3-star bar`);
+  }
+
+  const run = (finance = 'middleClass') => {
+    const s = createState({ finance });
+    s.phase = 'college';
+    college.startYear(s);
+    return s;
+  };
+
+  // Caps: an attribute counts 12 times, then nothing (studying the same thing again stops paying).
+  let s = run();
+  for (let i = 0; i < 30; i++) score.recordAttributeGains(s, { knowledge: 1 }, 'test');
+  const cap = def('attributeUp').cap;
+  expect('Knowledge raised 30 times', pts(s, 'attributeUp'), cap * def('attributeUp').points);
+  score.recordAttributeGains(s, { charisma: 1 });
+  expect('...another attribute still counts', pts(s, 'attributeUp'), (cap + 1) * def('attributeUp').points);
+  expect('...the extra lines are still written down', s.score.filter((l) => l.id === 'attributeUp').length, 31);
+  // Events: at most 4 a year count.
+  for (let i = 0; i < 6; i++) score.record(s, 'eventAnswered', 'test');
+  expect('Six events in a year', pts(s, 'eventAnswered'), 4 * def('eventAnswered').points);
+  s.college.year = 2;
+  score.record(s, 'eventAnswered', 'test');
+  expect('...and the next year counts again', pts(s, 'eventAnswered'), 5 * def('eventAnswered').points);
+  // A hidden condition cleared counts once, however often it comes back and clears.
+  for (let i = 0; i < 3; i++) score.record(s, 'conditionCleared', 'Procrastination', { key: 'procrastination' });
+  expect('Procrastination cleared three times', pts(s, 'conditionCleared'), def('conditionCleared').points);
+
+  // Skills: an exceptional one is worth more; a lost one costs once.
+  s = run();
+  skills.gainSkill(s, 'realExperience');
+  skills.gainSkill(s, 'networking');
+  expect('Real Experience is exceptional', pts(s, 'skillGainedRare'), def('skillGainedRare').points);
+  expect('Networking is ordinary', pts(s, 'skillGained'), def('skillGained').points);
+  college.applyEffect(s, { projects: 1 });
+  for (let i = 0; i < 3; i++) {
+    skills.loseSkill(s, 'portfolio');
+    college.applyEffect(s, { projects: 1 });
+  }
+  expect('Portfolio lost three times costs once', pts(s, 'skillLost'), def('skillLost').points);
+  expect('...and is earned once', s.score.filter((l) => l.id === 'skillGained' && l.points).length, 2);
+  // A class: passed once, even if it shows up twice.
+  score.record(s, 'classPassed', 'Intro', { key: 'introProgramming' });
+  score.record(s, 'classPassed', 'Intro', { key: 'introProgramming' });
+  expect('A class passed counts once', pts(s, 'classPassed'), def('classPassed').points);
+  // Running out of Energy in college: -1,000, once a year.
+  s = run();
+  college.applyEffect(s, { energy: -999 });
+  college.applyEffect(s, { energy: 5 });
+  college.applyEffect(s, { energy: -999 });
+  expect('Out of Energy twice in a year', pts(s, 'energyEmpty'), def('energyEmpty').points);
+
+  // The final Score: the multiplier at the end, then 0 to 999,999.
+  for (const [finance, raw, want] of [['poor', 100000, 150000], ['workingClass', 100000, 125000], ['middleClass', 100000, 100000], ['upperClass', 100000, 90000], ['onePercent', 100000, 75000], ['poor', 800000, 999999], ['middleClass', -5000, 0]]) {
+    s = run(finance);
+    s.score = [{ id: 'gameCompleted', points: raw }];
+    expect(`Final Score ${finance} ${raw}`, score.finalScore(s), want);
+  }
+
+  // Stars from the round's Score: a won fight adds its own lines first.
+  const bars = data.score.roundStars[0];
+  expect('Stars at the bars', [bars.exceptional, bars.exceptional - 1, bars.great, bars.great - 1, 0].map((n) => score.starsForRound(1, n)).join(','), '3,2,2,1,1');
+  const fake = (energy, time) => ({ result: 'won', boss: byId(data.bosses, 'jobHunt'), player: { energy, maxEnergy: 100 }, time });
+  const lines = score.fightLines(fake(60, 35));
+  expect('A win: its lines', lines.map((l) => `${l.id}:${l.amount}`).join(','), `bossBeaten:1,fightEnergy:60,fightSpeed:${data.score.parSeconds - 35}`);
+  const winPoints = def('bossBeaten').points + 60 * def('fightEnergy').points + (data.score.parSeconds - 35) * def('fightSpeed').points;
+  s = run();
+  career.startCareer(s);
+  expect("A round's Score with only the win", score.fightRating(s, fake(60, 35)).points, winPoints);
+  expect('A lost fight has no stars', score.fightStars(s, { ...fake(0, 50), result: 'lost' }), 0);
+  // Enough this round for 3 stars: the rating's bonus, and Employer Recognition the first time.
+  s.score.push({ id: 'gameCompleted', points: bars.exceptional, round: 1 });
+  expect('3 stars', score.fightStars(s, fake(60, 35)), 3);
+  s.stats.knowledge = 40;
+  s.stats.energy = s.stats.maxEnergy;
+  const strong = battle.createFight(s, 'jobHunt', { rng: () => 0 });
+  battle.runToEnd(strong);
+  const out = career.finishFight(s, strong);
+  expect('...finishFight gives 3 stars', `${out.stars},${s.career.stars[0]}`, '3,3');
+  expect('...with the Exceptional bonus', pts(s, 'ratingExceptional'), def('ratingExceptional').points);
+  expect('...and Employer Recognition', skills.hasSkill(s, 'employerRecognition'), true);
+  expect('...and the "why" card agrees', whyFor(s, strong).stars === undefined, false);
+
+  // The report adds up: college, then the rounds.
+  s = run();
+  score.record(s, 'graduated');
+  career.startCareer(s);
+  score.record(s, 'eventAnswered', 'x');
+  const rep = score.scoreReport(s);
+  expect('Report: college and round 1', `${rep.college},${rep.rounds[0].points}`, `${def('graduated').points},${def('eventAnswered').points}`);
+  expect('Report: the raw Score', rep.raw, def('graduated').points + def('eventAnswered').points);
+
+  check('High Score System (Version 1.8): points, caps, multiplier, stars from the round, endings', p);
 }
 
 // ---------------------------------------------------------------- resources (Version 1.1)

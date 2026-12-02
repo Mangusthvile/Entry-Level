@@ -1,5 +1,6 @@
 /*
-  Fight simulator. Plays thousands of runs in Node and prints win rates and stars.
+  Fight simulator. Plays thousands of runs in Node and prints win rates, stars
+  and the Score (Version 1.8).
 
     npm run sim                              the "balanced" build, 2000 runs
     npm run sim -- --build classesOnly       another build (see scripts/sim-builds.js)
@@ -49,6 +50,7 @@ import { autoYear } from '../src/engine/collegeAuto.js';
 import { syncSkills, hasHidden } from '../src/engine/skills.js';
 import * as career from '../src/engine/career.js';
 import { makeRng } from '../src/engine/rng.js';
+import * as score from '../src/engine/score.js';
 import { moneyText } from '../src/ui/format.js';
 import { BUILDS, DEFAULT_CHARACTER, randomPlan } from './sim-builds.js';
 
@@ -394,6 +396,9 @@ function simulate(o, build) {
     cleared: 0,
     endings: {},
     starsOfClears: 0,
+    scores: [], // final Score of every run that beat all five
+    allScores: [], // final Score of every run, lost ones and failed college too
+    roundPoints: {}, // round -> [the round's Score before its rating bonus], won rounds
     endedAt: {},
     rent: 0, // runs that ended at a rent nobody could pay
     graduated: 0, // runs that finished college (the "At graduation" averages are over these)
@@ -409,6 +414,8 @@ function simulate(o, build) {
     t.runs++;
     for (const sk of new Set(run.skipped)) t.skipped[sk] = (t.skipped[sk] ?? 0) + 1;
 
+    run.s.score ??= [];
+    t.allScores.push(score.finalScore(run.s));
     // Failed college: counted, and nothing else to add up for this run.
     if (run.failed) {
       t.failed[run.failed]++;
@@ -427,8 +434,13 @@ function simulate(o, build) {
     t.grad.projects += g.projects;
     t.grad.familyHelp += g.familyHelp;
 
-    for (const f of run.fights) {
+    for (const [i, f] of run.fights.entries()) {
       const sum = battle.summary(f);
+      sum.stars = run.s.career.stars[i] ?? 0;
+      if (sum.result === 'won') {
+        const pts = run.s.score.filter((l) => l.round === i + 1 && !l.id.startsWith('rating')).reduce((a, l) => a + l.points, 0);
+        (t.roundPoints[i + 1] ??= []).push(pts);
+      }
       const b = (t.bosses[sum.boss] ??= { reached: 0, won: 0, lost: 0, stalled: 0, stars: 0, secs: 0, energyPct: 0, top: {}, worst: {} });
       if (!t.order.includes(sum.boss)) t.order.push(sum.boss);
       b.reached++;
@@ -445,7 +457,8 @@ function simulate(o, build) {
       const ending = career.finalEnding(s);
       if (ending) {
         t.cleared++;
-        t.starsOfClears += career.totalStars(s);
+        t.starsOfClears += s.career.stars.reduce((a, b) => a + b, 0);
+        t.scores.push(score.finalScore(s));
         t.endings[ending.id] = (t.endings[ending.id] ?? 0) + 1;
       } else if (s.career.failed === 'rent') {
         t.rent++;
@@ -469,6 +482,17 @@ const avg = (n, of, digits = 1) => (of ? (n / of).toFixed(digits) : '-');
 const most = (counts) => Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
 // How much a percentage can wobble between two simulations of this size (95% of the time).
 const wobble = (n) => Math.max(1, Math.round(100 * 1.96 * Math.sqrt(0.25 / n)));
+
+// The value below which a share of the list falls (0.5: the middle).
+function pctile(list, p) {
+  if (!list.length) return null;
+  const sorted = [...list].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
+}
+const k = (n) => (n === null || n === undefined ? '-' : `${Math.round(n / 1000)}k`);
+const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : null);
+// "512k (10%: 430k, middle 505k, 90%: 590k)"
+const spread = (list) => (list.length ? `${k(mean(list))} (10%: ${k(pctile(list, 0.1))}, middle ${k(pctile(list, 0.5))}, 90%: ${k(pctile(list, 0.9))})` : '-');
 
 function nameOf(id) {
   for (const list of [data.actions, data.skills, data.items, data.bosses]) {
@@ -556,7 +580,11 @@ function printFull(o, name, build, t) {
     const e = t.endings;
     console.log(`\nWhole runs (out of all ${t.runs}${failed ? ', failed college included' : ''}):`);
     console.log(`  Beat all five: ${pctOf(t.cleared, t.runs)}  (average stars ${avg(t.starsOfClears, t.cleared)} out of 15)`);
-    console.log(`  Endings: best ${pctOf(e.best ?? 0, t.runs)} · neutral ${pctOf(e.neutral ?? 0, t.runs)} · bad ${pctOf(e.bad ?? 0, t.runs)}`);
+    console.log(`  Endings (by final Score): best ${pctOf(e.best ?? 0, t.runs)} · neutral ${pctOf(e.neutral ?? 0, t.runs)} · bad ${pctOf(e.bad ?? 0, t.runs)}`);
+    console.log(`  Final Score of the runs that beat all five: ${spread(t.scores)}, highest ${k(Math.max(0, ...t.scores))}`);
+    console.log(`  Final Score of every run (lost and failed ones too): ${spread(t.allScores)}`);
+    const rounds = Object.keys(t.roundPoints).map((n) => `${n}: ${[0.2, 0.5, 0.8].map((q) => k(pctile(t.roundPoints[n], q))).join('/')} (2★ ${pctOf(t.roundPoints[n].filter((p) => score.starsForRound(+n, p) >= 2).length, t.roundPoints[n].length)}, 3★ ${pctOf(t.roundPoints[n].filter((p) => score.starsForRound(+n, p) === 3).length, t.roundPoints[n].length)})`);
+    console.log(`  Round Score of won rounds, 20% / middle / 80% (and how many got 2+ and 3 stars): ${rounds.join(' · ')}`);
     const ended = Object.entries(t.endedAt).sort((a, b) => byId(data.bosses, a[0]).number - byId(data.bosses, b[0]).number);
     const where = ended.map(([id, count]) => `${nameOf(id)} ${pctOf(count, t.runs)}`);
     if (t.rent) where.push(`the rent ${pctOf(t.rent, t.runs)}`);
@@ -600,8 +628,14 @@ function printLog(t) {
     const changes = f.healthChanges.map((c) => `${c.name} ${c.pct > 0 ? '+' : ''}${c.pct}%`).join(', ');
     console.log(`\n  -- ${f.boss.name}: ${f.foe.maxHealth} health${changes ? ` (${changes})` : ''}. You start with ${f.player.startEnergy}/${f.player.maxEnergy} Energy.`);
     for (const line of f.log) console.log(`    ${line.t.toFixed(1).padStart(5)}s  ${line.text}`);
-    console.log(`     => ${sum.result}${sum.stars ? `, ${sum.stars} star${sum.stars > 1 ? 's' : ''}` : ''}, ${sum.energy}/${sum.maxEnergy} Energy left, ${sum.seconds}s.`);
+    const st = run.s.career.stars[run.fights.indexOf(f)] ?? 0;
+    console.log(`     => ${sum.result}${st ? `, ${st} star${st > 1 ? 's' : ''}` : ''}, ${sum.energy}/${sum.maxEnergy} Energy left, ${sum.seconds}s.`);
   }
+  const rep = score.scoreReport(run.s);
+  console.log(`
+  Score: ${rep.final.toLocaleString('en-US')} (${rep.raw.toLocaleString('en-US')} x ${rep.multiplier}). College ${rep.college.toLocaleString('en-US')}; rounds ${rep.rounds.map((r) => r.points.toLocaleString('en-US')).join(', ')}.`);
+  console.log(`  Biggest: ${rep.bonuses.slice(0, 6).map((g) => `${g.label} ${g.points.toLocaleString('en-US')}`).join(' · ')}`);
+  if (rep.deductions.length) console.log(`  Minus: ${rep.deductions.map((g) => `${g.label} ${g.points.toLocaleString('en-US')}`).join(' · ')}`);
   console.log('');
 }
 
@@ -619,7 +653,7 @@ function stalledOf(t) {
 function printAll(o) {
   console.log(`\nEvery build · ${o.runs} runs each · seed ${o.seed} · ${o.items ? 'items on' : 'no items'} · ${o.events ? 'career events on' : 'no career events'}\n`);
   const ladderNums = [1, 2, 3, 4, 5];
-  const rows = [['build', 'failed college', 'beat all five',...ladderNums.map((n) => `ended at ${n}`), 'rent', 'avg stars', 'best', 'neutral', 'bad', 'fight length', 'stalled']];
+  const rows = [['build', 'failed college', 'beat all five',...ladderNums.map((n) => `ended at ${n}`), 'rent', 'avg stars', 'best', 'neutral', 'bad', 'Score of wins (10% / middle / 90%)', 'fight length', 'stalled']];
   for (const [name, build] of Object.entries(BUILDS)) {
     const t = simulate(o, build);
     const at = (n) => {
@@ -637,6 +671,7 @@ function printAll(o) {
       pctOf(t.endings.best ?? 0, t.runs),
       pctOf(t.endings.neutral ?? 0, t.runs),
       pctOf(t.endings.bad ?? 0, t.runs),
+      t.scores.length ? `${k(pctile(t.scores, 0.1))} / ${k(pctile(t.scores, 0.5))} / ${k(pctile(t.scores, 0.9))}` : '-',
       fightLength(t),
       stalledOf(t),
     ]);
@@ -644,6 +679,7 @@ function printAll(o) {
   console.log(table(rows));
   console.log(`\n  "failed college" runs never reached a boss: GPA under ${data.grades.probationBelow.toFixed(1)} after Senior year (gpa), or a bill nobody could pay (money).`);
   console.log(`  Every percentage is out of all runs. "ended at 2" means the run lost to boss 2. "avg stars" is out of 15, for runs that beat all five.`);
+  console.log(`  Endings come from the final Score (best 700k+, neutral 400k+). "Score of wins": the final Score of runs that beat all five.`);
   console.log(`  "fight length" is the average at 1x for bosses 1 to 5 (target ${data.fight.targetLengthSeconds.min} to ${data.fight.targetLengthSeconds.max}s). "stalled" is out of all fights.`);
   console.log(`  Each build uses its own finance tier (see scripts/sim-builds.js). Percentages wobble by about ±${wobble(o.runs)} points.\n`);
 }
@@ -656,7 +692,7 @@ function printTypes(o) {
   console.log(`
 Every personality type · build "${name}" · ${byId(data.interests, c.interest).name} · ${byId(data.financeTiers, c.finance).name} · ${o.runs} runs each · seed ${o.seed} · ${o.items ? 'items on' : 'no items'} · ${o.events ? 'career events on' : 'no career events'}
 `);
-  const rows = [['type', 'failed college', 'beat all five', 'ended at 1', 'ended at 2', 'ended at 3+', 'rent', 'avg stars', 'GPA']];
+  const rows = [['type', 'failed college', 'beat all five', 'ended at 1', 'ended at 2', 'ended at 3+', 'rent', 'avg stars', 'Score of wins', 'GPA']];
   const wins = [];
   for (const type of data.personalityTypes) {
     const t = simulate({ ...o, type: type.code }, build);
@@ -675,6 +711,7 @@ Every personality type · build "${name}" · ${byId(data.interests, c.interest).
       at((n) => n >= 3),
       t.rent ? pctOf(t.rent, t.runs) : '-',
       avg(t.starsOfClears, t.cleared),
+      k(pctile(t.scores, 0.5)),
       avg(t.grad.gpa, t.grad.withGpa, 2),
     ]);
   }

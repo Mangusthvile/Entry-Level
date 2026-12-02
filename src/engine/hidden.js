@@ -60,7 +60,7 @@ export function setHidden(s, id, stacks = 1) {
   s.hidden = s.hidden.filter((h) => h.id !== id);
   s.hiddenBase[id] = snapshot(s, def.build);
   if (!s.hiddenCleared.includes(id)) s.hiddenCleared.push(id);
-  record(s, 'conditionCleared', def.name);
+  record(s, 'conditionCleared', def.name, { key: id }); // once per condition
 }
 
 export const addHidden = (s, id) => !hasHidden(s, id) && setHidden(s, id, 1);

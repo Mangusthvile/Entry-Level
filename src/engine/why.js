@@ -4,7 +4,7 @@
   `npm run check` can test it on thousands of fights.
 
     whyFor(state, fight, { rng })  ->  {
-      result, stars, seconds, energy, maxEnergy, bossHealthLeft,
+      result, stars, rating, seconds, energy, maxEnergy, bossHealthLeft,
       headline,                       the scene's win line, or 'Out of Energy at 64% Impression'
       meter, progress                 the meter's name and how full it got (0-100)
       carried: { name, icon, from, amount, share, line, because } | null
@@ -29,6 +29,7 @@
 
 import { data, byId } from '../data/index.js';
 import { summary, fitOf, rewardFor } from './battle.js';
+import { fightStars } from './score.js';
 import { valueOf } from './college.js';
 import { moneyText } from '../ui/format.js';
 
@@ -258,8 +259,12 @@ export function whyFor(s, fight, { rng = Math.random } = {}) {
     stalled: 'Nobody could finish this one',
   }[sum.result];
 
+  // Stars from the round's Score (Version 1.8). The Score itself stays hidden until the end.
+  const stars = fightStars(s, fight);
   return {
     ...sum,
+    stars,
+    rating: stars ? data.score.ratingNames[stars] : '',
     bossName: boss.name,
     bossNumber: boss.number,
     meter,

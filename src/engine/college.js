@@ -103,6 +103,7 @@ export function applyEffect(s, effect) {
     box[key] = Math.max(0, before + amount);
     if (key === 'energy') box[key] = Math.min(s.stats.maxEnergy, box[key]);
     applied[key] = box[key] - before;
+    if (key === 'energy' && before > 0 && box[key] === 0) record(s, 'energyEmpty'); // Score: -1,000, once a year
     if (key === 'maxEnergy' && amount > 0) s.stats.energy += applied[key];
   }
   s.stats.energy = Math.min(s.stats.energy, s.stats.maxEnergy);
@@ -413,6 +414,7 @@ export function addProject(s, type, quality, difficulty) {
   const key = projectKey(project);
   if (!s.unreadItems.includes(key)) s.unreadItems.push(key); // "new" in the watch's Inventory
   record(s, 'projectDone', `${def.name}, ${data.qualityNames[quality]}`);
+  if (quality === 'excellent') record(s, 'projectExcellent', def.name);
   if (users) record(s, 'projectShipped', def.name);
   return project;
 }
@@ -482,10 +484,10 @@ export function doActivity(s, activityId, rng = Math.random, mods = {}) {
   let awarded = null;
   if (act.award && outcome && rank(outcome.id) >= rank(act.award.atLeast) && gainSkill(s, act.award.skill)) awarded = act.award.skill;
 
-  // The score ledger (engine/score.js): what this will be worth in 1.8.
-  record(s, 'activityDone', act.name);
+  // The Score (engine/score.js, data/score.js).
   recordAttributeGains(s, applied, act.name);
-  if (act.cat === 'classes' && outcome.id === 'excellent') record(s, 'classExcellent', act.name);
+  if (act.cat === 'classes' && grade >= data.grades.pass) record(s, 'classPassed', act.name, { key: act.id });
+  if (act.cat === 'classes' && outcome.id === 'excellent') record(s, 'classExcellent', act.name, { key: act.id });
   if (act.cat === 'classes' && outcome.id === 'failure') record(s, 'classFailed', act.name);
   // What the hidden conditions count (engine/hidden.js): a failed class, a
   // commitment kept or broken at a job or internship.

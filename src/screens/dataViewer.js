@@ -176,7 +176,7 @@ const SECTIONS = {
           ['Teammate acts every', `${data.fight.teammateInterval} s`],
           ['Target length', `${data.fight.targetLengthSeconds.min} to ${data.fight.targetLengthSeconds.max} s at 1x`],
           ['After a win', esc(effectText(data.fight.afterWin))],
-          ['Stars', data.fight.stars.map((s) => `${s.stars}★ at ${s.minEnergyPct}%+ Energy`).join(', ')],
+          ['Stars (from the round Score)', data.score.roundStars.map((r) => `Round ${r.round}: 2★ ${r.great.toLocaleString('en-US')}, 3★ ${r.exceptional.toLocaleString('en-US')}`).join('; ')],
           ['City events', `one per round from round ${data.prep.eventsFromRound}`],
         ],
       ),
@@ -225,8 +225,8 @@ const SECTIONS = {
     panel(
       'final endings',
       table(
-        ['Ending', 'Stars', 'Games', 'Software'],
-        data.finalEndings.map((e) => [`<strong>${esc(e.name)}</strong>`, `${e.minStars} to ${e.maxStars}`, esc(e.text.games), esc(e.text.software)]),
+        ['Ending', 'Final Score from', 'Games', 'Software'],
+        data.finalEndings.map((e) => [`<strong>${esc(e.name)}</strong>`, e.minScore.toLocaleString('en-US'), esc(e.text.games), esc(e.text.software)]),
       ),
     ) +
     panel('ending screen', `<p>Facts: ${factList(data.endingFacts)}</p><p class="muted">${esc(data.salaryJoke)}</p>`),

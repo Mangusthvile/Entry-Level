@@ -203,7 +203,3 @@ export function hqInfo(s) {
   };
 }
 
-// "45% or more Energy left is 3 stars, 20% or more is 2 stars"
-export function starsRule() {
-  return data.fight.stars.filter((r) => r.minEnergyPct > 0).map((r) => `${r.minEnergyPct}% or more Energy left is ${r.stars} stars`).join(', ');
-}

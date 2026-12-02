@@ -41,7 +41,7 @@ function head(w) {
           <p class="why__sub">Here's why.</p>
         </div>
         <div class="why__facts">
-          ${w.result === 'won' ? starsHtml(w.stars, 3, 'why__stars') : `<span class="why__ko">${ficon(w.result === 'stalled' ? 'stall' : 'skull', 'icon--xl')}</span>`}
+          ${w.result === 'won' ? `<span data-tip="${h(w.rating)}. Stars come from how the whole round went: what you did in the city, the events, and this challenge (Energy left, how quickly).">${starsHtml(w.stars, 3, 'why__stars')}</span>` : `<span class="why__ko">${ficon(w.result === 'stalled' ? 'stall' : 'skull', 'icon--xl')}</span>`}
           <span class="why__chip">${ficon('clock')} ${w.seconds} s</span>
           <span class="why__chip">${ficon('energy')} Energy ${w.energy} / ${w.maxEnergy}</span>
           ${w.result !== 'won' ? `<span class="why__chip why__chip--boss">${ficon('boss')} Boss health left ${w.bossHealthLeft}</span>` : ''}

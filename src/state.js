@@ -89,6 +89,8 @@ export function createState(choices = {}) {
     // The score ledger (engine/score.js): one line per thing that will earn or
     // cost points. Version 1.8 gives the lines their points.
     score: [],
+    // Which run this is (Version 1.8): the ending saves each run to the High Scores once.
+    runId: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
 
     college: {
       year: 1,

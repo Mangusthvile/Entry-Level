@@ -73,15 +73,15 @@ export const CAREER_ENDINGS = {
   },
 };
 
-// Final endings after beating all five, by total stars out of 15.
+// Final endings after beating all five, by the final Score (Version 1.8; it was
+// total stars). The bands are the design document's (engine/score.js endingForScore).
 // "title" is the big line on the ending screen. "text" has one version per interest (creator.js ids).
 export const FINAL_ENDINGS = [
   {
     id: 'best',
     name: 'Best',
     title: 'The Dream Job', // DRAFT
-    minStars: 12,
-    maxStars: 15,
+    minScore: 700000,
     text: {
       // DRAFT. Target: a nod to the full-dive VR dream from the narrative.
       games:
@@ -93,8 +93,7 @@ export const FINAL_ENDINGS = [
     id: 'neutral',
     name: 'Neutral',
     title: 'A Steady Job', // DRAFT
-    minStars: 8,
-    maxStars: 11,
+    minScore: 400000,
     text: {
       games: 'A solid developer with a steady job at a studio. Not the dream game yet, but on the way.', // DRAFT
       software: 'A solid developer with a steady job. Not the dream yet, but on the way.', // DRAFT
@@ -104,8 +103,7 @@ export const FINAL_ENDINGS = [
     id: 'bad',
     name: 'Bad',
     title: 'Made It, Barely', // DRAFT
-    minStars: 5,
-    maxStars: 7,
+    minScore: 0,
     text: {
       games: 'You made it into the industry, but you are burned out and updating your resume.', // DRAFT
       software: 'You made it, but you are burned out and updating your resume.', // DRAFT

@@ -17,8 +17,8 @@
     borrow / doSideHustle              the two prep skills
     prepEventDue / drawCareerEvents / chooseCareerEvent   the events halfway through a round
     rentStatus / payRent               rent, when you leave for the fight
-    finishFight(s, fight)              stars, the reward, Energy back, and the next round
-    finalEnding(s)                     which ending your total stars give
+    finishFight(s, fight)              the Score, stars, the reward, Energy back, the next round
+    finalEnding(s)                     which ending your final Score gives
 */
 
 import { data, byId } from '../data/index.js';
@@ -31,7 +31,7 @@ import { summary, rewardFor } from './battle.js';
 import { cityEvents } from './events.js';
 import { hasHidden, endPeriod, afterPayment } from './hidden.js';
 import { payRequired, familyHelpLeft } from './resources.js';
-import { record, recordAttributeGains } from './score.js';
+import { record, recordAttributeGains, recordFight, finalScore, endingForScore } from './score.js';
 import { moneyText } from '../ui/format.js';
 
 const P = () => data.prep;
@@ -104,7 +104,6 @@ export function beginRound(s) {
   if (employed(s)) {
     const pay = paycheckAmount(s);
     applyCareerEffect(s, { money: pay });
-    record(s, 'paycheck', `${moneyText(pay)}`);
     news.push({ kind: 'paycheck', money: pay });
   }
   if (hasSkill(s, 'financialFreedom')) {
@@ -222,7 +221,6 @@ export function doPrepActivity(s, id, choiceIndex = null, rng = Math.random) {
   let regained = null;
   if (act.onlyIfLost && gainSkill(s, act.onlyIfLost)) regained = act.onlyIfLost;
 
-  record(s, 'prepActivity', act.name);
   recordAttributeGains(s, applied, act.name);
 
   const done = {
@@ -271,7 +269,6 @@ export function buyItem(s, itemId) {
   const st = itemShopStatus(s, itemId);
   if (!st.ok) throw new Error(`Can't buy ${st.item.name}: ${st.why}`);
   s.stats.money -= st.cost;
-  record(s, 'itemBought', st.item.name);
   return giveItem(s, itemId);
 }
 
@@ -348,7 +345,6 @@ export function doSideHustle(s) {
   useThisRound(s, 'sideHustle');
   s.career.round.timeLeft -= st.time;
   applyCareerEffect(s, { money: st.amount });
-  record(s, 'prepActivity', 'Side Hustle');
   s.career.log.push({ kind: 'prep', id: 'sideHustle', round: roundNumber(s), time: st.time });
   return st.amount;
 }
@@ -421,7 +417,8 @@ function roundHabits(s) {
 // ---------------------------------------------------------------- after a fight
 
 /*
-  Copy the fight's result into the state. After a win: stars, Energy back
+  Copy the fight's result into the state. After a win: its Score lines and stars
+  (from the round's Score, engine/score.js), Energy back
   (FIGHT.afterWin), and the next round begins (with its paycheck). After a loss
   the run ends. Returns the fight summary plus { restored, news } after a win.
 */
@@ -435,17 +432,18 @@ export function finishFight(s, fight) {
   if (sum.result !== 'won') {
     s.career.lostTo = fight.boss.id;
     s.phase = 'ending';
-    record(s, 'bossLost', fight.boss.name);
     return sum;
   }
-  s.career.stars.push(sum.stars);
-  record(s, 'bossBeaten', `${fight.boss.name}, ${sum.stars} stars`);
+  // The reward is worked out before the fight's Score lines are written, so its
+  // stars (from the round's Score, engine/score.js) match the "why" card's.
+  const reward = rewardFor(s, fight);
+  const stars = recordFight(s, fight); // the win, Energy left, speed, the rating
+  s.career.stars.push(stars);
+  sum.stars = stars;
   // The win's reward (Version 1.6, battle.rewardFor): the boss's own reward,
   // Employer Recognition for a first 3-star win, and Energy back (40%, more
   // with Healthy Routine or Stress Management, less with Overworking).
-  const reward = rewardFor(s, fight);
   const gained = Object.keys(reward.effect).length ? applyCareerEffect(s, reward.effect) : {};
-  if (Object.keys(gained).length) record(s, 'bossReward', reward.text);
   for (const id of reward.skills) gainSkill(s, id);
   const restored = restorePct(s, reward.energyPct);
   s.career.bossIndex += 1;
@@ -459,13 +457,9 @@ export function finishFight(s, fight) {
   return { ...sum, restored, reward: { ...reward, gained }, news };
 }
 
-export function totalStars(s) {
-  return s.career.stars.reduce((a, b) => a + b, 0);
-}
-
-// The final ending for a run that beat all five bosses (null otherwise).
+// The final ending for a run that beat all five bosses (null otherwise), from
+// the final Score (Version 1.8; it was total stars).
 export function finalEnding(s) {
   if (s.career.lostTo || s.career.failed || s.career.bossIndex < s.career.ladder.length) return null;
-  const n = totalStars(s);
-  return data.finalEndings.find((e) => n >= e.minStars && n <= e.maxStars) ?? null;
+  return endingForScore(finalScore(s));
 }

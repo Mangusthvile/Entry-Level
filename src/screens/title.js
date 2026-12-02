@@ -1,3 +1,4 @@
+import { icon } from '../ui/icons.js';
 import { showScreen } from '../ui/router.js';
 import { resetState } from '../state.js';
 import { VERSION } from '../data/version.js';
@@ -20,6 +21,7 @@ export const titleScreen = {
 
           <div class="title-card__buttons">
             <button class="btn btn--primary btn--lg" data-action="new" data-autofocus>New Run</button>
+            <button class="btn" data-action="scores">${icon('trophy')} High Scores</button>
             <div class="row">
               <button class="btn" data-action="dictionary">Dictionary</button>
               <button class="btn" data-action="credits">Credits</button>
@@ -45,6 +47,7 @@ export const titleScreen = {
       } else if (act === 'credits') showScreen('credits');
       else if (act === 'dictionary') showScreen('dictionary');
       else if (act === 'showcase') showScreen('showcase');
+      else if (act === 'scores') showScreen('highScores');
       else if (act === 'kit') showScreen('uiKit');
       else if (act === 'data') showScreen('dataViewer');
     };

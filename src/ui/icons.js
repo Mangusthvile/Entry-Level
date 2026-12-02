@@ -93,6 +93,12 @@ import arrowLeft from 'lucide-static/icons/arrow-left.svg?url';
 import ban from 'lucide-static/icons/ban.svg?url';
 import pipette from 'lucide-static/icons/pipette.svg?url';
 
+// Version 1.8: the Score Report and the High Scores.
+import trash2 from 'lucide-static/icons/trash-2.svg?url';
+import listOrdered from 'lucide-static/icons/list-ordered.svg?url';
+import medal from 'lucide-static/icons/medal.svg?url';
+import receiptText from 'lucide-static/icons/receipt-text.svg?url';
+
 // Version 1.2: skills, the watch's apps and the Dictionary.
 import award from 'lucide-static/icons/award.svg?url';
 import badgeDollar from 'lucide-static/icons/badge-dollar-sign.svg?url';
@@ -200,6 +206,7 @@ const ICONS = {
   coffee, bird, 'phone-call': phoneCall, 'fast-forward': fastForward,
   'skip-forward': skipForward, star, skull, trophy, hourglass, heart,
   'circle-check': circleCheck, circle, 'message-square': messageSquare,
+  'trash-2': trash2, 'list-ordered': listOrdered, medal, 'receipt-text': receiptText,
   'arrow-up': arrowUp, 'arrow-down': arrowDown, 'arrow-left': arrowLeft, ban, pipette,
 };
 

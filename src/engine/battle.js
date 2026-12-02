@@ -31,7 +31,7 @@
                            2x speed just passes twice the time). Returns new log lines.
     useItem(f, 'coffee')   use a carried item (the only thing the player can do)
     runToEnd(f)            play the rest at once ("skip to end", and the simulator)
-    summary(f)             result, stars, and what each action and attack did
+    summary(f)             result, and what each action and attack did
     rewardFor(s, f)        what a win gives you (career.finishFight applies it)
 
   Log lines: { t, side, source, kind, amount, text, plain?, parts? }.
@@ -62,6 +62,7 @@
 
 import { data, byId } from '../data/index.js';
 import { hiddenStacks } from './skills.js';
+import { fightStars } from './score.js';
 
 const EPS = 1e-9;
 
@@ -717,12 +718,6 @@ export function useItem(f, itemId) {
 
 // ---------------------------------------------------------------- results
 
-// Stars for a won fight, from the share of Energy left (FIGHT.stars).
-export function starsFor(energy, maxEnergy) {
-  const left = maxEnergy > 0 ? (100 * energy) / maxEnergy : 0;
-  return data.fight.stars.find((r) => left >= r.minEnergyPct).stars;
-}
-
 // The share of max Energy you get back after a win: 40%, more with Healthy
 // Routine and Stress Management, less with Overworking. { pct, changes }
 export function energyBackAfterWin(s) {
@@ -736,12 +731,13 @@ export function energyBackAfterWin(s) {
 /*
   What a win gives you (Version 1.6). null after a loss.
     { text, effect, skills: [ids], energyPct, energyChanges }
-  text and effect come from the boss (bosses.js reward); a 3-star win earns
-  Employer Recognition the first time. career.finishFight() applies it all.
+  text and effect come from the boss (bosses.js reward); a 3-star win (stars
+  from the round's Score, engine/score.js) earns Employer Recognition the first
+  time. career.finishFight() applies it all.
 */
 export function rewardFor(s, f) {
   if (f.result !== 'won') return null;
-  const stars = starsFor(f.player.energy, f.player.maxEnergy);
+  const stars = fightStars(s, f);
   const skills = [];
   if (stars === 3 && !s.skills.includes('employerRecognition')) skills.push('employerRecognition');
   const back = energyBackAfterWin(s);
@@ -764,7 +760,6 @@ const sorted = (obj) =>
     result      'won' | 'lost' | 'stalled'
     seconds     how long it took at 1x
     energy, maxEnergy, energyPct
-    stars       1 to 3 if won, else 0
     dealt       [{ id, amount }] most first (action ids, 'rubberDuck')
     taken       [{ id, amount }] worst attack first
     saved       [{ id, amount }] Energy your support actions kept or won back
@@ -778,7 +773,6 @@ export function summary(f) {
     energy: f.player.energy,
     maxEnergy: f.player.maxEnergy,
     energyPct: Math.round((100 * f.player.energy) / f.player.maxEnergy),
-    stars: f.result === 'won' ? starsFor(f.player.energy, f.player.maxEnergy) : 0,
     bossHealthLeft: f.foe.health,
     dealt: sorted(f.dealt),
     taken: sorted(f.taken),

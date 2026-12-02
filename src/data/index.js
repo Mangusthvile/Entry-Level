@@ -11,7 +11,9 @@ import {
   STATS, ATTRIBUTES, RESOURCES, MAX_ENERGY, COUNTERS, STARTING_STATS, STARTING_COUNTERS,
   MONEY_UNIT,
 } from './stats.js';
-import { SCORE_LINES } from './score.js';
+import {
+  SCORE_LINES, RARE_SKILLS, SCORE_PAR_SECONDS, SCORE_MULTIPLIER, SCORE_MAX, ROUND_STARS, RATING_NAMES, HIGH_SCORES_KEPT,
+} from './score.js';
 import { INTERESTS, FINANCE_TIERS, PERSONALITY_GROUPS, PERSONALITY_TYPES } from './creator.js';
 import {
   COLLEGE, CATEGORIES, DEPARTMENTS, DIFFICULTY, OUTCOMES, GRADES, ACTIVITIES, PROJECTS, PROJECT_POINTS, PROJECT_USERS_FROM, QUALITY_NAMES,
@@ -37,7 +39,17 @@ export const data = {
   startingStats: STARTING_STATS,
   startingCounters: STARTING_COUNTERS,
   moneyUnit: MONEY_UNIT,
-  scoreLines: SCORE_LINES,
+  // The High Score System (Version 1.8)
+  score: {
+    lines: SCORE_LINES,
+    rareSkills: RARE_SKILLS,
+    parSeconds: SCORE_PAR_SECONDS,
+    multiplier: SCORE_MULTIPLIER,
+    max: SCORE_MAX,
+    roundStars: ROUND_STARS,
+    ratingNames: RATING_NAMES,
+    highScoresKept: HIGH_SCORES_KEPT,
+  },
 
   interests: INTERESTS,
   financeTiers: FINANCE_TIERS,
