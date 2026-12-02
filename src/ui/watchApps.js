@@ -83,8 +83,7 @@ let layer = null; // the watch's round screen: the apps are drawn into it
 let drag = null; // an Inventory drag in progress
 
 // Only on the screens of a run in progress (not the creator, which shows the watch too).
-// (And the Showcase, Version 1.7, which shows the apps with the side panels.)
-const canOpen = () => ['college', 'graduation', 'prep', 'fight', 'showcase'].includes(currentScreen());
+const canOpen = () => ['college', 'graduation', 'prep', 'fight'].includes(currentScreen());
 
 export function initWatchApps() {
   setWatchClick(() => openApps());

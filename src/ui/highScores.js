@@ -19,7 +19,7 @@
                              -> { entry, rank (1 = top, null = not kept), newHigh, best }
                                 best: the best earlier Score under the same name (null if none)
     clearHighScores()        empty the table (the High Scores screen asks first)
-    entryFor(s)              what an entry records about a run (also for the Showcase samples)
+    entryFor(s)              what an entry records about a run
 */
 
 import { data, byId } from '../data/index.js';

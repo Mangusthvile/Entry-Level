@@ -23,9 +23,10 @@ public/assets/portrait/
 # copies the few the game uses from assets-src/ on each computer (scripts/copy-items.js)
 public/assets/items/
 
-# The two original papers (read by Claude for the facts). Kept out of the public
-# repository on purpose: they are the author's essays and include an interview.
-docs/sources/
+# The project documents (plan, devlog, roadmap, design pictures, the two papers):
+# kept on the author's computer, not on GitHub (Version 2.0). The folder can be
+# moved out of the game's folder; nothing in the game reads it.
+Entry Level - project notes/
 
 # Your High Scores (saves/high-scores.json, written by the game's local server:
 # scripts/saves-plugin.js). Kept out of git so updating the game never touches them.

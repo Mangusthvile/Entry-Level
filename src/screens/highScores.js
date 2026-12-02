@@ -4,12 +4,12 @@
   kept in saves/high-scores.json): name, portrait, personality, finances,
   interest, ending, the stars for each boss, and the final Score.
 
-  Layout "Podium", picked by the user from three in the Showcase (the others
+  Layout "Podium", picked by the user from three (the others
   were a Table and a List with the picked run as a card): the top three as cards
   on steps, first in the middle and tallest, in Fredoka; places 4 to 10 in two
   columns under them.
 
-    params: { back: 'title' | 'ending' | 'showcase', sample: [entries] (the Showcase's made-up runs) }
+    params: { back: 'title' | 'ending' }
   Styles: src/styles/score.css.
 */
 
@@ -66,21 +66,20 @@ export const highScoresScreen = {
 
   render(root, params = {}) {
     const back = params.back ?? 'title';
-    const sample = params.sample ?? null;
     let asking = false;
 
     const draw = () => {
-      const list = sample ?? highScores();
+      const list = highScores();
       const body = list.length
         ? podium(list)
         : `<p class="hs-empty">${icon('trophy')} No runs yet. Finish a run, won or lost, and it lands here.</p>`;
       root.innerHTML = `
         <div class="hs">
           <div class="hs-top">
-            <button class="btn btn--ghost btn--sm" data-hs="back" data-sound="back" data-autofocus>← ${back === 'ending' ? 'Back to your review' : back === 'showcase' ? 'Back to the Showcase' : 'Title'}</button>
+            <button class="btn btn--ghost btn--sm" data-hs="back" data-sound="back" data-autofocus>← ${back === 'ending' ? 'Back to your review' : 'Title'}</button>
             <h1>${icon('trophy')} High Scores</h1>
-            <span class="faint">${sample ? 'Made-up runs, to show the layout.' : `The ${data.score.highScoresKept} best runs, kept in the game's saves folder. Nothing leaves this computer.`}</span>
-            ${!sample && list.length ? `<button class="btn btn--ghost btn--sm hs-clear ${asking ? 'is-asking' : ''}" data-hs="clear">${icon('trash-2')} ${asking ? 'Sure? Click again to clear' : 'Clear the table'}</button>` : ''}
+            <span class="faint">The ${data.score.highScoresKept} best runs, kept in the game's saves folder. Nothing leaves this computer.</span>
+            ${list.length ? `<button class="btn btn--ghost btn--sm hs-clear ${asking ? 'is-asking' : ''}" data-hs="clear">${icon('trash-2')} ${asking ? 'Sure? Click again to clear' : 'Clear the table'}</button>` : ''}
           </div>
           <div class="hs-body">${body}</div>
         </div>`;
@@ -97,7 +96,7 @@ export const highScoresScreen = {
     };
     root.addEventListener('click', onClick);
     // The saved file can arrive after the screen opened (the first second of a visit).
-    const off = sample ? () => {} : onHighScoresChange(draw);
+    const off = onHighScoresChange(draw);
     return () => {
       off();
       root.removeEventListener('click', onClick);

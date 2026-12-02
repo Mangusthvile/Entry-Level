@@ -78,7 +78,8 @@ await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceSc
 
 const api = {
   errors,
-  async go(url) { await send('Page.navigate', { url }); await sleep(1500); },
+  // GAME_PORT=5174 when the game runs on another port (the scenarios say 5173).
+  async go(url) { url = url.replace(':5173', `:${process.env.GAME_PORT ?? 5173}`); await send('Page.navigate', { url }); await sleep(1500); },
   async ev(expr) {
     const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
     if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? JSON.stringify(r.result.exceptionDetails));

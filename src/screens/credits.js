@@ -98,7 +98,7 @@ export const creditsScreen = {
     root.innerHTML = `
       <div class="crd">
         <div class="crd-top">
-          <button class="btn btn--ghost btn--sm" data-back data-sound="back" data-autofocus>← ${back === 'ending' ? 'Back to your review' : back === 'showcase' ? 'Showcase' : 'Title'}</button>
+          <button class="btn btn--ghost btn--sm" data-back data-sound="back" data-autofocus>← ${back === 'ending' ? 'Back to your review' : 'Title'}</button>
           <nav class="crd-tabs">
             <button class="${page === 'credits' ? 'is-on' : ''}" data-page="credits">Credits</button>
             <button class="${page === 'sources' ? 'is-on' : ''}" data-page="sources">Sources</button>

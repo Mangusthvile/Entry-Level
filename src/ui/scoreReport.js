@@ -1,7 +1,7 @@
 /*
   The Score Report on the ending (Version 1.8; design document "Final Score
-  Interface"). Layout "Reveal first", picked by the user from three in the
-  Showcase (the others were a Side column beside the report card and a paper
+  Interface"). Layout "Reveal first", picked by the user from three
+  (the others were a Side column beside the report card and a paper
   Receipt on a tab): the ending opens on the Score alone, huge digits in
   Fredoka over a dark screen, a tile for college and each round, the biggest
   bonuses and deductions as chips, then "See your review". The review's

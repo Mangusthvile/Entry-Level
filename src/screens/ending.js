@@ -124,28 +124,20 @@ export const endingScreen = {
   bg: 'ending',
   watch: false,
 
-  /*
-    params (all optional):
-      sample   { s, whys, saved }: a made-up finished run from the Showcase, not saved
-  */
-  render(root, params = {}) {
-    const sample = params.sample ?? null;
+  render(root) {
     // A run that ended in college never started a career, so `run` is not set up yet.
-    if (!sample && state.college.failed) Object.assign(run, { s: state, whys: [], after: null });
-    const s = sample?.s ?? run.s;
+    if (state.college.failed) Object.assign(run, { s: state, whys: [], after: null });
+    const s = run.s;
     s.phase = 'ending';
-    const v = endingView(s, sample?.whys ?? run.whys);
+    const v = endingView(s, run.whys);
     // The run goes into the High Scores (once), won or lost (Version 1.8).
-    const saved = sample ? sample.saved : saveRun(s);
+    const saved = saveRun(s);
     const sv = scoreView(s, saved);
     // The Score Report ("Reveal first") opens the ending once per run; back from
     // Credits or High Scores, the review shows straight away.
-    const counted = !sample && countedRuns.has(s.runId);
+    const counted = countedRuns.has(s.runId);
 
-    const buttons = sample
-      ? `<button class="btn btn--primary" data-end="showcase" data-sound="back" data-autofocus>← Back to the Showcase</button>
-         <button class="btn btn--ghost" data-end="score">${icon('trophy')} Your Score</button>`
-      : `<button class="btn btn--primary" data-end="same" data-autofocus data-tip="Same name, portrait, interest, finances and personality. College starts over.">${icon('restart')} Restart with same character</button>
+    const buttons = `<button class="btn btn--primary" data-end="same" data-autofocus data-tip="Same name, portrait, interest, finances and personality. College starts over.">${icon('restart')} Restart with same character</button>
          <button class="btn" data-end="fresh" data-tip="Make a new character">Restart</button>
          <button class="btn btn--ghost" data-end="score" data-tip="The Score Report again">${icon('trophy')} Your Score</button>
          <button class="btn btn--ghost" data-end="scores">High Scores</button>
@@ -189,15 +181,15 @@ export const endingScreen = {
       stop = countUp(root, sv, { instant });
     };
     if (!counted) showReport(false);
-    else if (!sample) tip('ending'); // Version 1.11 (with the report up, it waits for it to close)
-    if (!sample) countedRuns.add(s.runId);
+    else tip('ending'); // Version 1.11 (with the report up, it waits for it to close)
+    countedRuns.add(s.runId);
 
     const onClick = (e) => {
       if (e.target.closest('[data-score-done]')) {
         stop();
         root.querySelector('.sr2')?.remove();
         root.querySelector('[data-end]')?.focus();
-        if (!sample) tip('ending');
+        tip('ending');
         return;
       }
       const act = e.target.closest('[data-end]')?.dataset.end;
@@ -206,7 +198,6 @@ export const endingScreen = {
       else if (act === 'score') showReport(true);
       else if (act === 'title') showScreen('title');
       else if (act === 'scores') showScreen('highScores', { back: 'ending' });
-      else if (act === 'showcase') showScreen('showcase');
       else if (act === 'credits') showScreen('credits', { back: 'ending' });
     };
     root.addEventListener('click', onClick);
