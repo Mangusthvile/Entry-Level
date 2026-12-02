@@ -11,8 +11,8 @@
   HIGH_SCORES_KEPT stay. Each entry is one run, so two players who pick the same
   name keep their own entries.
 
-    loadHighScores()         once at the start: read the file (and any runs only the
-                             browser has, such as Version 1.8's first ones) into the table
+    loadHighScores()         once at the start: read the file into the table (the first
+                             time in a browser, its older runs move into the file too)
     highScores()             the table, best first
     onHighScoresChange(fn)   fn() when the table changes (the file arrived, a run was added)
     saveRun(s)               add this run (once; a second call returns the same answer)
@@ -28,6 +28,7 @@ import { finalEnding } from '../engine/career.js';
 
 const KEY = 'entryLevel.highScores';
 const FILE_URL = 'api/high-scores'; // scripts/saves-plugin.js
+const MOVED_KEY = 'entryLevel.highScoresMoved'; // this browser's old runs went into the file once
 const kept = () => data.score.highScoresKept;
 const valid = (list) => (Array.isArray(list) ? list.filter((e) => Number.isFinite(e?.score) && typeof e?.name === 'string') : []);
 const order = (a, b) => b.score - a.score || String(a.date).localeCompare(String(b.date));
@@ -66,9 +67,13 @@ export async function loadHighScores() {
     const res = await fetch(FILE_URL);
     if (!res.ok) return;
     const fromFile = valid(await res.json());
-    const both = merge(fromFile, table);
-    // Runs only the browser had (or a newer browser copy) go into the file too.
-    if (both.length !== fromFile.length || both.some((e, i) => e.id !== fromFile[i]?.id)) write(both);
+    // Once only: runs this browser kept before the saves folder existed move into
+    // the file. After that the file decides, so a cleared table stays cleared even
+    // if another browser still has an old copy.
+    let moved = false;
+    try { moved = localStorage.getItem(MOVED_KEY) === 'yes'; localStorage.setItem(MOVED_KEY, 'yes'); } catch { /* fine */ }
+    const both = moved ? fromFile.sort(order) : merge(fromFile, table);
+    if (!moved && both.length !== fromFile.length) write(both);
     else {
       table = both;
       try { localStorage.setItem(KEY, JSON.stringify(table)); } catch { /* fine */ }

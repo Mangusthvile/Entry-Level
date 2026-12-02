@@ -1,24 +1,21 @@
 /*
   The Score Report on the ending (Version 1.8; design document "Final Score
-  Interface"). Three numbered versions wait for the user's pick in the
-  Showcase; until then the ending uses version 1.
+  Interface"). Layout "Reveal first", picked by the user from three in the
+  Showcase (the others were a Side column beside the report card and a paper
+  Receipt on a tab): the ending opens on the Score alone, huge digits in
+  Fredoka over a dark screen, a tile for college and each round, the biggest
+  bonuses and deductions as chips, then "See your review". The review's
+  "Your Score" button opens it again.
 
-    1 Side column   the report card on the left, a Score column on the right:
-                    six digit boxes (JetBrains Mono), each part with its Lucide icon
-    2 Reveal first  the ending opens on the Score alone: huge digits (Fredoka),
-                    tiles for college and each round, then "See your review"
-    3 Receipt       a "Score" tab on the report card: a paper receipt in
-                    monospace, dotted lines to the numbers, no icons
-
-  Every version shows the design's list: the final Score (six digits, counted up
+  It shows the design's list: the final Score (six digits, counted up
   from 000,000), the finances multiplier, the College Score, each round's Score
   and stars, the biggest bonuses and deductions, and your best earlier Score. A
   new high score gets a glow and its own sound.
 
-    scoreStyle() / setScoreStyle(n)    which version the ending shows
-    scoreView(s, saved)                the numbers every version draws
-    scoreHtml(n, view)                 the version's HTML (v3: the receipt only)
-    countUp(root, view)                count the digits up, then the high-score moment
+    scoreView(s, saved)                the numbers it draws
+    scoreHtml(view)                    its HTML
+    countUp(root, view, { instant })   count the digits up, then the high-score moment
+                                       (instant: show the Score at once, no sound)
   Styles: src/styles/score.css.
 */
 
@@ -31,13 +28,6 @@ import { play } from './sound.js';
 
 const h = escapeHtml;
 
-export const SCORE_STYLES = { 1: 'Side column', 2: 'Reveal first', 3: 'Receipt' };
-let style = 1;
-export const scoreStyle = () => style;
-export function setScoreStyle(n) {
-  if (SCORE_STYLES[n]) style = Number(n);
-}
-
 // 512340 -> "512,340"; 4200 -> "004,200" (always six digits, as the design asks).
 export const sixDigits = (n) => String(Math.max(0, Math.round(n))).padStart(6, '0').replace(/(\d{3})(\d{3})$/, '$1,$2');
 const num = (n) => `${n < 0 ? '-' : ''}${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
@@ -45,7 +35,7 @@ const signed = (n) => `${n > 0 ? '+' : ''}${num(n)}`;
 const lineIcon = (id) => byId(data.score.lines, id)?.icon ?? 'star';
 
 /*
-  What every version draws:
+  What the report draws:
     { final, raw, multiplier, finance, college, rounds: [{ n, boss, points, stars, reached }],
       completion, bonuses, deductions, best, rank, newHigh, kept }
 */
@@ -70,36 +60,10 @@ function bestLine(v) {
 }
 
 const multText = (v) => `x${v.multiplier} ${v.finance}`;
-const roundLabel = (v, r) => `${r.n}. ${v.bossName(r.boss)}`;
 
-// ---------------------------------------------------------------- 1 Side column
+// ---------------------------------------------------------------- the report
 
-function html1(v) {
-  const digits = sixDigits(0).split('').map((c) => (c === ',' ? '<i>,</i>' : '<b>0</b>')).join('');
-  const parts = [
-    { ic: 'graduation-cap', label: 'College', pts: v.college },
-    ...v.rounds.map((r) => ({ ic: 'swords', label: roundLabel(v, r), pts: r.points, stars: r.stars, off: !r.reached })),
-    { ic: 'crown', label: 'Beat all five', pts: v.completion, off: !v.completion },
-  ];
-  const list = (items, cls) => items.map((g) => `<li class="${cls}">${icon(lineIcon(g.id))}<span>${h(g.label)}${g.count > 1 ? ` <small>x${g.count}</small>` : ''}</span><b>${signed(g.points)}</b></li>`).join('');
-  return `
-    <aside class="sr1" data-score>
-      <header class="sr1__head"><small>Score report</small><span class="sr1__new">${icon('sparkles')} New high score</span></header>
-      <div class="sr1__digits" data-digits aria-label="Final Score ${sixDigits(v.final)}">${digits}</div>
-      <p class="sr1__mult">${num(v.raw)} <span>${h(multText(v))}</span> = ${num(v.final)}${v.raw * v.multiplier > data.score.max ? ' (the most there is)' : ''}</p>
-      <ul class="sr1__parts">
-        ${parts.map((p) => `<li class="${p.off ? 'is-off' : ''}">${icon(p.ic)}<span>${h(p.label)}${p.stars ? ` ${starText(p.stars)}` : ''}</span><b>${p.off ? '–' : num(p.pts)}</b></li>`).join('')}
-      </ul>
-      <h3>Biggest bonuses</h3>
-      <ul class="sr1__list">${list(v.bonuses.slice(0, 4), 'is-plus')}</ul>
-      ${v.deductions.length ? `<h3>Deductions</h3><ul class="sr1__list">${list(v.deductions.slice(0, 2), 'is-minus')}</ul>` : ''}
-      <p class="sr1__best">${h(bestLine(v))}</p>
-    </aside>`;
-}
-
-// ---------------------------------------------------------------- 2 Reveal first
-
-function html2(v) {
+export function scoreHtml(v) {
   const tiles = [
     { ic: 'graduation-cap', label: 'College', pts: v.college },
     ...v.rounds.map((r) => ({ ic: 'swords', label: `Round ${r.n}`, sub: v.bossName(r.boss), pts: r.points, stars: r.stars, off: !r.reached })),
@@ -133,61 +97,23 @@ function html2(v) {
     </div>`;
 }
 
-// ---------------------------------------------------------------- 3 Receipt
-
-function html3(v) {
-  const row = (label, value, cls = '') => `<li class="${cls}"><span>${h(label)}</span><i></i><b>${value}</b></li>`;
-  const stars = (n) => (n ? ` ${'*'.repeat(n)}${'.'.repeat(3 - n)}` : '');
-  return `
-    <div class="sr3" data-score>
-      <div class="sr3__paper">
-        <header><b>ENTRY LEVEL</b><span>SCORE RECEIPT</span></header>
-        <div class="sr3__cols">
-          <ul class="sr3__rows">
-            ${row('COLLEGE', num(v.college))}
-            ${v.rounds.map((r) => row(`ROUND ${r.n}${stars(r.stars)}`, r.reached ? num(r.points) : '--')).join('')}
-            ${row('BEAT ALL FIVE', v.completion ? num(v.completion) : '--')}
-            ${row('SUBTOTAL', num(v.raw), 'is-sub')}
-            ${row(multText(v).toUpperCase(), `x${v.multiplier.toFixed(2)}`)}
-          </ul>
-          <ul class="sr3__rows sr3__rows--items">
-            <li class="sr3__cap">BONUSES</li>
-            ${v.bonuses.slice(0, 5).map((g) => row(`${g.label.toUpperCase()}${g.count > 1 ? ` x${g.count}` : ''}`, signed(g.points))).join('')}
-            ${v.deductions.length ? '<li class="sr3__cap">DEDUCTIONS</li>' : ''}
-            ${v.deductions.slice(0, 3).map((g) => row(`${g.label.toUpperCase()}${g.count > 1 ? ` x${g.count}` : ''}`, signed(g.points), 'is-minus')).join('')}
-          </ul>
-        </div>
-        <div class="sr3__total"><span>TOTAL</span><b data-digits aria-label="Final Score ${sixDigits(v.final)}">000,000</b></div>
-        <p class="sr3__new">*** NEW HIGH SCORE ***</p>
-        <p class="sr3__best">${h(bestLine(v).toUpperCase())}</p>
-      </div>
-    </div>`;
-}
-
-export function scoreHtml(n, v) {
-  return { 1: html1, 2: html2, 3: html3 }[n](v);
-}
-
 // ---------------------------------------------------------------- the count-up
-
-// Put a number in a counter: its six digit boxes (version 1) or its text.
-export function fillDigits(out, n) {
-  const text = sixDigits(n);
-  const boxes = out.querySelectorAll('b');
-  if (boxes.length) text.replace(',', '').split('').forEach((d, i) => { boxes[i].textContent = d; });
-  else out.textContent = text;
-}
 
 /*
   Count the digits from 000,000 to the final Score (about 2.4 s, slowing down at
   the end), ticking quietly. Then, for a new high score, the glow and the sound.
   Returns a function that stops it (when the screen closes).
 */
-export function countUp(root, v, { ms = 2400 } = {}) {
+export function countUp(root, v, { ms = 2400, instant = false } = {}) {
   const box = root.querySelector('[data-score]');
   const out = root.querySelector('[data-digits]');
   if (!box || !out) return () => {};
-  const show = (n) => fillDigits(out, n);
+  const show = (n) => { out.textContent = sixDigits(n); };
+  if (instant) {
+    show(v.final);
+    box.classList.add('is-counted', ...(v.newHigh ? ['is-newhigh'] : []));
+    return () => {};
+  }
   let raf = 0;
   let lastTick = 0;
   let stopped = false;

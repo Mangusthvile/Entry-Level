@@ -23,8 +23,6 @@ import * as battle from '../engine/battle.js';
 import { whyFor } from '../engine/why.js';
 import { finalScore } from '../engine/score.js';
 import { randomLook } from '../ui/portrait.js';
-import { SCORE_STYLES } from '../ui/scoreReport.js';
-import { HIGH_SCORE_STYLES } from './highScores.js';
 
 const h = escapeHtml;
 const skill = (id) => byId(data.skills, id);
@@ -125,32 +123,17 @@ function sampleTable() {
   });
 }
 
-// Screen choices waiting for a pick. A choice looks like:
+// Screen choices waiting for a pick. Nothing is waiting now. A choice looks like:
 //   { id, version, title, about, versions: { 1: 'Name' }, tries: [['what', 'Label']], open(n, what) }
 // open() shows version n; it returns a close function, or nothing when it opens a screen.
-const CHOICES = [
-  {
-    id: 'scoreReport',
-    version: '1.8',
-    title: 'Score Report on the ending',
-    about: 'The Score counts up from 000,000, with the finances multiplier, college, each round, the biggest bonuses and deductions, and your best before. A new high score glows and plays a sound. 1: a column beside the report card, digit boxes, icons. 2: the Score alone in big rounded digits first, then your review. 3: a Score tab with a paper receipt, typewriter font, no icons.',
-    versions: SCORE_STYLES,
-    tries: [['won', 'A win (Poor, new high)'], ['lost', 'A loss']],
-    open(n, what) {
-      showScreen('ending', { style: n, sample: sampleRun(what === 'won') });
-    },
-  },
-  {
-    id: 'highScores',
-    version: '1.8',
-    title: 'High Scores screen',
-    about: 'From the title and the ending: the ten best runs in this browser (name, personality, finances, interest, ending, stars per boss, Score). 1: a table with every column. 2: the top three on a podium, the rest under them. 3: ranks down the left, the run you pick as a full card. "Your table" shows what this browser has saved.',
-    versions: HIGH_SCORE_STYLES,
-    tries: [['sample', 'Sample table'], ['yours', 'Your table']],
-    open(n, what) {
-      showScreen('highScores', { style: n, back: 'showcase', sample: what === 'sample' ? sampleTable() : null });
-    },
-  },
+const CHOICES = [];
+
+// Decided in Version 1.8: the Score Report ("Reveal first") and High Scores ("Podium").
+// Each opens for real with a made-up run or table.
+const DECIDED_18 = [
+  ['won', 'Score Report: a win'],
+  ['lost', 'Score Report: a loss'],
+  ['table', 'High Scores'],
 ];
 
 // Decided already (not a choice): shown here so they are easy to look at.
@@ -178,7 +161,7 @@ export const showcaseScreen = {
         <div class="sc-top">
           <button class="btn btn--ghost btn--sm" data-back data-sound="back" data-autofocus>← Title</button>
           <h1>Showcase</h1>
-          <span class="faint">Screen choices waiting for your pick. Open a version, compare with the switch at the top, then tell Claude the number.</span>
+          <span class="faint">Screen choices waiting for your pick, and the ones already decided, to look at.</span>
         </div>
         <div class="sc-list">
           ${CHOICES.length ? CHOICES.map((c) => `
@@ -197,6 +180,11 @@ export const showcaseScreen = {
             <p>A conversation (a rare event with several choices) as a chat beside the watch: take the call, then talk about your best project, to see all three steps. Skills and Inventory: the skill or item on a card. The Rulebook: one page of the book, with its tabs.</p>
             <div class="sc-v">${DECIDED.map(([app, label]) => `<button class="btn btn--sm" data-app-try="${app}">${label}</button>`).join('')}</div>
           </section>
+          <section class="panel sc-card sc-card--decided">
+            <header><small>Decided in Version 1.8</small><h2>Score Report and High Scores</h2></header>
+            <p>The Score Report opens the ending: the Score counts up alone in big digits, a tile for college and each round, then your review ("Your Score" opens it again). High Scores: the top three on a podium, the rest under them. Both open here with made-up runs (the sample win plays the new-high-score moment).</p>
+            <div class="sc-v">${DECIDED_18.map(([what, label]) => `<button class="btn btn--sm" data-try18="${what}">${label}</button>`).join('')}</div>
+          </section>
         </div>
       </div>`;
 
@@ -210,6 +198,9 @@ export const showcaseScreen = {
         return;
       }
       if (appTry) return openApps({ app: appTry.dataset.appTry, skill: appTry.dataset.appTry === 'skills' ? 'networking' : null });
+      const t18 = e.target.closest('[data-try18]')?.dataset.try18;
+      if (t18 === 'table') return showScreen('highScores', { back: 'showcase', sample: sampleTable() });
+      if (t18) return showScreen('ending', { sample: sampleRun(t18 === 'won') });
       const b = e.target.closest('[data-choice]');
       if (!b) return;
       close?.();

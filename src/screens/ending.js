@@ -13,6 +13,8 @@
   never reached are greyed out. Under it: the real salary numbers (Bureau of
   Labor Statistics) and the restart buttons.
   Styles: src/styles/career.css.
+  Version 1.8: the Score Report ("Reveal first", src/ui/scoreReport.js) opens
+  over it first, once per run; "Your Score" opens it again.
 */
 
 import { data, byId } from '../data/index.js';
@@ -26,7 +28,7 @@ import { escapeHtml } from '../ui/format.js';
 import { starText } from '../ui/prepParts.js';
 import { run, restartSameCharacter, restartFresh } from '../ui/careerController.js';
 import { saveRun } from '../ui/highScores.js';
-import { SCORE_STYLES, scoreStyle, scoreView, scoreHtml, countUp, fillDigits } from '../ui/scoreReport.js';
+import { scoreView, scoreHtml, countUp } from '../ui/scoreReport.js';
 
 const h = escapeHtml;
 const money = (n) => `$${n.toLocaleString('en-US')}`;
@@ -117,7 +119,6 @@ export const endingScreen = {
 
   /*
     params (all optional):
-      style    which Score Report version to show (1 to 3; default: the picked one)
       sample   { s, whys, saved }: a made-up finished run from the Showcase, not saved
   */
   render(root, params = {}) {
@@ -129,30 +130,23 @@ export const endingScreen = {
     const v = endingView(s, sample?.whys ?? run.whys);
     // The run goes into the High Scores (once), won or lost (Version 1.8).
     const saved = sample ? sample.saved : saveRun(s);
-    const n = Number(params.style ?? scoreStyle());
     const sv = scoreView(s, saved);
-    const counted = !sample && countedRuns.has(s.runId); // back from Credits: no second count-up
-    let tab = 'score'; // version 3's tabs
+    // The Score Report ("Reveal first") opens the ending once per run; back from
+    // Credits or High Scores, the review shows straight away.
+    const counted = !sample && countedRuns.has(s.runId);
 
     const buttons = sample
       ? `<button class="btn btn--primary" data-end="showcase" data-sound="back" data-autofocus>← Back to the Showcase</button>
-         <span class="end-pick">Score Report ${Object.keys(SCORE_STYLES).map((k) => `<button class="btn btn--sm ${Number(k) === n ? 'btn--primary' : ''}" data-end-style="${k}">${k}</button>`).join('')}</span>`
+         <button class="btn btn--ghost" data-end="score">${icon('trophy')} Your Score</button>`
       : `<button class="btn btn--primary" data-end="same" data-autofocus data-tip="Same name, portrait, interest, finances and personality. College starts over.">${icon('restart')} Restart with same character</button>
          <button class="btn" data-end="fresh" data-tip="Make a new character">Restart</button>
+         <button class="btn btn--ghost" data-end="score" data-tip="The Score Report again">${icon('trophy')} Your Score</button>
          <button class="btn btn--ghost" data-end="scores">High Scores</button>
          <button class="btn btn--ghost" data-end="credits">Credits</button>
          <button class="btn btn--ghost" data-end="title" data-sound="back">Title</button>`;
 
-    const review = `
-          <p class="rc__verdict"><b>${h(v.title)}.</b> ${h(v.text)}</p>
-          <table class="rc__table">
-            <thead><tr><th>#</th><th>Boss</th><th>Result</th><th>Time</th><th>What carried you</th><th>What hurt you</th></tr></thead>
-            <tbody>${rows(v)}</tbody>
-          </table>
-          ${hiddenLine(s)}`;
-
     root.innerHTML = `
-      <div class="end is-${v.kind} end--v${n}">
+      <div class="end is-${v.kind}">
         <article class="rc">
           <header class="rc__head">
             <div>
@@ -160,50 +154,44 @@ export const endingScreen = {
               <h1>${h(s.character.name)}</h1>
               <span>${h(v.who)}</span>
             </div>
-            ${n === 3 ? `<nav class="rc__tabs">
-              <button class="btn btn--sm" data-tab="score">${icon('receipt-text')} Score</button>
-              <button class="btn btn--sm" data-tab="review">${icon('list-ordered')} Review</button>
-            </nav>` : ''}
             <div class="rc__stamp">${h(v.stamp)}</div>
           </header>
-          ${n === 3 ? `<div class="rc__pane" data-pane="score">${scoreHtml(3, sv)}</div><div class="rc__pane" data-pane="review" hidden>${review}</div>` : review}
+          <p class="rc__verdict"><b>${h(v.title)}.</b> ${h(v.text)}</p>
+          <table class="rc__table">
+            <thead><tr><th>#</th><th>Boss</th><th>Result</th><th>Time</th><th>What carried you</th><th>What hurt you</th></tr></thead>
+            <tbody>${rows(v)}</tbody>
+          </table>
+          ${hiddenLine(s)}
           <footer class="rc__foot">
             ${salaryLine()}
             <div class="end-btns">${buttons}</div>
           </footer>
         </article>
-        ${n === 1 ? scoreHtml(1, sv) : ''}
-        ${n === 2 && !counted ? scoreHtml(2, sv) : ''}
       </div>`;
 
-    const showTab = (name) => {
-      tab = name;
-      root.querySelectorAll('[data-pane]').forEach((el) => { el.hidden = el.dataset.pane !== name; });
-      root.querySelectorAll('[data-tab]').forEach((el) => el.classList.toggle('btn--primary', el.dataset.tab === name));
-    };
-    if (n === 3) showTab(counted ? 'review' : tab);
-
-    // The count-up (once per run), then the high-score moment.
+    // The Score Report over the review: counted up the first time, at once after that.
     let stop = () => {};
-    if (!counted) stop = countUp(root, sv);
-    else root.querySelector('[data-score]')?.classList.add('is-counted', ...(sv.newHigh ? ['is-newhigh'] : []));
-    if (counted) root.querySelectorAll('[data-digits]').forEach((el) => fillDigits(el, sv.final));
+    const showReport = (instant) => {
+      stop();
+      root.querySelector('.sr2')?.remove();
+      root.querySelector('.end').insertAdjacentHTML('beforeend', scoreHtml(sv));
+      root.querySelector('[data-score-done]')?.focus();
+      stop = countUp(root, sv, { instant });
+    };
+    if (!counted) showReport(false);
     if (!sample) countedRuns.add(s.runId);
 
     const onClick = (e) => {
-      const t = e.target.closest('[data-tab]');
-      if (t) return showTab(t.dataset.tab);
       if (e.target.closest('[data-score-done]')) {
         stop();
         root.querySelector('.sr2')?.remove();
         root.querySelector('[data-end]')?.focus();
         return;
       }
-      const st = e.target.closest('[data-end-style]');
-      if (st) return showScreen('ending', { ...params, style: Number(st.dataset.endStyle) });
       const act = e.target.closest('[data-end]')?.dataset.end;
       if (act === 'same') restartSameCharacter();
       else if (act === 'fresh') restartFresh();
+      else if (act === 'score') showReport(true);
       else if (act === 'title') showScreen('title');
       else if (act === 'scores') showScreen('highScores', { back: 'ending' });
       else if (act === 'showcase') showScreen('showcase');
