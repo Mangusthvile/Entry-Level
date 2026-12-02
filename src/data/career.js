@@ -312,7 +312,7 @@ export const PREP_ACTIVITIES = [
     Borrow Money   at the Café, no Time: a friend lends you money until next round
     Side Hustle    at the Employment Agency, 2 Time: paid gig work, once a round
 */
-export const SKILL_PLACES = { borrowMoney: 'cafe', sideHustle: 'agency' };
+export const SKILL_PLACES = { sideHustle: 'agency' }; // Borrow Money is an offer when rent is due (Version 1.6)
 export const SIDE_HUSTLE_TIME = 2;
 
 // The boss waits in a tower at the edge of the city. One line per boss for the

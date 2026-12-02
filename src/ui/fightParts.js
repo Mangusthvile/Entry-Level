@@ -25,7 +25,7 @@
 import { data, byId } from '../data/index.js';
 import { personalityType } from '../state.js';
 import { valueOf } from '../engine/college.js';
-import { previewAction, previewBossHit, itemStatus, nextAttack, fitOf, powerOf, turnsUntilReady, actionById, upcomingAttacks } from '../engine/battle.js';
+import { previewAction, previewBossHit, itemStatus, nextAttack, fitOf, powerOf, turnsUntilReady, actionById } from '../engine/battle.js';
 import { ficon } from './fightIcons.js';
 import { escapeHtml } from './format.js';
 
@@ -110,6 +110,7 @@ export function fitsText(f) {
   const out = [];
   if (extra.length) out.push(`Extra here: ${extra.join(', ')}`);
   if (less.length) out.push(`Less: ${less.join(', ')}`);
+  if (f.leftOut.length) out.push(`Not part of this one: ${f.leftOut.map((a) => a.name).join(', ')}`);
   return out.join(' · ');
 }
 
@@ -162,12 +163,6 @@ export function helperViews(f, s) {
     out.push({ id: b.item, icon: b.item, name: item.name, badge: `+${b.actionBonusPct}%`, off: false, tip: `${item.name} (equipment). ${item.text}` });
   }
   return out;
-}
-
-// Tray 3's "coming up" strip: the attacks of your next six turns, as chips.
-export function queueHtml(f) {
-  return upcomingAttacks(f, 6).map((x, i) => `
-    <span class="t3c ${i === 0 ? 'is-first' : ''} ${fitOf(f.boss, x.action) > 1 ? 'is-up' : ''}">${ficon(x.action.id)}<b>+${x.damage}</b></span>`).join('<i class="t3c__arrow">›</i>');
 }
 
 // Does a skill's effect do anything in this fight? (Only its bosses; a Teammate

@@ -66,9 +66,9 @@ export const graduationScreen = {
           <section class="panel panel--tight grad__build">
             <h3 class="panel__title">skills you leave with: ${skills.length}</h3>
             <div class="grad__abs">
-              ${skills.slice(0, skills.length > 8 ? 7 : 8).map((k) => `
+              ${skills.slice(0, skills.length > 7 ? 6 : 7).map((k) => `
                 <div class="grad__ab is-on" data-tip="${escapeHtml(k.description)}">${icon(k.icon)}<span><b>${k.name}</b><small>${k.general[0]}</small></span></div>`).join('')}
-              ${skills.length > 8 ? `<div class="grad__ab grad__ab--more">${icon('sparkles')}<span><small>and ${skills.length - 7} more. Click your watch to read them all.</small></span></div>` : ''}
+              ${skills.length > 7 ? `<div class="grad__ab grad__ab--more">${icon('sparkles')}<span><small>and ${skills.length - 6} more. Click your watch to read them all.</small></span></div>` : ''}
             </div>
           </section>
 

@@ -87,14 +87,6 @@ function visibleGain(act) {
   return Object.fromEntries(Object.entries(act.gain ?? {}).filter(([k]) => shown.has(k)));
 }
 
-// ---------------------------------------------------------------- facts
-
-export function factWithSource(id) {
-  const f = data.facts.find((x) => x.id === id);
-  if (!f) return null;
-  return { text: f.text, source: data.sources.find((x) => x.id === f.source)?.name ?? '' };
-}
-
 // ---------------------------------------------------------------- dice
 
 /*
@@ -159,7 +151,7 @@ export function gainList(effect) {
 // Small chips: [icon +2 Knowledge]
 export function gainChips(list) {
   return list
-    .map((g) => `<span class="gchip ${g.amount < 0 ? 'is-neg' : ''}">${icon(GAIN_ICON[g.key])}<b>${g.text}</b> ${g.label}</span>`)
+    .map((g) => `<span class="gchip ${g.amount < 0 ? 'is-neg' : ''}" data-tip="${escapeHtml(`${g.text} ${g.label}`)}">${icon(GAIN_ICON[g.key])}<b>${g.text}</b> <span class="gchip__label">${g.label}</span></span>`)
     .join('');
 }
 
@@ -184,7 +176,6 @@ export function yearInfo(s) {
     maxEnergy: s.stats.maxEnergy,
     money: s.stats.money,
     end,
-    borrow: college.borrowStatus(s),
   };
 }
 
@@ -242,10 +233,19 @@ export function resultInfo(r) {
   if (!r) return null;
   const rolled = r.dice.length > 0;
   const lines = [];
-  if (r.grade !== null) lines.push(`Grade: ${college.gradeLetter(r.grade)} (${r.grade.toFixed(1)})${r.grade < data.grades.pass ? '. Failed: you can retake it another year.' : ''}`);
+  const short = []; // the same, short enough for one line of the result box
+  if (r.grade !== null) {
+    const failed = r.grade < data.grades.pass;
+    lines.push(`Grade: ${college.gradeLetter(r.grade)} (${r.grade.toFixed(1)})${failed ? '. Failed: you can retake it another year.' : ''}`);
+    short.push(`Grade ${college.gradeLetter(r.grade)} (${r.grade.toFixed(1)})${failed ? ', failed' : ''}`);
+  }
   if (r.project) {
     lines.push(`${byId(data.projects, r.project.type).name} (${data.qualityNames[r.project.quality]}) is in your Inventory${r.project.users ? ', and people are using it' : ''}.`);
-  } else if (r.act.cat === 'projects') lines.push('It never came together. Nothing to show for it.');
+    short.push(`New project in your Inventory${r.project.users ? ', with users' : ''}`);
+  } else if (r.act.cat === 'projects') {
+    lines.push('It never came together. Nothing to show for it.');
+    short.push('Nothing to show for it');
+  }
   return {
     r,
     rolled,
@@ -255,7 +255,7 @@ export function resultInfo(r) {
     mathTip: rolled ? (r.bonusParts.length ? r.bonusParts.map((p) => `${p.label} ${signed(p.amount)}`).join(' · ') : 'No bonus') : '',
     gains: gainList(r.effect),
     lines,
-    fact: r.facts?.length ? factWithSource(r.facts[r.year % r.facts.length]) : null, // a different one each year
+    short,
   };
 }
 

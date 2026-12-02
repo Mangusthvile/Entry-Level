@@ -12,7 +12,7 @@
   Buttons are marked for src/screens/prep.js:
     data-buy="coffee"       buy an item (no Time)
     data-act="readDocs"     pick an activity: it opens on the watch
-    data-act="skill:borrowMoney"   a skill's choice (Borrow Money, Side Hustle)
+    data-act="skill:sideHustle"    a skill's choice (Side Hustle)
     data-city               back to the city
     data-watch-slot         where the watch sits
 */

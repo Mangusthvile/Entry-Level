@@ -29,7 +29,7 @@ import { whyFor } from '../engine/why.js';
 import { runFight } from '../ui/fightController.js';
 import { actionViews, helperViews, whoYouAre } from '../ui/fightParts.js';
 import { whyCardHtml, whyInner } from '../ui/whyCard.js';
-import { fightLayout, trayMine, pick } from './fightBoard.js';
+import { fightLayout, pick } from './fightBoard.js';
 import { dockWatch, renderWatch, setWatchVisible } from '../ui/watch.js';
 import { play } from '../ui/sound.js';
 
@@ -44,8 +44,7 @@ export const fightScreen = {
     const sc = data.scenes[f.boss.id];
     document.body.dataset.bg = f.boss.bg;
 
-    const viewOf = () => ({ f, s, sc, you: whoYouAre(s), ladder, actions: actionViews(f, s), helpers: helperViews(f, s) });
-    const view = viewOf();
+    const view = { f, s, sc, you: whoYouAre(s), ladder, actions: actionViews(f, s), helpers: helperViews(f, s) };
     root.innerHTML = fightLayout(view);
     const fightEl = root.querySelector('.fight');
 
@@ -94,18 +93,6 @@ export const fightScreen = {
         });
         card.querySelector('.btn--primary')?.focus();
       },
-    });
-
-    // The numbers at the top switch the tray's layout (Version 1.6, to compare).
-    fightEl.addEventListener('click', (e) => {
-      const n = e.target.closest('[data-tray]')?.dataset.tray;
-      if (!n) return;
-      pick.tray = Number(n);
-      for (const b of fightEl.querySelectorAll('[data-tray]')) b.classList.toggle('is-on', b.dataset.tray === n);
-      const tray = fightEl.querySelector('.fs-tray');
-      tray.className = `fs-tray fs-tray--${pick.tray}`;
-      tray.querySelector('.fs-mine').outerHTML = trayMine(viewOf());
-      stop.redraw();
     });
 
     return () => stop();

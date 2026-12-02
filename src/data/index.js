@@ -65,7 +65,7 @@ export const data = {
   prep: PREP, // rounds: Time, rent, paycheck (Version 1.5)
   places: PLACES, // the city's 12 places
   prepActivities: PREP_ACTIVITIES, // what you can do at them
-  skillPlaces: SKILL_PLACES, // where Borrow Money and Side Hustle are used
+  skillPlaces: SKILL_PLACES, // where Side Hustle is used
   sideHustleTime: SIDE_HUSTLE_TIME,
   prepDays: PREP_DAYS, // one line per boss for the top of the city
   items: ITEMS, // consumables, equipment, utilities

@@ -111,10 +111,6 @@ body[data-screen='graduation'] .screen { min-height: 0; overflow: hidden; paddin
 .cl-res--poor .cl-res__what b { color: #e3b341; }
 .cl-res--good .cl-res__what b, .cl-res--excellent .cl-res__what b { color: var(--energy); }
 .cl-res__gains { display: flex; flex-wrap: wrap; gap: 4px; }
-.cl-res__line { margin: 0; font-size: 12px; line-height: 1.35; color: var(--text); }
-.cl-res__fact { margin: 0; font-size: 11px; line-height: 1.35; color: var(--text-muted); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.cl-res__fact .icon { width: 11px; height: 11px; vertical-align: -1px; color: var(--accent); }
-.cl-res__fact i { color: var(--text-faint); }
 
 
 /* ---------- an activity's costs, and the line under its name ---------- */
@@ -135,7 +131,10 @@ body[data-screen='graduation'] .screen { min-height: 0; overflow: hidden; paddin
    "Timeline over the campus" (Version 1.3, src/screens/college.js): the year
    as a timeline along the top, the campus picture as a map below it. */
 .cm { flex: 1; min-height: 0; display: grid; grid-template-rows: 150px minmax(0, 1fr); gap: 10px; font-size: 13px; }
-.cm-top { display: grid; grid-template-columns: 318px minmax(0, 1fr) 270px; gap: 10px; min-height: 0; }
+/* One row exactly as tall as .cm gives it (Version 1.6 fix: the panels used to grow
+   to their content and spill onto the campus map in Senior year). */
+.cm-top { display: grid; grid-template-columns: 318px minmax(0, 1fr) 270px; grid-template-rows: minmax(0, 1fr); gap: 10px; min-height: 0; }
+.cm-top > * { min-height: 0; }
 .cm-top .you { height: 100%; }
 
 /* The year: its name, the eight months, a block for each thing done, the numbers. */
@@ -156,13 +155,21 @@ body[data-screen='graduation'] .screen { min-height: 0; overflow: hidden; paddin
 .cm-nums > span { display: flex; align-items: baseline; gap: 6px; padding: 4px 9px; background: var(--panel-raised); border-radius: var(--radius); }
 .cm-nums small { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-faint); white-space: nowrap; }
 .cm-nums b { font-family: var(--font-mono); font-size: 13px; white-space: nowrap; }
-.cm-borrow { margin-left: auto; }
 /* The latest result, and End year under it. */
 .cm-now { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 8px 12px 10px; min-width: 0; }
 .cm-now .cl-res { flex: 1; gap: 3px; justify-content: center; overflow: hidden; }
 .cm-now .cl-res--idle { align-items: center; }
-.cm-now .cl-res__top { min-height: 50px; }
-.cm-now .cl-res__line { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm-now .cl-res__top { min-height: 42px; gap: 10px; }
+.cm-now .cl-res__dice { padding-bottom: 10px; }
+.cm-now .cl-res .pdie { --d: 36px; }
+.cm-now .cl-res__what b { font-size: 17px; }
+.cm-now .cl-res__what i { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm-now .cl-res__gains { gap: 3px; }
+.cm-now .gchip { padding: 1px 6px 1px 4px; font-size: 11px; }
+.cm-now .cl-res__gains { flex-wrap: nowrap; }
+/* Three or more gains: icons and numbers only (the label is in the tooltip). */
+.cm-now .cl-res__gains.is-many .gchip__label { display: none; }
+.cl-res__note { margin: 0; font-size: 11.5px; line-height: 1.3; color: var(--text); white-space: nowrap; }
 .cm-now .cl-end .btn { flex: 1; justify-content: center; }
 .cm-now .cl-end.is-asking { position: absolute; z-index: 6; right: 0; top: 0; width: 330px; padding: 10px 12px; background: var(--panel-solid); border: 1px solid var(--boss-dim); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
 .cm-now .cl-end.is-asking .btn { flex: none; }
@@ -185,10 +192,6 @@ body[data-screen='graduation'] .screen { min-height: 0; overflow: hidden; paddin
 .cm-pin.is-on .cm-dot { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 45%, transparent); }
 .cm-pin.is-closed .cm-dot { background: #59626e; }
 .cm-pin.is-closed .cm-plate { opacity: 0.75; border-top-color: #59626e; }
-/* The fact behind what you just did, as a caption along the bottom of the map. */
-.cm-fact { position: absolute; z-index: 2; left: 12px; right: 12px; bottom: 10px; margin: 0; display: flex; gap: 8px; align-items: flex-start; padding: 7px 12px; font-size: 12px; line-height: 1.4; color: var(--text); background: rgba(13, 17, 23, 0.9); border: 1px solid var(--border-strong); border-left: 3px solid var(--accent); border-radius: var(--radius); }
-.cm-fact .icon { flex: none; margin-top: 2px; color: var(--accent); }
-.cm-fact i { font-style: normal; color: var(--text-muted); }
 
 /* The Lecture Hall waves a flag until you take this year's class. */
 .cm-flag { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; font-size: 11.5px; font-weight: 600; color: #0d1117; background: var(--boss); border-radius: 999px; animation: cm-wave 1.4s ease-in-out infinite; white-space: nowrap; }
@@ -250,11 +253,11 @@ body[data-screen='graduation'] .screen { min-height: 0; overflow: hidden; paddin
 .grad__prob .icon { color: var(--boss); }
 .grad__ok { color: var(--energy); border: 1px solid rgba(63, 185, 80, 0.35); }
 
-.grad__abs { display: grid; grid-template-columns: 1fr; gap: 4px; }
-.grad__ab { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: var(--radius); color: var(--text-faint); }
+.grad__abs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; } /* minmax: a long line can't widen the column past the panel (Version 1.6 fix) */
+.grad__ab { display: flex; align-items: center; gap: 10px; padding: 4px 8px; border-radius: var(--radius); color: var(--text-faint); }
 .grad__ab span { display: flex; flex-direction: column; line-height: 1.25; }
 .grad__ab b { font-size: 14px; font-weight: 600; color: var(--text-muted); }
-.grad__ab small { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grad__ab small { font-size: 12px; line-height: 1.25; }
 .grad__ab span { min-width: 0; }
 .grad__ab.is-on { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); }
 .grad__ab.is-on b { color: var(--text); }

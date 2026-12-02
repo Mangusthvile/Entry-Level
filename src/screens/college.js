@@ -43,7 +43,7 @@ export const PLACES = {
   classes: { name: 'Lecture Hall', x: 52.3, y: 62 },
   internships: { name: 'Career Center', x: 63.3, y: 37.2 },
   clubs: { name: 'Student Union', x: 19.3, y: 67.8 },
-  employment: { name: 'Dining Hall', x: 78.4, y: 69.8 },
+  employment: { name: 'Job Services', x: 78.4, y: 69.8 },
   projects: { name: 'Computer Lab', x: 43.2, y: 69.8 },
   rest: { name: 'Your Dorm', x: 93.7, y: 46.6 },
   socialize: { name: 'The Quad', x: 7.8, y: 68.7 }, // 1.7 left of where it was moved: at 1366 x 650 its name plate touched the Student Union's
@@ -94,7 +94,7 @@ function render(s, ui) {
         </section>
       </div>
       <div class="cm-main">
-        ${campus(cats, ui, y, needClass, resultInfo(ui.last)?.fact)}
+        ${campus(cats, ui, y, needClass)}
         ${list(s, cat, acts, ui, y)}
       </div>
     </div>`;
@@ -133,7 +133,6 @@ function timeline(s, y) {
         <span data-tip-pos="below" data-tip="Paid when the year ends."><small>Bills due</small><b class="${bills.canPay ? '' : 'text-boss'}">${moneyText(bills.bill)}</b></span>
         <span><small>Money</small><b>${moneyText(y.money)}</b></span>
         <span><small>Energy</small><b class="${y.energy <= 0 ? 'text-boss' : ''}">${y.energy}/${y.maxEnergy}</b></span>
-        ${y.borrow.has ? `<button class="btn btn--sm cm-borrow" data-borrow ${y.borrow.ok ? '' : 'aria-disabled="true"'} data-tip-pos="below" data-tip="${y.borrow.ok ? 'A friend lends it. It comes due when next year starts.' : h(y.borrow.why)}">${icon('hand-coins')} Borrow ${moneyText(y.borrow.amount)}</button>` : ''}
       </div>
     </section>`;
 }
@@ -157,8 +156,8 @@ function result(ui, y) {
           ${info.math ? `<i data-tip="${h(info.mathTip)}">${info.math}</i>` : ''}
         </span>
       </div>
-      <div class="cl-res__gains after-roll">${gainChips(info.gains) || '<span class="faint">Nothing gained.</span>'}</div>
-      ${info.lines.length ? `<p class="cl-res__line after-roll" data-tip="${h(info.lines.join(' '))}">${h(info.lines[0])}</p>` : ''}
+      ${info.short.length ? `<p class="cl-res__note after-roll" data-tip="${h(info.lines.join(' '))}">${h(info.short.join(' · '))}</p>` : ''}
+      <div class="cl-res__gains after-roll ${info.gains.length > 2 ? 'is-many' : ''}">${gainChips(info.gains) || '<span class="faint">Nothing gained.</span>'}</div>
     </div>`;
 }
 
@@ -184,8 +183,9 @@ function endBox(s, ui, y) {
 
 // ---------------------------------------------------------------- the campus map
 
-function campus(cats, ui, y, needClass, fact) {
-  const caption = fact ? `<p class="cm-fact after-roll">${icon('info')}<span><b>Did you know?</b> ${h(fact.text)} <i>${h(fact.source)}</i></span></p>` : '';
+// (Version 1.6: the "Did you know?" caption that sat along the bottom was removed
+// on request: tips like that come back with the tutorial in 1.11.)
+function campus(cats, ui, y, needClass) {
   return `
     <section class="cm-map">
       <div class="cm-pic">
@@ -201,7 +201,6 @@ function campus(cats, ui, y, needClass, fact) {
             </button>`;
         }).join('')}
       </div>
-      ${caption}
     </section>`;
 }
 

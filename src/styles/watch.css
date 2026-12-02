@@ -272,3 +272,18 @@ body:not(.has-event) #app { transition: filter var(--med); }
 .watch--docked .wface__avatar .avatar { --h: calc(253 * var(--u)); --b: calc(4 * var(--u)); }
 /* The bar down the panel's left edge takes the portrait's frame colour. */
 .you.panel--accent::before { background: var(--you-bar, var(--accent)); }
+
+/* Effect pieces on the watch (Version 1.6, watch.js fxHtml): each stays on one
+   line; gains green, costs red, a roll blue. */
+.wfx { white-space: nowrap; }
+.wfx--good, .wfx--bad, .wfx--roll { display: inline-block; margin: 1px 0; padding: 0 calc(4 * var(--u)); border-radius: calc(6 * var(--u)); font-weight: 700; }
+.wfx--good { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.wfx--bad { color: var(--boss); background: color-mix(in srgb, var(--boss) 14%, transparent); }
+.wfx--roll { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.wev__fx .wfx:not([class*='--']) { color: var(--text-muted); }
+/* A city activity's numbered die (d6 to d20). */
+.wev__roll--big { flex-direction: column; gap: calc(9 * var(--u)); }
+.wev__roll--big .wev__dice { display: flex; gap: calc(8 * var(--u)); }
+.wev__roll--big .pdie { --d: calc(34 * var(--u)); }
+.wev__roll--big .pdie i { display: none; }
+.wev__roll--big .wev__rolltext { white-space: normal; text-align: center; font-weight: 600; color: var(--text); }

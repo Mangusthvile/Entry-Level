@@ -20,7 +20,7 @@ import { onGameHold } from './pause.js';
 import { getSetting } from './settings.js';
 import { advance, runToEnd, charges, useItem, previewBossHit, previewAction, nextAttack } from '../engine/battle.js';
 import { data } from '../data/index.js';
-import { actionViews, helperViews, queueHtml, attackTip, bubbleHtml, itemTokens } from './fightParts.js';
+import { actionViews, helperViews, attackTip, bubbleHtml, itemTokens } from './fightParts.js';
 import { play, hit } from './sound.js';
 
 const MAX_STEP = 0.1; // never move more than this many seconds in one frame (tab switching)
@@ -117,11 +117,6 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
         el.dataset.tip = x.tip;
         el.classList.toggle('is-off', x.off);
       }
-    }
-    const queue = $('[data-queue]');
-    if (queue) {
-      const html = f.over ? '' : queueHtml(f);
-      if (queue.innerHTML !== html) queue.innerHTML = html;
     }
 
     const items = f.items.join(',') + (f.over ? 'over' : '') + (f.blockNext ? 'b' : '');
@@ -308,7 +303,7 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
     root.removeEventListener('click', onClick);
     document.removeEventListener('visibilitychange', onVisibility);
   };
-  // Draw everything again (after a part of the screen was rebuilt: the tray switcher).
+  // Draw everything again (after a part of the screen was rebuilt).
   stop.redraw = () => {
     lastItems = '';
     drawSlow();

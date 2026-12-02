@@ -6,7 +6,6 @@
   A layout only has to draw HTML from (state, ui) and mark its buttons:
     data-cat="classes"     open a category's list
     data-act="smallGame"   do an activity (aria-disabled="true" when it can't be done)
-    data-borrow            borrow from a friend (the Borrow Money skill)
     data-end-year          End year (asks first if something is worth a warning)
     data-cancel-end        "keep going" on that question
     data-dice              the box holding the latest dice (they flick when new)
@@ -25,6 +24,7 @@ import { state } from '../state.js';
 import { data } from '../data/index.js';
 import * as college from '../engine/college.js';
 import { renderWatch, openWatchEvent, dockWatch } from './watch.js';
+import { borrowOffer } from './borrowOffer.js';
 import { rollDice, endWarnings } from './collegeParts.js';
 import { formatEffect } from './format.js';
 import { showSkillNotes } from './skillNotes.js';
@@ -128,11 +128,6 @@ export function mountCollege(root, { render, onGraduate, onFailed }) {
         done: (out) => doIt(act, out?.mods ?? {}),
       });
     }
-    if (e.target.closest('[data-borrow]')) {
-      if (!college.borrowStatus(s).ok) return;
-      college.borrow(s);
-      return draw();
-    }
     if (e.target.closest('[data-cancel-end]')) {
       ui.confirmEnd = false;
       return draw();
@@ -149,7 +144,33 @@ export function mountCollege(root, { render, onGraduate, onFailed }) {
   }
 
   // Bills first, then the year's events one after another, then the next year.
+  // Short for the bills with the Borrow Money skill: a friend offers a loan first.
   function endYear() {
+    const due = college.billStatus(s);
+    const loan = college.borrowStatus(s);
+    if (due.short > 0 && loan.ok) {
+      busy = true;
+      const offer = borrowOffer({ amount: loan.amount, short: due.short, what: 'your bills are due', due: 'when next year starts' });
+      closeEvent = openWatchEvent({
+        event: offer.event,
+        replies: offer.replies,
+        choose(i) {
+          if (i === 0) college.borrow(s);
+          showStats();
+          return { close: true };
+        },
+        onClose() {
+          closeEvent = null;
+          busy = false;
+          payAndGo();
+        },
+      });
+      return;
+    }
+    payAndGo();
+  }
+
+  function payAndGo() {
     const bills = college.payBills(s);
     if (!bills.paid) return onFailed();
     const billNews = [{ kind: 'bill', amount: bills.bill, helped: bills.helped }];

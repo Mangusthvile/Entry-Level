@@ -11,7 +11,7 @@
     tray   everything of yours, along the bottom: the "you" panel with the
            stat watch, Energy, your charge bar, a seat for your Teammate (only
            if you have one), your battle actions and the skills helping them
-           (three layouts to compare in Version 1.6: TRAYS), items, speed and Continue
+           (the "List" layout, picked in review of Version 1.6), items, speed and Continue
 
   You don't have a card on the board: only the opponent is on it.
 
@@ -83,9 +83,8 @@ function board(view) {
 
 // ---------------------------------------------------------------- top and tray
 
-// The tray layouts being compared (Version 1.6). Kept between fights.
-export const TRAYS = ['Tiles', 'List', 'Queue'];
-export const pick = { tray: 1, why: 1 };
+// The "why" card layout being compared (Version 1.6). Kept between fights.
+export const pick = { why: 1 };
 
 function topBar(view) {
   const { f, sc } = view;
@@ -96,30 +95,22 @@ function topBar(view) {
       <div class="ladder" aria-label="The boss ladder">${steps.map((st, i) => `
         ${i ? '<span class="ladder__link"></span>' : ''}<span class="ladder__step is-${st.state}" data-tip="${h(st.tip)}" data-tip-pos="below" tabindex="0">${st.n}</span>`).join('')}
       </div>
-      <div class="pt__versions fs-versions"><span>Tray</span>${TRAYS.map((n, i) => `<button class="${pick.tray === i + 1 ? 'is-on' : ''}" data-tray="${i + 1}" data-tip="${n}" data-tip-pos="below">${i + 1}</button>`).join('')}</div>
       <span class="fs-top__clock">${ficon('clock')}<span data-text="clock">0.0 s</span></span>
     </header>`;
 }
 
 // Energy, your charge bar and what your next turn will be, and the Teammate's seat.
-// queue: tray 3 shows "coming up" (your next six attacks) in place of "Next".
-function bars(f, { queue = false } = {}) {
+function bars(f) {
   return `
         <div class="fs-bars">
           <div class="fs-gauge fs-gauge--energy" data-pop="player" data-act-flash="player">
             <span class="fs-gauge__label">${ficon('energy')} Energy <b data-text="energy"></b></span>
             <div class="bar bar--energy bar--thick" data-bar="energy"><span class="bar__fill"></span></div>
           </div>
-          ${queue ? `
-          <div class="fs-gauge t3q">
-            <span class="t3q__label">coming up</span>
-            <div class="t3q__list" data-queue></div>
-            <div class="bar bar--charge" data-bar="cPlayer"><span class="bar__fill"></span></div>
-          </div>` : `
           <div class="fs-gauge">
             <span class="fs-gauge__label">Next: <b data-text="next"></b></span>
             <div class="bar bar--charge" data-bar="cPlayer"><span class="bar__fill"></span></div>
-          </div>`}
+          </div>
           ${f.teammate ? `
           <div class="fs-gauge fs-gauge--mate" data-tip="Your Teammate works on its own timer, every ${data.fight.teammateInterval} s. They come with your Teamwork skill.">
             <span class="fs-gauge__label">${ficon('teammate')} <b data-text="mateNext"></b></span>
@@ -129,43 +120,21 @@ function bars(f, { queue = false } = {}) {
 }
 
 const kindOf = (a) => (a.kind === 'guard' || a.kind === 'recover' ? 'support' : a.kind);
-// A small arrow when this boss counts the action extra (up) or less (down).
-const fitMark = (v) => (v.fit > 1 ? `<i class="fs-fit is-up" title="x${v.fit} here">▲</i>` : v.fit < 1 ? `<i class="fs-fit is-down" title="x${v.fit} here">▼</i>` : '');
 // Many helping skills (more than 6) show as icons only; their numbers stay in the tooltips.
 const dense = (view) => (view.helpers.length > 6 ? 'is-dense' : '');
 const live = (v) => `data-action="${v.action.id}" data-tip="${h(v.tip)}" tabindex="0" style="--every: ${v.action.every ?? 1}"`;
 
-// 1 Tiles: one row of square tiles (icon, number, name, the skill under it),
-// with the helping skills as small icon chips at the end.
-function tray1(view) {
-  const tiles = view.actions.map((v) => `
-      <div class="t1 t1--${kindOf(v.action)}" data-state="${v.state}" ${live(v)}>
-        ${fitMark(v)}
-        <span class="t1__ico">${ficon(v.action.id, 'icon--lg')}</span>
-        <span class="t1__val" data-val>${h(v.badge)}</span>
-        <small>${h(v.action.name)}</small>
-        <em>${h(v.from)}</em>
-        <span class="t1__cool"><i data-cool></i></span>
-      </div>`).join('');
-  const helpers = view.helpers.map((x) => `
-      <div class="t1h ${x.off ? 'is-off' : ''}" data-helper="${x.id}" data-tip="${h(x.tip)}" tabindex="0">${ficon(x.icon)}<b data-val>${h(x.badge)}</b></div>`).join('');
-  return `
-      <section class="fs-mine fs-mine--1 panel panel--tight panel--accent">
-        ${bars(view.f)}
-        <div class="t1row">${tiles}${helpers ? `<div class="t1helpers ${dense(view)}" aria-label="Skills helping">${helpers}</div>` : ''}</div>
-      </section>`;
-}
-
-// 2 List: the bars stacked on the left; the actions as a two-column list of
+// The middle of the tray: "List" (picked in review of Version 1.6 from Tiles,
+// List and Queue). The bars stacked on the left; the actions as a two-column list of
 // rows (name, the skill behind it, how this boss counts it, the number); the
 // helping skills as one line of icons and numbers underneath. Inter for names.
-function tray2(view) {
+export function trayMine(view) {
   const rows = view.actions.map((v) => `
       <div class="t2 t2--${kindOf(v.action)}" data-state="${v.state}" ${live(v)}>
         <span class="t2__ico">${ficon(v.action.id)}</span>
         <span class="t2__name">${h(v.action.name)}<small>${h(v.from)}${v.fit !== 1 ? ` <span class="${v.fit > 1 ? 'up' : 'down'}">${v.fit > 1 ? '▲' : '▼'}${v.fit}</span>` : ''}</small></span>
         <b class="t2__val" data-val>${h(v.badge)}</b>
-        <span class="t2__cool"><i data-cool></i></span>
+        <span class="t2__cool"></span>
       </div>`).join('');
   const helpers = view.helpers.map((x) => `<span class="${x.off ? 'is-off' : ''}" data-helper="${x.id}" data-tip="${h(x.tip)}" tabindex="0">${ficon(x.icon)}<b data-val>${h(x.badge)}</b></span>`).join('');
   return `
@@ -178,39 +147,10 @@ function tray2(view) {
       </section>`;
 }
 
-// 3 Queue: "coming up", the attacks of your next six turns as a strip of
-// chips (filled in live) where "Next" was, and every action you have as a
-// round badge whose ring shows how soon it is ready again; the helping skills
-// as a small grid. Fredoka for the labels.
-function tray3(view) {
-  const badges = view.actions.map((v) => `
-      <div class="t3 t3--${kindOf(v.action)}" data-state="${v.state}" ${live(v)}>
-        <span class="t3__ring"><i data-cool></i>${fitMark(v)}<span class="t3__ico">${ficon(v.action.id)}</span></span>
-        <b data-val>${h(v.badge)}</b>
-        <small>${h(v.action.name)}</small>
-      </div>`).join('');
-  const helpers = view.helpers.map((x) => `<span class="t3h ${x.off ? 'is-off' : ''}" data-helper="${x.id}" data-tip="${h(x.tip)}" tabindex="0">${ficon(x.icon)}<b data-val>${h(x.badge)}</b></span>`).join('');
-  return `
-      <section class="fs-mine fs-mine--3 panel panel--tight panel--accent">
-        ${bars(view.f, { queue: true })}
-        <div class="t3main">
-          <div class="t3badges">${badges}</div>
-          ${helpers ? `<div class="t3helpers ${dense(view)}">${helpers}</div>` : ''}
-        </div>
-      </section>`;
-}
-
-const TRAY_HTML = [tray1, tray2, tray3];
-
-// The middle of the tray, in the layout picked at the top (1 to 3).
-export function trayMine(view) {
-  return TRAY_HTML[pick.tray - 1](view);
-}
-
 function tray(view) {
   const { f, you } = view;
   return `
-    <footer class="fs-tray fs-tray--${pick.tray}">
+    <footer class="fs-tray">
       ${youCard({ name: you.name, lines: [`<i>${h(you.code)}</i> ${h(you.title)}`, `${h(you.interest)} · ${h(you.finance)}`], note: 'Point at the watch for your stats', extraClass: 'fs-you' })}
 
       ${trayMine(view)}

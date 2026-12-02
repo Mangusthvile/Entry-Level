@@ -143,7 +143,7 @@ body[data-screen='fight'] .screen { position: relative; min-height: 0; padding: 
 /* A short line that fills until the opponent acts. */
 .fs-next__line { position: relative; flex: none; width: 140px; height: 3px; border-radius: 2px; background: rgba(230, 237, 243, 0.25); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); }
 .fs-next__line i { position: absolute; inset: 0 auto 0 0; width: calc(var(--value, 0) * 100%); border-radius: 2px; background: var(--boss); }
-.fs-next__weak { margin-left: auto; white-space: nowrap; }
+.fs-next__weak { margin-left: auto; max-width: 62%; text-align: right; line-height: 1.35; } /* may take two lines (Version 1.6: it also names what is not part of this fight) */
 .fs-next__weak:empty { display: none; }
 .fs .bar--charge { height: 4px; }
 .fs .bar--charge .bar__fill { transition: none; } /* charge bars restart at 0: no slide back */
@@ -237,48 +237,18 @@ body[data-screen='fight'] .screen { position: relative; min-height: 0; padding: 
 .fs-gauge--mate .fs-gauge__label { color: #b48cff; }
 .fight.is-blocking .fs-gauge--energy .bar { box-shadow: 0 0 0 2px #e3b341; }
 
-/* ---------- Your battle actions (Version 1.6): three tray layouts to compare ----------
+/* ---------- Your battle actions (Version 1.6) ----------
    Every action element has data-state: next (the attack your next turn will
    use), ready, waiting (not ready again yet; --cool is how much of the wait is
    left, 0 to 1), idle (a support action that is ready, waiting for its moment),
    on (Stay on Track is set for the next attack), over. */
 
-.fs-versions, .why__versions { display: flex; align-items: center; gap: 3px; font-family: var(--font-mono); font-size: 11px; color: var(--text-faint); text-transform: none; }
-.fs-versions { margin: 0 0 0 auto; }
-.fs-versions span, .why__versions span { margin-right: 4px; }
-.fs-versions button, .why__versions button { width: 24px; height: 24px; font: inherit; color: var(--text-muted); background: var(--panel-raised); border: 1px solid var(--border-strong); border-radius: var(--radius); cursor: pointer; }
-.fs-versions button.is-on, .why__versions button.is-on { color: var(--on-accent, #0d1117); background: var(--accent); border-color: var(--accent); font-weight: 700; }
-.fs-fit { position: absolute; top: 3px; left: 4px; font-size: 9px; font-style: normal; line-height: 1; }
-.fs-fit.is-up { color: var(--energy); }
-.fs-fit.is-down { color: var(--boss); }
+.why__versions { display: flex; align-items: center; gap: 3px; font-family: var(--font-mono); font-size: 11px; color: var(--text-faint); text-transform: none; }
+.why__versions span { margin-right: 4px; }
+.why__versions button { width: 24px; height: 24px; font: inherit; color: var(--text-muted); background: var(--panel-raised); border: 1px solid var(--border-strong); border-radius: var(--radius); cursor: pointer; }
+.why__versions button.is-on { color: var(--on-accent, #0d1117); background: var(--accent); border-color: var(--accent); font-weight: 700; }
 
-/* 1 Tiles */
-.t1row { display: flex; gap: 5px; min-width: 0; }
-.t1 {
-  position: relative; flex: 1; min-width: 0; height: 70px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  padding: 4px 1px 6px; border: 1px solid var(--border-strong); border-radius: var(--radius);
-  background: var(--panel-raised); color: var(--accent); overflow: hidden;
-}
-.t1__ico .icon { width: 20px; height: 20px; }
-.t1 small { max-width: 100%; font-size: 10px; line-height: 1.1; color: var(--text); text-align: center; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-.t1 em { max-width: 100%; font-size: 9px; font-style: normal; line-height: 1.1; color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.t1__val { position: absolute; top: 3px; right: 3px; padding: 0 4px; border-radius: 3px; background: var(--accent-dim); color: var(--text); font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; line-height: 15px; }
-.t1__cool { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: transparent; }
-.t1__cool i { display: block; height: 100%; width: calc(var(--cool, 0) * 100%); background: var(--text-faint); }
-.t1--ally { color: #b48cff; }
-.t1--support { color: #e3b341; }
-.t1--support .t1__val { background: #5a4513; }
-.t1[data-state='next'] { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
-.t1[data-state='waiting'] .t1__ico, .t1[data-state='idle'] .t1__ico { opacity: 0.45; }
-.t1[data-state='on'] { border-color: #e3b341; box-shadow: inset 0 -3px 0 #e3b341; }
-.t1helpers { flex: none; display: grid; grid-template-rows: repeat(3, 1fr); grid-auto-flow: column; gap: 4px; padding-left: 6px; border-left: 1px solid var(--border); }
-.t1h { display: flex; align-items: center; gap: 3px; padding: 0 4px; border: 1px solid var(--border); border-radius: var(--radius); color: #e3b341; font-family: var(--font-mono); font-size: 10px; }
-.t1h .icon { width: 13px; height: 13px; }
-.t1h b { color: var(--text); }
-.t1h.is-off, .t3h.is-off, .t2helpers .is-off { opacity: 0.45; text-decoration: line-through; }
-
-/* 2 List */
+/* The tray: "List" (picked in review of Version 1.6) */
 .fs-mine--2 { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; }
 .t2bars .fs-bars { grid-template-columns: 1fr; gap: 6px; }
 .t2bars .fs-gauge--mate { min-width: 0; }
@@ -303,36 +273,6 @@ body[data-screen='fight'] .screen { position: relative; min-height: 0; padding: 
 .t2helpers .icon { width: 12px; height: 12px; color: #e3b341; }
 .t2helpers b { font-family: var(--font-mono); color: var(--text); }
 
-/* 3 Queue (Fredoka labels) */
-.fs-mine--3 .fs-bars { grid-template-columns: minmax(0, 1fr) auto auto; }
-.t3q { gap: 2px; }
-.t3q__label { font-family: var(--fredoka, 'Fredoka Variable', var(--font)); font-size: 11px; color: var(--text-faint); }
-.t3q__list { display: flex; align-items: center; gap: 3px; height: 20px; }
-.t3c { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 999px; color: var(--accent); font-family: var(--font-mono); font-size: 10.5px; }
-.t3c .icon { width: 12px; height: 12px; }
-.t3c b { color: var(--text); }
-.t3c.is-first { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
-.t3c.is-up b { color: var(--energy); }
-.t3c__arrow { font-style: normal; color: var(--text-faint); }
-.t3main { display: flex; justify-content: space-between; gap: 10px; min-width: 0; }
-.t3badges { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
-.t3 { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 70px; color: var(--accent); }
-.t3__ring { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: conic-gradient(var(--border-strong) calc(var(--cool, 0) * 360deg), currentColor 0); }
-.t3__ring::before { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--panel); }
-.t3__ico { position: relative; }
-.t3__ico .icon { width: 16px; height: 16px; }
-.t3__ring .fs-fit { top: -2px; left: auto; right: -4px; }
-.t3 b { font-family: var(--font-mono); font-size: 10.5px; color: var(--text); line-height: 1.2; }
-.t3 small { max-width: 100%; font-family: var(--fredoka, 'Fredoka Variable', var(--font)); font-size: 10px; line-height: 1.05; color: var(--text-muted); text-align: center; white-space: nowrap; }
-.t3--ally { color: #b48cff; }
-.t3--support { color: #e3b341; }
-.t3[data-state='next'] .t3__ring { box-shadow: 0 0 0 2px var(--accent), 0 0 10px rgba(88, 166, 255, 0.6); }
-.t3[data-state='on'] .t3__ring { box-shadow: 0 0 0 2px #e3b341; }
-.t3[data-state='idle'] .t3__ring, .t3[data-state='waiting'] .t3__ring { opacity: 0.7; }
-.t3helpers { flex: none; display: grid; grid-template-rows: repeat(3, 18px); grid-auto-flow: column; gap: 2px 4px; padding-left: 8px; border-left: 1px solid var(--border); }
-.t3h { display: inline-flex; align-items: center; gap: 3px; color: #e3b341; }
-.t3h .icon { width: 13px; height: 13px; }
-.t3h b { font-family: var(--font-mono); font-size: 10px; color: var(--text); }
 
 .fs-side { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
 .fs-items { display: flex; gap: 6px; }
@@ -500,9 +440,6 @@ body[data-screen='fight'] .screen { position: relative; min-height: 0; padding: 
 .why3__tile .icon { flex: none; color: var(--energy); }
 
 /* Many helping skills: icons only, three rows. */
-.t1helpers.is-dense { gap: 2px; }
-.t1helpers.is-dense .t1h { padding: 0 2px; border: 0; }
 .is-dense b, .t2helpers.is-dense span > :not(.icon) { display: none; }
 .t2helpers.is-dense span { font-size: 0; }
 .t2helpers.is-dense .icon { width: 14px; height: 14px; }
-.t3helpers.is-dense { grid-template-rows: repeat(3, 16px); }

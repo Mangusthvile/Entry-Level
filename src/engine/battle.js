@@ -78,6 +78,12 @@ export function actionsFor(s) {
   return data.actions.filter((a) => !a.skill || s.skills.includes(a.skill));
 }
 
+// The ones that are part of THIS challenge: a boss that counts a type x0 leaves
+// those actions out (bosses.js fits; no Teammate at the interviews).
+export function actionsIn(s, boss) {
+  return actionsFor(s).filter((a) => fitOf(boss, a) > 0);
+}
+
 // Equipment you own that works in a fight (Version 1.6).
 function equipment(s) {
   return [...new Set(s.career.items)]
@@ -138,7 +144,7 @@ export function createFight(s, bossId, { rng = Math.random } = {}) {
   const boss = byId(data.bosses, bossId);
   const has = new Set(s.skills);
   const hp = bossStartHealth(s, boss);
-  const actions = actionsFor(s);
+  const actions = actionsIn(s, boss);
   const fight = {
     boss,
     rng,
@@ -146,7 +152,8 @@ export function createFight(s, bossId, { rng = Math.random } = {}) {
     over: false,
     result: null, // 'won' | 'lost' | 'stalled'
     has, // ids of the skills you hold
-    actions, // the battle actions you have (data/actions.js)
+    actions, // the battle actions you have that are part of this challenge (data/actions.js)
+    leftOut: actionsFor(s).filter((a) => !actions.includes(a)), // yours, but not used here
     attacks: actions.filter((a) => a.kind === 'attack'),
     supports: actions.filter((a) => a.kind === 'guard' || a.kind === 'recover'),
     // Your turn number from which each action can be used again. An attack is
@@ -331,27 +338,6 @@ export function nextAttack(f) {
     if (!best || hit.damage > best.damage) best = hit;
   }
   return best;
-}
-
-/*
-  The attacks of your next k turns if nothing changes (for the screen's
-  "coming up" strip): [{ action, damage, turn }]. Support actions are left out:
-  they depend on what the boss does.
-*/
-export function upcomingAttacks(f, k = 6) {
-  const readyAt = { ...f.readyAt };
-  const out = [];
-  for (let n = f.player.actions + 1; out.length < k; n++) {
-    let best = null;
-    for (const a of f.attacks) {
-      if (readyAt[a.id] > n) continue;
-      const hit = attackPreview(f, a, n);
-      if (!best || hit.damage > best.damage) best = hit;
-    }
-    readyAt[best.action.id] = n + best.action.every;
-    out.push({ ...best, turn: n });
-  }
-  return out;
 }
 
 // Turns until an action is ready again (0 = ready now).

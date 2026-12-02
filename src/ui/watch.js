@@ -42,6 +42,7 @@ import { avatarHtml, onPortraitsReady } from './portrait.js';
 import { escapeHtml } from './format.js';
 import { play } from './sound.js';
 import { statsHtml } from './watchStats.js';
+import { diceHtml, rollDice } from './collegeParts.js';
 import { data } from '../data/index.js';
 import { state, unreadCount } from '../state.js';
 
@@ -255,7 +256,7 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
         ${replies.map((r, i) => `
           <button class="wev__reply" data-choice="${i}" ${r.ok ? '' : 'disabled'}>
             <b>${escapeHtml(r.label)}</b>
-            <small>${r.ok ? r.effectText : r.why}</small>
+            <small>${r.ok ? fxHtml(r.effectText) : r.why}</small>
             ${r.ok && r.ignoredText ? skipNote(r.ignoredBy, r.ignoredText, 'skips') : ''}
           </button>`).join('')}
       </div>
@@ -283,12 +284,14 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
     const out = choose(i);
     if (out.close) return close(); // a plain message ("Got it"): nothing to show after
     const fact = out.fact ? factOf(out.fact) : null;
-    const rolled = out.die !== null && out.die !== undefined;
+    // Version 1.6: a city activity's roll is a numbered die of its own size (d6 to d20).
+    const big = out.roll?.sides ? out.roll : null;
+    const rolled = big || (out.die !== null && out.die !== undefined);
     app.innerHTML = `
       <div class="wev wev--after">
         <div class="wev__you">${escapeHtml(replies[i].label)}</div>
-        ${rolled ? `<div class="wev__roll">${dieHtml(out.die)}<span class="wev__rolltext"></span></div>` : ''}
-        <div class="wev__fx ${out.effectText ? '' : 'wev__fx--none'}" ${rolled ? 'hidden' : ''}>${out.effectText || 'Nothing changes.'}</div>
+        ${big ? `<div class="wev__roll wev__roll--big"><span class="wev__dice">${diceHtml(big, 'md')}</span><span class="wev__rolltext"></span></div>` : rolled ? `<div class="wev__roll">${dieHtml(out.die)}<span class="wev__rolltext"></span></div>` : ''}
+        <div class="wev__fx ${out.effectText ? '' : 'wev__fx--none'}" ${rolled ? 'hidden' : ''}>${out.effectText ? fxHtml(out.effectText) : 'Nothing changes.'}</div>
         ${out.ignoredText ? `<div ${rolled ? 'hidden' : ''}>${skipNote(replies[i].ignoredBy, out.ignoredText, 'shrugged off')}</div>` : ''}
         ${fact ? `<div class="wev__fact" ${rolled ? 'hidden' : ''}><span class="wev__factlabel">${icon('info')} Did you know?</span><p>${fact.text}</p><small>${fact.source}</small></div>` : ''}
         <button class="wev__reply wev__reply--go" data-close data-sound="close" ${rolled ? 'hidden' : ''}>${closeLabel}</button>
@@ -296,7 +299,8 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
 
     if (rolled) {
       const roll = app.querySelector('.wev__roll');
-      await spin(roll.querySelector('.die'), out.die);
+      if (big) await new Promise((done) => rollDice(roll.querySelector('.wev__dice'), done, 900));
+      else await spin(roll.querySelector('.die'), out.die);
       if (closed) return;
       // The label, not the die (the die is a <span> too).
       roll.querySelector('.wev__rolltext').textContent = out.rollText ? out.rollText : out.success ? `Rolled a ${out.die}. They wrote back!` : `Rolled a ${out.die}. No reply.`;
@@ -485,6 +489,25 @@ function ringPicture(stats, ring) {
 
 // A skill that ignores the bad part of a reply (Resilience): a small note.
 //   skipNote('Resilience', 'Money -1', 'skips')  ->  [shield] Resilience skips Money -1
+/*
+  Effect text as small coloured pieces that never break in the middle
+  (Version 1.6): "Knowledge +1, Energy -3" becomes two chips, a gain in green
+  and a cost in red; "roll d8+4" is blue; plain sentences stay as they are.
+  Pieces are split at " · " and ", ".
+*/
+const FX_PIECE = /[+\-−]\$?\d|^roll d\d/;
+export function fxHtml(text) {
+  if (!text) return '';
+  return String(text)
+    .split(/ · |, /)
+    .map((piece) => {
+      if (!FX_PIECE.test(piece)) return `<span class="wfx">${piece}</span>`;
+      const kind = /^roll d/.test(piece) ? 'roll' : /[-−]\$?\d/.test(piece) ? 'bad' : 'good';
+      return `<span class="wfx wfx--${kind}">${piece}</span>`;
+    })
+    .join(' ');
+}
+
 function skipNote(skillName, effectText, verb) {
   return `<span class="wev__skip">${icon('shield-check')} ${skillName ?? 'You'} ${verb} ${effectText}</span>`;
 }

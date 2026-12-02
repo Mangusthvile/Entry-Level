@@ -34,6 +34,7 @@ import { icon } from '../ui/icons.js';
 import { escapeHtml, formatEffect, moneyText } from '../ui/format.js';
 import { replyText } from '../ui/collegeController.js';
 import { run, ladderOf, goFight } from '../ui/careerController.js';
+import { borrowOffer } from '../ui/borrowOffer.js';
 import { roundView, cityPlaces, placeView, activityReplies, hqInfo } from '../ui/prepInfo.js';
 import { ladderList, bagHtml, hqPanel } from '../ui/prepParts.js';
 import { cityHtml, bindCity } from '../ui/city3d.js';
@@ -208,7 +209,8 @@ export const prepScreen = {
           const r = all[n];
           if (r.index === 'no') return { die: null, effectText: 'Maybe later.', fact: null };
           did = career.doPrepActivity(s, id, r.index);
-          return { die: null, effectText: resultText(did), fact: null };
+          // The die rolls on the watch first, then the result (Version 1.6).
+          return { die: null, roll: did.sides ? did : null, rollText: rollLine(did), effectText: resultText(did), fact: null };
         },
         () => {
           if (did) {
@@ -263,7 +265,6 @@ export const prepScreen = {
       if (act) {
         if (act.getAttribute('aria-disabled') === 'true') return play('error');
         const id = act.dataset.act;
-        if (id === 'skill:borrowMoney') { const n = career.borrow(s); ui.say = `A friend sent you ${moneyText(n)}. It is due when the next round starts.`; draw(); return showStats(); }
         if (id === 'skill:sideHustle') { const n = career.doSideHustle(s); ui.say = `Gig done: +${moneyText(n)}.`; draw(); showStats(); return maybeEvent(); }
         return openActivity(id);
       }
@@ -285,6 +286,16 @@ export const prepScreen = {
       if ((s.career.round.timeLeft > 0 || !r.canPay) && !ui.confirmGo) {
         ui.confirmGo = true;
         return draw();
+      }
+      // Short for the rent with the Borrow Money skill: a friend offers a loan first.
+      const loan = career.borrowStatus(s);
+      if (r.short > 0 && loan.ok && !ui.offered) {
+        ui.offered = true;
+        const offer = borrowOffer({ amount: loan.amount, short: r.short, what: 'your rent is due', due: 'when the next round starts' });
+        return message(offer.event, offer.replies, (i) => {
+          if (i === 0) career.borrow(s);
+          return { close: true };
+        }, go);
       }
       const paid = career.payRent(s);
       if (!paid.paid) return showScreen('ending');
@@ -329,11 +340,19 @@ export const prepScreen = {
 // ---------------------------------------------------------------- words
 
 // "d8: 5 + 2 = 7, Good. Charisma +1, Energy -3"
+// Under the die: "Rolled 4 on a d8, +4 bonus = 8: Excellent." (two dice: "Rolled 3 and 6, kept 6...")
+function rollLine(d) {
+  if (!d.sides) return '';
+  const rolled = d.dice.length > 1 ? `Rolled ${d.dice.join(' and ')} on two d${d.sides}, kept ${d.kept}` : `Rolled ${d.kept} on a d${d.sides}`;
+  const bonus = d.bonus ? `, ${d.bonus > 0 ? '+' : '−'}${Math.abs(d.bonus)} bonus = ${d.final}` : '';
+  return `${rolled}${bonus}: ${d.outcome.name}.`;
+}
+
+// What changed, for the chips under the roll.
 function resultText(d) {
-  const roll = d.sides ? `d${d.sides}: ${d.dice.length > 1 ? `${d.dice.join(' and ')}, kept ${d.kept}` : d.kept}${d.bonus ? ` ${d.bonus > 0 ? '+' : '−'} ${Math.abs(d.bonus)} = ${d.final}` : ''}, ${d.outcome.name}.` : '';
   const fx = formatEffect(Object.fromEntries(Object.entries(d.effect).filter(([k, n]) => n && k !== 'projects' && k !== 'users')));
-  const extra = [d.project ? 'a new project in your Inventory' : '', d.item ? `${d.item.name} in your bag` : '', d.regained ? 'your projects are back' : ''].filter(Boolean).join(', ');
-  return [roll, fx, extra].filter(Boolean).join(' ') || 'Done.';
+  const extra = [d.project ? 'a new project in your Inventory' : '', d.item ? `${d.item.name} in your bag` : '', d.regained ? 'your projects are back' : ''].filter(Boolean).join(' · ');
+  return [fx, extra].filter(Boolean).join(' · ') || 'Done.';
 }
 
 // What the keeper says after you did something.

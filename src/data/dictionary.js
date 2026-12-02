@@ -101,7 +101,7 @@ export const RULEBOOK = [
       'Click a building to go in. Activities use Time and sometimes Energy or money; buying things in a shop uses no Time.',
       'Rest at your Apartment when Energy runs low. Rent ($300) is paid as you leave for the challenge; a paycheck ($500) arrives at the start of each Round once you have a job.',
       'You can carry 5 things to eat, drink or use. Equipment and utilities are kept and do not count.',
-      'Some skills add a choice at a place (Borrow Money at the Café, Side Hustle at the Employment Agency).',
+      'Some skills add a choice: Side Hustle at the Employment Agency; Borrow Money as an offer from a friend when the rent or the bills are due and you are short.',
       'From the second Round on, an event arrives halfway through your Time.',
     ],
   },

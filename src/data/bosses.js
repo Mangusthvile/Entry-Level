@@ -18,9 +18,12 @@
     disables            skill id switched off for the rest of the fight (AI Literacy,
                         and only with AI Dependency)
     fits                how much each type of action counts here (data/actions.js):
-                        { presentation: 1.5, practical: 0.75 }. A type left out
-                        counts x1. The engine picks the action that adds most,
-                        so this is how a boss "prefers" some actions (Version 1.6).
+                        { presentation: 1.5, creative: 0.75 }. A type left out
+                        counts x1. 0 = not part of this challenge at all: those
+                        actions don't come into the fight (no Teammate at the
+                        interviews, where you are alone). The engine picks the
+                        action that adds most, so this is how a boss "prefers"
+                        some actions (Version 1.6).
     reward              after a win: { effect, text }. The last boss has none
                         (the run ends). Version 1.6.
     tip                 for the "why" card: what would help against an attack that
@@ -39,7 +42,7 @@ export const BOSSES = [
     number: 1,
     name: 'The Job Hunt',
     bg: 'boss1',
-    health: 935,
+    health: 880,
     attacks: [
       {
         id: 'ghosted',
@@ -54,7 +57,7 @@ export const BOSSES = [
         halvedIf: { skill: 'realExperience' },
       },
     ],
-    fits: { presentation: 1.5, practical: 0.75 },
+    fits: { presentation: 1.5, practical: 0, creative: 0, team: 0 }, // alone, showing what you have done
     reward: { effect: { money: 3 }, text: 'A signing bonus' }, // DRAFT
     facts: ['mearianDemonstrated', 'ryanReachOut'],
   },
@@ -63,7 +66,7 @@ export const BOSSES = [
     number: 2,
     name: 'The Technical Interview',
     bg: 'boss2',
-    health: 1110,
+    health: 1000,
     attacks: [
       { id: 'whiteboard', name: 'Whiteboard Problem', damage: 9, technical: true },
       {
@@ -74,7 +77,7 @@ export const BOSSES = [
         disables: 'aiLiteracy',
       },
     ],
-    fits: { technical: 1.25, presentation: 1.25, creative: 0.75 },
+    fits: { technical: 1.25, presentation: 1.25, creative: 0.75, team: 0 }, // alone in the room
     reward: { effect: { knowledge: 1 }, text: 'You learned from the questions you missed' }, // DRAFT
     facts: ['ryanAi', 'mockRusso'],
   },
@@ -83,12 +86,12 @@ export const BOSSES = [
     number: 3,
     name: 'The Legacy Codebase',
     bg: 'boss3',
-    health: 1170,
+    health: 1080,
     attacks: [
       { id: 'undocumented', name: 'Undocumented Function', damage: 9, technical: true },
       { id: 'mergeConflict', name: 'Merge Conflict', damage: 8, halvedIf: { skill: 'teamwork' } },
     ],
-    fits: { practical: 1.5, technical: 1.25, presentation: 0.75 },
+    fits: { practical: 1.5, technical: 1.25, creative: 0.75, presentation: 0 },
     reward: { effect: { experience: 1 }, text: 'You know this codebase now' }, // DRAFT
     facts: ['onetTasks'],
   },
@@ -108,7 +111,7 @@ export const BOSSES = [
       },
       { id: 'scopeCreep', name: 'Scope Creep', damage: 0, heal: 25 },
     ],
-    fits: { team: 1.5, practical: 1.25, creative: 0.75, presentation: 0.75 },
+    fits: { team: 1.5, practical: 1.25, creative: 0.75, presentation: 0 },
     reward: { effect: { discipline: 1, money: 2 }, text: 'Overtime pay, and a lesson in pacing' }, // DRAFT
     facts: ['onetTimePressure', 'onet40Hours', 'ghagHours'],
   },
@@ -118,12 +121,12 @@ export const BOSSES = [
     name: 'The Pitch Meeting',
     interest: 'games',
     bg: 'boss5a',
-    health: 1400,
+    health: 1300,
     attacks: [
       { id: 'isItFun', name: '"Is It Fun?"', damage: 12, halvedIf: { skill: 'userFeedback' } },
       { id: 'willItSell', name: '"Will It Sell?"', damage: 12, halvedIf: { min: { charisma: 6 } } },
     ],
-    fits: { presentation: 1.5, creative: 1.5, technical: 0.75 },
+    fits: { presentation: 1.5, creative: 1.5, technical: 0.75, practical: 0 },
     facts: ['ghagProducts', 'ghagJob'],
   },
   {
@@ -148,7 +151,7 @@ export const BOSSES = [
         disables: 'aiLiteracy',
       },
     ],
-    fits: { practical: 1.5, technical: 1.25, creative: 0.75, presentation: 0.5 },
+    fits: { practical: 1.5, technical: 1.25, creative: 0.75, presentation: 0 },
     facts: ['ryan200Apps', 'blsDuties'],
   },
 ];

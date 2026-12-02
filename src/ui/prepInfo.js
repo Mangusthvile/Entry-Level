@@ -143,13 +143,10 @@ function activityRow(s, act) {
   };
 }
 
-// The rows for the two skills that add a choice at one place.
+// The row for the skill that adds a choice at one place (Side Hustle). Borrow
+// Money is no longer a row: a friend offers when the rent is due (Version 1.6).
 function skillRows(s, placeId) {
   const rows = [];
-  if (data.skillPlaces.borrowMoney === placeId) {
-    const st = career.borrowStatus(s);
-    if (st.has) rows.push({ id: 'skill:borrowMoney', name: `Borrow ${moneyText(st.amount)} from a friend`, icon: 'hand-coins', time: 0, money: st.amount, energy: 0, die: '', gives: 'Borrow Money · due at the start of next round', ok: st.ok, why: st.why, skill: true, tip: 'Your Borrow Money skill. No Time. It comes back out of your money when the next round starts.' });
-  }
   if (data.skillPlaces.sideHustle === placeId) {
     const st = career.sideHustleStatus(s);
     if (st.has) rows.push({ id: 'skill:sideHustle', name: `Pick up a gig for ${moneyText(st.amount)}`, icon: 'badge-dollar-sign', time: st.time, money: st.amount, energy: 0, die: '', gives: 'Side Hustle · once per round', ok: st.ok, why: st.why, skill: true, tip: 'Your Side Hustle skill: paid gig work, once a round.' });
