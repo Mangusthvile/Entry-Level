@@ -12,7 +12,7 @@ import {
   ATTRIBUTE_BATTLE, MONEY_UNIT,
 } from './stats.js';
 import { SCORE_LINES } from './score.js';
-import { INTERESTS, FINANCE_TIERS, PERSONALITY_AXES, PERSONALITY_GROUPS, PERSONALITY_TYPES } from './creator.js';
+import { INTERESTS, FINANCE_TIERS, PERSONALITY_GROUPS, PERSONALITY_TYPES } from './creator.js';
 import {
   COLLEGE, CATEGORIES, DEPARTMENTS, DIFFICULTY, OUTCOMES, GRADES, ACTIVITIES, PROJECTS, PROJECT_POINTS, PROJECT_USERS_FROM, QUALITY_NAMES,
 } from './college.js';
@@ -41,7 +41,6 @@ export const data = {
 
   interests: INTERESTS,
   financeTiers: FINANCE_TIERS,
-  personalityAxes: PERSONALITY_AXES,
   personalityGroups: PERSONALITY_GROUPS,
   personalityTypes: PERSONALITY_TYPES,
 

@@ -124,6 +124,15 @@ function helpsAgainst(s, fight, attack) {
         : `It punishes people who let AI do their work. You could explain your own code.`,
     );
   }
+  // Personality conditions (Version 1.4) that made this attack worse, and how they clear.
+  for (const b of fight.bonuses) {
+    if (b.kind === 'attackGrows' && b.attack === attack.id) {
+      const def = byId(data.hiddenConditions, b.hidden);
+      out.push(`You carried ${def.name}: it grew faster for you. ${def.clears.replace(/\.$/, '')} in college would have cleared it.`);
+    }
+  }
+  const softer = fight.bonuses.find((b) => b.damageTakenPct && b.bosses?.includes(fight.boss.id));
+  if (softer) out.push(`Your ${softer.label} took ${-softer.damageTakenPct}% off.`);
   if (attack.disables && has.has(attack.disables) && fight.aiDependency) {
     out.push(`It also switched off your ${byId(data.skills, attack.disables).name}.`);
   }

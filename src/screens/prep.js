@@ -124,7 +124,7 @@ export const prepScreen = {
       }
       const replies = ev.choices.map((c, i) => {
         const st = eventChoiceStatus(s, ev, i);
-        return { label: c.label, ok: st.ok, why: st.why, effectText: replyText(st), ignoredText: formatEffect(st.ignored) };
+        return { label: c.label, ok: st.ok, why: st.why, effectText: replyText(st), ignoredText: formatEffect(st.ignored), ignoredBy: st.ignoredBy?.name };
       });
       closeEvent = openWatchEvent({
         event: ev,

@@ -9,32 +9,31 @@
   Use:
     import { state, newRun, resetState } from './state.js';
     newRun({ name: 'Sam', interest: 'games', finance: 'middleClass',
-             personality: { EI: 'I', SN: 'N', TF: 'T', JP: 'J' },
+             type: 'INTJ',     // the personality type (data/creator.js)
              avatar: { ... } });   // the portrait (data/avatars.js); left out = the starter one
     state.stats.knowledge += 1;
 */
 
 import { data, byId } from './data/index.js';
 import { STARTER_AVATAR } from './data/avatars.js';
-import { syncSkills } from './engine/skills.js';
+import { syncSkills, setHidden } from './engine/skills.js';
 
-// Used for any choice the player hasn't made yet (Stage 2 adds the real creator).
+// Used for any choice the player hasn't made yet. type: null = no personality
+// at all (only the checks and the creator's preview start without one).
 export const DEFAULT_CHOICES = {
   name: 'Player',
   interest: 'games',
   finance: 'middleClass',
-  personality: { EI: 'I', SN: 'N', TF: 'T', JP: 'J' },
+  type: null,
 };
 
 // Build a fresh run from creator choices. Returns a new object; doesn't touch `state`.
 export function createState(choices = {}) {
-  const c = {
-    ...DEFAULT_CHOICES,
-    ...choices,
-    personality: { ...DEFAULT_CHOICES.personality, ...choices.personality },
-  };
+  const c = { ...DEFAULT_CHOICES, ...choices };
   const interest = byId(data.interests, c.interest);
   const finance = byId(data.financeTiers, c.finance);
+  const type = c.type ? data.personalityTypes.find((t) => t.code === c.type) : null;
+  if (c.type && !type) throw new Error(`No personality type "${c.type}" (data/creator.js).`);
 
   const stats = {
     ...data.startingStats,
@@ -42,7 +41,10 @@ export function createState(choices = {}) {
   };
   // Hidden counters (data/stats.js COUNTERS), most starting at 0.
   const counters = Object.fromEntries(data.counters.map((k) => [k.key, data.startingCounters[k.key] ?? 0]));
-  // Interest bonus: Games gives Creativity +1, Software gives Knowledge +1.
+  // The personality's starting attributes (Version 1.4), then the interest
+  // bonus: Games gives Creativity +1, Software gives Knowledge +1.
+  for (const [key, amount] of Object.entries({ ...type?.attributes })) stats[key] += amount;
+  stats.maxEnergy += type?.maxEnergy ?? 0;
   for (const [key, amount] of Object.entries(interest.startBonus)) {
     if (key in counters) counters[key] += amount;
     else stats[key] += amount;
@@ -57,7 +59,7 @@ export function createState(choices = {}) {
       name: c.name,
       interest: interest.id,
       finance: finance.id,
-      personality: c.personality,
+      type: type?.code ?? null, // the personality type's code, e.g. 'INTJ'
       // The portrait from the avatar picker (a copy, so later edits can't change this run).
       avatar: JSON.parse(JSON.stringify(c.avatar ?? STARTER_AVATAR)),
     },
@@ -70,6 +72,7 @@ export function createState(choices = {}) {
     skills: [], // ids of the skills you have, in the order you got them
     skillsLost: {}, // skills you lost, with what you had then (so they can come back)
     hidden: [], // hidden conditions: [{ id, stacks }]. Never listed on screen.
+    hiddenCleared: [], // personality conditions grown out of (they never come back)
     notes: [], // news for the watch: [{ kind: 'gained' | 'regained' | 'lost', id }]
     unread: [], // skills earned but not opened in the watch's Skills app yet (the green number)
     unreadItems: [], // new things in the watch's Inventory not looked at yet: an item id, or 'project:<type>:<quality>'
@@ -116,7 +119,11 @@ export function createState(choices = {}) {
 
     eventsSeen: [], // event ids already drawn, so they don't repeat
   };
-  syncSkills(s); // the skills everyone starts with (Programming), and the 1%'s Financial Freedom
+  // The personality's hidden condition (Version 1.4): never shown, cleared by doing something.
+  if (type?.hidden) setHidden(s, type.hidden);
+  // The skills everyone starts with (Programming), the 1%'s Financial Freedom,
+  // and the personality's starting skills.
+  syncSkills(s);
   return s;
 }
 
@@ -150,18 +157,7 @@ export function unreadItemsCarried(s = state) {
   return (s.unreadItems ?? []).filter((id) => have.has(id));
 }
 
-// "INTJ" from { EI: 'I', SN: 'N', TF: 'T', JP: 'J' }.
-export function personalityCode(s = state) {
-  const p = s.character.personality;
-  return `${p.EI}${p.SN}${p.TF}${p.JP}`;
-}
-
-// The personality type entry (title, bonuses) for a run, from data/creator.js.
+// The personality type entry (title, skills...) for a run, from data/creator.js.
 export function personalityType(s = state) {
-  return data.personalityTypes.find((t) => t.code === personalityCode(s));
-}
-
-// { EI: 'I', SN: 'S', TF: 'T', JP: 'J' } from 'ISTJ', for newRun().
-export function lettersFromCode(code) {
-  return Object.fromEntries(data.personalityAxes.map((axis, i) => [axis.id, code[i]]));
+  return data.personalityTypes.find((t) => t.code === s.character.type) ?? null;
 }

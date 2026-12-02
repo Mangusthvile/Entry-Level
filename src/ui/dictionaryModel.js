@@ -50,6 +50,12 @@ function statEntries() {
 
 export const tagsOf = (k) => [...k.tags.classification, ...k.tags.function, cap(k.tags.scaling)];
 
+// "The Architect (INTJ) and the Logician (INTP) start with it." for a personality skill.
+function startsWith(id) {
+  const types = data.personalityTypes.filter((t) => t.skills.includes(id)).map((t) => `the ${t.title} (${t.code})`);
+  return `${types.length > 1 ? `${types.slice(0, -1).join(', ')} and ${types.at(-1)}` : types[0]} start${types.length > 1 ? '' : 's'} with it.`;
+}
+
 function skillEntries() {
   return data.skills.map((k) => ({
     id: k.id, name: k.name, icon: k.icon, sub: cap(k.type), chips: tagsOf(k),
@@ -57,7 +63,7 @@ function skillEntries() {
       { h: 'What it is', lines: [k.description] },
       // Battle actions are part of the exact effects ('Battle Action "Write Code": ...').
       { h: k.battle ? 'Exact effects and battle actions' : 'Exact effects (no battle action)', lines: k.exact },
-      { h: 'How you earn it', lines: [k.acquisition.text] },
+      { h: 'How you earn it', lines: [k.acquisition.personality ? `${k.acquisition.text} ${startsWith(k.id)}` : k.acquisition.text] },
       { h: 'How you lose it', lines: [k.loss?.text ?? 'It cannot be lost.'] },
       { h: 'Scaling and limits', lines: [`Scaling: ${k.scaling} Fed by ${k.tags.association.join(', ')}.`, `Limits: ${k.limits}`] },
     ],

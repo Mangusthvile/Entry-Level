@@ -17,7 +17,7 @@
 
 import { data, byId } from '../data/index.js';
 import * as career from '../engine/career.js';
-import { state, personalityCode, personalityType } from '../state.js';
+import { state, personalityType } from '../state.js';
 import { showScreen } from '../ui/router.js';
 import { gpa, gpaOrNull } from '../engine/values.js';
 import { icon } from '../ui/icons.js';
@@ -32,7 +32,7 @@ const money = (n) => `$${n.toLocaleString('en-US')}`;
 function endingView(s, whys) {
   const total = career.totalStars(s);
   const max = s.career.ladder.length * 3;
-  const who = `${personalityCode(s)} ${personalityType(s)?.title ?? ''} · ${byId(data.interests, s.character.interest).name} · ${byId(data.financeTiers, s.character.finance).name}`;
+  const who = `${s.character.type ?? ''} ${personalityType(s)?.title ?? ''} · ${byId(data.interests, s.character.interest).name} · ${byId(data.financeTiers, s.character.finance).name}`;
   const base = { s, whys, who };
 
   // College ended the run: a GPA under 2.0, or a bill nobody could pay.

@@ -97,7 +97,7 @@ export const COUNTERS = [
 
 // Starting values before the creator adds interest and finance bonuses.
 // Money comes from the finance tier (creator.js). Energy starts full.
-// (Version 1.4 gives each personality its own starting attributes.)
+// Knowledge 1, the rest 0 (as before Version 1.4); the personality adds 3 points (creator.js), the interest 1.
 export const STARTING_STATS = {
   charisma: 0,
   knowledge: 1,

@@ -17,6 +17,7 @@ import { data, byId } from '../data/index.js';
 import { eventChoiceStatus, missing, rollDie, applyChoiceSkills } from './college.js';
 import { syncSkills, hasSkill, skillById, gainSkill, loseSkill, usedThisRound, useThisRound, newRound } from './skills.js';
 import { summary } from './battle.js';
+import { pickEvent } from './events.js';
 import { record, recordAttributeGains } from './score.js';
 import { moneyText } from '../ui/format.js';
 
@@ -179,12 +180,12 @@ export function drawCareerEvent(s, rng = Math.random) {
     (e) => !s.eventsSeen.includes(e.id) && missing(s, e.needs).length === 0,
   );
   if (pool.length === 0) return null;
-  const ev = pool[Math.floor(rng() * pool.length)];
+  const ev = pickEvent(s, pool, rng); // the personality's odds count here too
   s.eventsSeen.push(ev.id);
   return ev;
 }
 
-// Same reply rules as college events (Perceiving ignores the bad side).
+// Same reply rules as college events (Resilience ignores the bad side).
 export function chooseCareerEvent(s, ev, index, rng = Math.random) {
   const st = eventChoiceStatus(s, ev, index);
   if (!st.ok) throw new Error(`Can't choose "${st.choice.label}": ${st.why}`);
@@ -225,7 +226,9 @@ export function finishFight(s, fight) {
   const after = data.fight.afterWin;
   // Skills change what a win gives: Healthy Routine (more Energy back),
   // Employer Recognition (a bigger paycheck, from the win after you earn it).
-  const rest = after.energyRestorePct + (hasSkill(s, 'healthyRoutine') ? skillById('healthyRoutine').effect.afterWinRestorePct : 0);
+  const rest = after.energyRestorePct
+    + s.skills.reduce((sum, id) => sum + (skillById(id).effect?.afterWinRestorePct ?? 0), 0) // Healthy Routine, Stress Management
+    + s.hidden.reduce((sum, h) => sum + (byId(data.hiddenConditions, h.id).effect?.afterWinRestorePct ?? 0), 0); // Overworking
   const pay = after.money + (hasSkill(s, 'employerRecognition') ? skillById('employerRecognition').effect.paycheckBonus : 0);
   const paid = { ...restorePct(s, rest), ...applyCareerEffect(s, { money: pay }) };
   if (sum.stars === 3) gainSkill(s, 'employerRecognition');

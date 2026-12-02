@@ -11,7 +11,8 @@
 */
 
 import { data, byId } from '../data/index.js';
-import { createState, newRun, lettersFromCode, DEFAULT_CHOICES } from '../state.js';
+import { createState, newRun, DEFAULT_CHOICES } from '../state.js';
+import { skillById } from '../engine/skills.js';
 import { signed, signedMoney, moneyText, statLabel } from './format.js';
 import { STARTER_AVATAR } from '../data/avatars.js';
 
@@ -35,7 +36,7 @@ function toChoices(d) {
   const choices = { name: cleanName(d.name), avatar: d.avatar };
   if (d.interest) choices.interest = d.interest;
   if (d.finance) choices.finance = d.finance;
-  if (d.type) choices.personality = lettersFromCode(d.type);
+  if (d.type) choices.type = d.type;
   return choices;
 }
 
@@ -64,7 +65,7 @@ export function missing(d) {
 // Start the real run. Returns false if something is still missing.
 export function startRun(d) {
   if (missing(d).length) return false;
-  newRun({ ...toChoices(d), personality: lettersFromCode(d.type) });
+  newRun(toChoices(d));
   return true;
 }
 
@@ -72,6 +73,7 @@ export function startRun(d) {
 export function statRows(d, stats = previewStats(d)) {
   const interest = interestOf(d);
   const finance = financeOf(d);
+  const type = typeOf(d);
   return data.stats.map((s) => {
     let value = stats[s.key];
     let why;
@@ -82,11 +84,14 @@ export function statRows(d, stats = previewStats(d)) {
       value = typeof value === 'number' ? moneyText(value) : value;
       why = finance ? `from ${finance.name}` : 'pick finances';
     } else {
-      const base = data.startingStats[s.key] ?? 0;
-      const bonus = interest?.startBonus[s.key];
-      why = bonus ? `${base} base, ${signed(bonus)} from ${interest.name}` : 'base';
+      const bits = data.startingStats[s.key] ? [`${data.startingStats[s.key]} base`] : [];
+      const fromType = type?.attributes?.[s.key];
+      const fromInterest = interest?.startBonus[s.key];
+      if (fromType) bits.push(`${signed(fromType)} from ${type.title}`);
+      if (fromInterest) bits.push(`${signed(fromInterest)} from ${interest.name}`);
+      why = bits.join(', ') || 'base';
     }
-    return { key: s.key, label: statLabel(s.key), value, why, fromChoice: Boolean(interest?.startBonus[s.key]) };
+    return { key: s.key, label: statLabel(s.key), value, why, fromChoice: Boolean(interest?.startBonus[s.key] || type?.attributes?.[s.key]) };
   });
 }
 
@@ -122,6 +127,17 @@ export function jobNote(tier) {
 export function ladderSlots(d) {
   const interest = interestOf(d);
   return [...data.sharedLadder, interest ? interest.finalBoss : data.interests.map((i) => i.finalBoss)];
+}
+
+// A type's starting attributes, in the watch's order (all six, 0s included).
+export function typeAttributes(t) {
+  return data.attributes.map((a) => ({ key: a.key, label: a.label, value: t.attributes[a.key] ?? 0 }));
+}
+
+// A type's starting skills, as data entries (name, icon, general effects).
+// Hidden conditions and event odds are never shown in the creator (design document).
+export function typeSkills(t) {
+  return t.skills.map(skillById);
 }
 
 // Types grouped for the 4x4 grid: [{ group, types: [4 types] }, ...]

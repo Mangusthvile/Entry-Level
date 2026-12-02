@@ -48,7 +48,7 @@ const PICK = {
     const enough = open.filter((a) => a.money >= gap).sort((a, b) => a.time - b.time || b.money - a.money)[0];
     return enough ?? open.sort((a, b) => b.money / b.time - a.money / a.time)[0];
   },
-  rest: (s) => byCat('rest').filter((a) => ok(s, a)).sort((a, b) => b.energy - a.energy)[0],
+  rest: (s) => byCat('rest').filter((a) => ok(s, a)).sort((a, b) => college.energyFor(s, b) - college.energyFor(s, a))[0],
   friend: (s) => byCat('socialize').find((a) => a.tags?.includes('friends') && ok(s, a)),
   outreach: (s) => byCat('socialize').find((a) => a.tags?.includes('outreach') && ok(s, a)),
 };
@@ -108,7 +108,7 @@ export function autoYear(s, plan, rng = Math.random, opts = {}) {
       continue;
     }
     // Not enough Energy for it: rest first if there is Time for both.
-    if ((a.energy ?? 0) < 0 && s.stats.energy < -a.energy) {
+    if (college.activityStatus(s, a).tired) {
       const nap = PICK.rest(s);
       if (nap && s.college.timeLeft - nap.time - a.time >= (a.cat === 'classes' ? 0 : college.heldTime(s))) act(nap);
       a = find(s, entry);

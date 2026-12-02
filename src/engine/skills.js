@@ -51,9 +51,10 @@ export function timesDid(s, key) {
   return acts.filter((e) => e.id === key).length;
 }
 
-// Everything a skill's rule looks at, as numbers: { projects: 2, 'did:rest': 1 }.
+// Everything a rule looks at, as numbers: { projects: 2, 'did:rest': 1 }.
+// `a` is a skill's acquisition, or a hidden condition's `clear` rule.
 function ruleValues(s, skill) {
-  const a = skill.acquisition;
+  const a = skill.acquisition ?? skill;
   const out = {};
   for (const key of Object.keys(a.requires ?? {})) out[key] = valueOf(s, key);
   for (const key of Object.keys(a.did ?? {})) out[`did:${key}`] = timesDid(s, key);
@@ -65,7 +66,10 @@ export function ruleMet(s, skill) {
   const a = skill.acquisition;
   if (a.start) return true;
   if (a.finance) return s.character.finance === a.finance;
+  if (a.personality) return Boolean(data.personalityTypes.find((t) => t.code === s.character.type)?.skills.includes(skill.id));
   if (a.manual) return false;
+  // A hidden condition can stop a skill from being earned (Social Isolation: Borrow Money).
+  if (s.hidden.some((h) => byId(data.hiddenConditions, h.id).blocksSkill === skill.id)) return false;
   if (a.at === 'graduation' && (s.phase === 'creator' || s.phase === 'college')) return false;
   if (!a.requires && !a.did) return false;
   const v = ruleValues(s, skill);
@@ -92,7 +96,8 @@ export function gainSkill(s, id) {
   s.notes.push({ kind: again ? 'regained' : 'gained', id });
   if (!s.unread.includes(id)) s.unread.push(id);
   // Score: a skill counts once, however often it is lost and found again.
-  if (!again && !skillById(id).acquisition.start) record(s, 'skillGained', skillById(id).name);
+  const a = skillById(id).acquisition;
+  if (!again && !a.start && !a.personality) record(s, 'skillGained', skillById(id).name);
   return true;
 }
 
@@ -130,16 +135,33 @@ function syncHidden(s) {
   setHidden(s, 'poorAcademicRecord', poor ? 1 : 0);
   // Outstanding Debt: while you owe a friend.
   setHidden(s, 'outstandingDebt', s.debt > 0 ? 1 : 0);
+  // Personality conditions (Version 1.4): gone for good once their clear rule is met.
+  for (const h of [...s.hidden]) {
+    const def = byId(data.hiddenConditions, h.id);
+    if (def.clear && clearMet(s, def.clear)) {
+      setHidden(s, h.id, 0);
+      if (!s.hiddenCleared.includes(h.id)) s.hiddenCleared.push(h.id);
+    }
+  }
+}
+
+// Is a hidden condition's clear rule met? { requires: { friends: 2 } } or { did: { rest: 2 } }
+function clearMet(s, rule) {
+  const v = ruleValues(s, rule);
+  return (
+    Object.entries(rule.requires ?? {}).every(([k, need]) => v[k] >= need) &&
+    Object.entries(rule.did ?? {}).every(([k, need]) => v[`did:${k}`] >= need)
+  );
 }
 
 // ---------------------------------------------------------------- keeping it all up to date
 
 export function syncSkills(s) {
+  syncHidden(s); // first, so a condition that just cleared no longer blocks a skill
   for (const skill of data.skills) {
     if (hasSkill(s, skill.id)) continue;
     if (ruleMet(s, skill) && canRegain(s, skill)) gainSkill(s, skill.id);
   }
-  syncHidden(s);
 }
 
 // ---------------------------------------------------------------- once per Round

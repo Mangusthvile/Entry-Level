@@ -69,7 +69,7 @@ export function mountCollege(root, { render, onGraduate, onFailed }) {
     const shown = ev.choices.map((_, i) => i).filter((i) => college.eventChoiceStatus(s, ev, i, act).shown);
     const replies = shown.map((i) => {
       const st = college.eventChoiceStatus(s, ev, i, act);
-      return { label: st.choice.label, ok: st.ok, why: st.why, effectText: replyText(st), ignoredText: formatEffect(st.ignored) };
+      return { label: st.choice.label, ok: st.ok, why: st.why, effectText: replyText(st), ignoredText: formatEffect(st.ignored), ignoredBy: st.ignoredBy?.name };
     });
     let out = null;
     closeEvent = openWatchEvent({

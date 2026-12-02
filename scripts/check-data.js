@@ -12,7 +12,7 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { data } from '../src/data/index.js';
-import { createState, personalityCode, personalityType, lettersFromCode } from '../src/state.js';
+import { createState, personalityType } from '../src/state.js';
 import { byId } from '../src/data/index.js';
 import * as college from '../src/engine/college.js';
 import { autoYear, CAREFUL_PLAN } from '../src/engine/collegeAuto.js';
@@ -174,30 +174,6 @@ check('Every id is unique within its list', [
     p.push(...badKeys(i.startBonus, effectKeys, `interest ${i.id} startBonus`));
     if (!bossIds.has(i.finalBoss)) p.push(`interest ${i.id}: final boss "${i.finalBoss}" doesn't exist`);
   }
-  // "Roll twice" names an activity ('introProgramming') or a whole category ('cat:clubs'),
-  // and only helps on something that is rolled.
-  const rollTwiceProblems = (list, where) => {
-    const out = [];
-    for (const a of list ?? []) {
-      if (a.startsWith('cat:')) {
-        if (!categoryIds.has(a.slice(4))) out.push(`${where}: category "${a}" doesn't exist`);
-        else if (!data.activities.some((x) => x.cat === a.slice(4) && x.difficulty)) out.push(`${where}: nothing in "${a}" is rolled`);
-      } else if (!activityIds.has(a)) out.push(`${where}: activity "${a}" doesn't exist`);
-      else if (!byId(data.activities, a).difficulty) out.push(`${where}: activity "${a}" isn't rolled`);
-    }
-    return out;
-  };
-  for (const axis of data.personalityAxes) {
-    if (axis.letters.length !== 2) p.push(`personality ${axis.id}: needs exactly 2 letters`);
-    for (const l of axis.letters) {
-      p.push(...rollTwiceProblems(l.bonus.rollTwice, `letter ${l.letter}`));
-      for (const b of l.bonus.bosses ?? []) {
-        if (!bossIds.has(b)) p.push(`letter ${l.letter}: boss "${b}" doesn't exist`);
-      }
-    }
-  }
-  if (data.personalityAxes.length !== 4) p.push('personality needs 4 toggles');
-
   // Finance tiers: each says what you start with, what family sends, what a year
   // costs and how family helps. Nothing the player reads says "easy" or "hard".
   for (const t of data.financeTiers) {
@@ -212,32 +188,48 @@ check('Every id is unique within its list', [
     if (/(easy|hard|difficult)/i.test(`${t.name} ${t.description}`)) p.push(`finance ${t.id}: says easy or hard on screen`);
   }
 
-  // The 16 types: every combination of letters exactly once, with real bonuses.
+  // The 16 types (Version 1.4): each designed on its own. Every type has its own
+  // starting attributes (3 points, at most 2 in one), 1 to 3 starting skills
+  // that are personality skills, one hidden condition that can clear, and event
+  // odds that name real events.
   const groupIds = new Set(data.personalityGroups.map((g) => g.id));
   const codes = new Set(data.personalityTypes.map((t) => t.code));
-  for (const a of data.personalityAxes[0].letters)
-    for (const b of data.personalityAxes[1].letters)
-      for (const c of data.personalityAxes[2].letters)
-        for (const d of data.personalityAxes[3].letters) {
-          const code = a.letter + b.letter + c.letter + d.letter;
-          if (!codes.has(code)) p.push(`personality type ${code} is missing`);
-        }
+  for (const a of 'EI') for (const b of 'SN') for (const c of 'TF') for (const d of 'JP') {
+    if (!codes.has(a + b + c + d)) p.push(`personality type ${a + b + c + d} is missing`);
+  }
   if (data.personalityTypes.length !== 16) p.push(`expected 16 personality types, found ${data.personalityTypes.length}`);
+  const eventIds = new Set([...data.collegeEvents, ...data.activityEvents, ...data.careerEvents].map((e) => e.id));
+  const spreads = new Set();
   for (const t of data.personalityTypes) {
-    if (!t.title || !t.description) p.push(`type ${t.code}: needs a title and description`);
-    if (!t.about) p.push(`type ${t.code}: needs an "about" text for the pop-up`);
-    if (!existsSync(new URL(`../public/assets/types/${t.code}.webp`, import.meta.url))) p.push(`type ${t.code}: no picture in public/assets/types/`);
-    if (!groupIds.has(t.group)) p.push(`type ${t.code}: group "${t.group}" doesn't exist`);
-    if (!t.bonuses?.length) p.push(`type ${t.code}: has no bonuses`);
-    for (const { text, bonus } of t.bonuses ?? []) {
-      if (!text) p.push(`type ${t.code}: a bonus has no text`);
-      p.push(...rollTwiceProblems(bonus?.rollTwice, `type ${t.code}`));
-      for (const b of bonus?.bosses ?? []) {
-        if (!bossIds.has(b)) p.push(`type ${t.code}: boss "${b}" doesn't exist`);
-      }
+    const at = `type ${t.code}`;
+    if (!t.title || !t.description) p.push(`${at}: needs a title and description`);
+    if (!t.about) p.push(`${at}: needs an "about" text for the pop-up`);
+    if (!existsSync(new URL(`../public/assets/types/${t.code}.webp`, import.meta.url))) p.push(`${at}: no picture in public/assets/types/`);
+    if (!groupIds.has(t.group)) p.push(`${at}: group "${t.group}" doesn't exist`);
+    p.push(...badKeys(t.attributes, new Set(data.attributes.map((x) => x.key)), `${at} attributes`));
+    const points = Object.values(t.attributes ?? {}).reduce((sum, n) => sum + n, 0);
+    if (points !== 3) p.push(`${at}: starting attributes should add up to 3 (they add up to ${points})`);
+    if (Object.values(t.attributes ?? {}).some((n) => n > 2 || n < 1)) p.push(`${at}: each starting attribute should be 1 or 2`);
+    if ((t.attributes?.knowledge ?? 0) > 1) p.push(`${at}: at most 1 Knowledge (it decides most fights until 1.6)`);
+    spreads.add(JSON.stringify(Object.entries(t.attributes ?? {}).sort()));
+    if (!(t.skills?.length >= 1 && t.skills.length <= 3)) p.push(`${at}: needs 1 to 3 starting skills`);
+    for (const id of t.skills ?? []) {
+      if (!skillIds.has(id)) p.push(`${at}: skill "${id}" doesn't exist`);
+      else if (!byId(data.skills, id).acquisition.personality) p.push(`${at}: "${id}" isn't a personality skill (acquisition.personality)`);
+    }
+    if (!t.hidden || !hiddenIds.has(t.hidden)) p.push(`${at}: needs a hidden condition that exists ("${t.hidden}")`);
+    else if (!byId(data.hiddenConditions, t.hidden).clear) p.push(`${at}: its hidden condition "${t.hidden}" can never clear`);
+    if (!Object.keys(t.eventOdds ?? {}).length) p.push(`${at}: needs event odds`);
+    for (const [id, x] of Object.entries(t.eventOdds ?? {})) {
+      if (!eventIds.has(id)) p.push(`${at}: event odds name "${id}", which isn't an event`);
+      if (!(x > 0)) p.push(`${at}: event odds for "${id}" must be above 0`);
     }
   }
-  check(`Creator: interests, ${data.financeTiers.length} finance tiers, personality letters and 16 types`, p);
+  // Every personality skill is somebody's.
+  for (const k of data.skills.filter((x) => x.acquisition.personality)) {
+    if (!data.personalityTypes.some((t) => t.skills.includes(k.id))) p.push(`skill ${k.id}: a personality skill no type starts with`);
+  }
+  check(`Creator: interests, ${data.financeTiers.length} finance tiers and 16 personality types`, p);
 }
 
 // ---------------------------------------------------------------- college
@@ -442,7 +434,7 @@ check('Every id is unique within its list', [
     for (const line of k.general ?? []) if (/[0-9]/.test(line)) p.push(`${at}: a general effect has a number in it ("${line}")`);
     const a = k.acquisition ?? {};
     if (!a.text || !a.hint) p.push(`${at}: acquisition needs text and hint`);
-    if (!(a.start || a.finance || a.requires || a.did || a.manual)) p.push(`${at}: acquisition has no rule`);
+    if (!(a.start || a.finance || a.personality || a.requires || a.did || a.manual)) p.push(`${at}: acquisition has no rule`);
     p.push(...badKeys(a.requires, requireKeys, `${at} requires`));
     for (const id of Object.keys(a.did ?? {})) if (!didKeys.has(id)) p.push(`${at}: did "${id}" isn't an activity, 'work', 'rest' or 'outreach'`);
     if (a.at && a.at !== 'graduation') p.push(`${at}: acquisition.at can only be 'graduation'`);
@@ -462,11 +454,22 @@ check('Every id is unique within its list', [
     if (d && !requireKeys.has(d.stat)) p.push(`${at}: damage stat "${d.stat}" isn't a stat or counter`);
     for (const key of Object.keys(d?.plus ?? {})) if (!statKeys.has(key)) p.push(`${at}: damage plus "${key}" isn't a stat`);
     for (const b of k.battle?.effect?.bosses ?? []) if (!bossIds.has(b)) p.push(`${at}: boss "${b}" doesn't exist`);
+    for (const x of k.effect?.college?.twice ?? []) {
+      const hit = data.activities.filter((act) => act.difficulty && (x === act.id || (x.startsWith('cat:') && act.cat === x.slice(4)) || (x.startsWith('classes:') && act.cat === 'classes' && act.difficulty === x.slice(8))));
+      if (!hit.length) p.push(`${at}: roll twice on "${x}" matches nothing that is rolled`);
+    }
+    const saved = k.effect?.college?.energySaved;
+    if (saved && !data.categories.some((c) => c.id === saved.cat)) p.push(`${at}: energySaved category "${saved.cat}" doesn't exist`);
     useFacts(k.facts, `skill: ${k.name}`, p);
   }
   for (const h of data.hiddenConditions) {
     for (const field of ['name', 'description', 'cause', 'consequence', 'clears']) if (!h[field]) p.push(`hidden ${h.id}: no ${field}`);
     for (const b of h.battle?.bosses ?? []) if (!bossIds.has(b)) p.push(`hidden ${h.id}: boss "${b}" doesn't exist`);
+    if (h.personality && !h.clear) p.push(`hidden ${h.id}: a personality condition needs a clear rule`);
+    p.push(...badKeys(h.clear?.requires, requireKeys, `hidden ${h.id} clear`));
+    for (const id of Object.keys(h.clear?.did ?? {})) if (!didKeys.has(id)) p.push(`hidden ${h.id}: clear did "${id}" isn't known`);
+    if (h.blocksSkill && !skillIds.has(h.blocksSkill)) p.push(`hidden ${h.id}: blocksSkill "${h.blocksSkill}" doesn't exist`);
+    if (h.battle?.kind === 'attackGrows' && !data.bosses.some((b) => b.attacks.some((x) => x.id === h.battle.attack))) p.push(`hidden ${h.id}: attack "${h.battle.attack}" doesn't exist`);
   }
   for (const ev of [...data.collegeEvents, ...data.activityEvents, ...data.careerEvents]) {
     for (const c of ev.choices) {
@@ -859,19 +862,48 @@ check('Every id is unique within its list', [
   }
   const games = createState({ interest: 'games' });
   const software = createState({ interest: 'software' });
-  if (games.stats.creativity !== 1 || games.stats.knowledge !== 1) p.push('Games should start Knowledge 1, Creativity 1');
-  if (software.stats.creativity !== 0 || software.stats.knowledge !== 2) p.push('Software should start Knowledge 2, Creativity 0');
+  // Without a personality: Knowledge 1, the rest 0; the interest adds 1.
+  if (games.stats.creativity !== 1 || games.stats.knowledge !== 1) p.push('Games (no personality) should start Knowledge 1, Creativity 1');
+  if (software.stats.creativity !== 0 || software.stats.knowledge !== 2) p.push('Software (no personality) should start Knowledge 2, Creativity 0');
   for (const r of [games, software]) {
     for (const a of data.attributes) if (!(a.key in r.stats)) p.push(`a new run has no ${a.label}`);
     for (const c of data.counters) if (r.counters[c.key] !== (data.startingCounters[c.key] ?? 0)) p.push(`a new run should start with ${c.label} ${data.startingCounters[c.key] ?? 0}`);
     if ('grades' in r.counters) p.push('the old Coursework counter (grades) is back: the GPA replaced it');
     if (!Array.isArray(r.score) || r.score.length) p.push('a new run should start with an empty score ledger');
   }
-  const code = personalityCode(createState({ personality: { EI: 'E', SN: 'S', TF: 'F', JP: 'P' } }));
-  if (code !== 'ESFP') p.push(`personality code came out "${code}"`);
+  // A personality (Version 1.4): its attributes on top of the interest, its
+  // skills from the start, its hidden condition, and nothing else.
   for (const t of data.personalityTypes) {
-    const run = createState({ personality: lettersFromCode(t.code) });
+    const run = createState({ type: t.code, interest: 'software' });
     if (personalityType(run) !== t) p.push(`picking ${t.code} didn't give the ${t.title}`);
+    for (const a of data.attributes) {
+      const want = (t.attributes[a.key] ?? 0) + (a.key === 'knowledge' ? 2 : 0); // base 1 + Software 1
+      if (run.stats[a.key] !== want) p.push(`${t.code}: ${a.label} starts at ${run.stats[a.key]}, expected ${want}`);
+    }
+    for (const id of t.skills) if (!run.skills.includes(id)) p.push(`${t.code}: doesn't start with ${id}`);
+    const extra = run.skills.filter((id) => id !== 'programming' && !t.skills.includes(id));
+    if (extra.length) p.push(`${t.code}: starts with skills it shouldn't: ${extra.join(', ')}`);
+    if (JSON.stringify(run.hidden) !== JSON.stringify([{ id: t.hidden, stacks: 1 }])) p.push(`${t.code}: hidden conditions at the start are ${JSON.stringify(run.hidden)}`);
+    if (run.score.length) p.push(`${t.code}: starting skills shouldn't score`);
+  }
+  if (createState().character.type !== null) p.push('a run without a chosen type should have no personality');
+  // A personality condition clears for good when its rule is met (Social Isolation: two friends),
+  // and while it lasts it blocks the skill it names (Borrow Money).
+  {
+    const s = createState({ type: 'INTJ' });
+    s.phase = 'college';
+    s.stats.charisma = 3;
+    s.counters.friends = 1;
+    skills.syncSkills(s);
+    if (s.skills.includes('borrowMoney')) p.push('Social Isolation should block Borrow Money');
+    s.counters.friends = 2;
+    skills.syncSkills(s);
+    if (s.hidden.some((h) => h.id === 'socialIsolation')) p.push('Social Isolation should clear at two friends');
+    if (!s.hiddenCleared.includes('socialIsolation')) p.push('a cleared condition should be remembered');
+    if (!s.skills.includes('borrowMoney')) p.push('Borrow Money should be earned once Social Isolation clears');
+    s.counters.friends = 0;
+    skills.syncSkills(s);
+    if (s.hidden.some((h) => h.id === 'socialIsolation')) p.push('a cleared condition should not come back');
   }
   check('State: a new run is right for every interest and finance tier', p);
 }
@@ -890,7 +922,7 @@ check('Every id is unique within its list', [
   };
   const act = (id) => byId(data.activities, id);
   const status = (s, id) => college.activityStatus(s, act(id));
-  const type = (code) => ({ personality: lettersFromCode(code) });
+  const type = (code) => ({ type: code });
   // The end of a year without bills or events, for checks that are about something else.
   const nextYear = (s) => college.finishYear(s);
   // A class record written by hand.
@@ -972,17 +1004,33 @@ check('Every id is unique within its list', [
     expect('Bonus: a low average adds nothing', college.rollBonus(s, act('algorithms')).total, 2);
     expect('Bonus: nothing for something not rolled', status(s, 'sleep').bonus.total, 0);
 
-    // Roll twice, keep the better (personality letters, data/creator.js).
+    // Roll twice, keep the better (personality skills, data/skills.js effect.college.twice).
     let done = college.doActivity(start(type('ISTJ')), 'introProgramming', loaded(6, 2, 5));
-    expect('S rolls two dice in an easy class', done.dice.join(','), '2,5');
+    expect('Attention to Detail (ISTJ) rolls two dice in an easy class', done.dice.join(','), '2,5');
     expect('...and keeps the better', done.kept, 5);
     done = college.doActivity(start(type('INTJ')), 'introProgramming', loaded(6, 2, 5));
-    expect('N rolls one die in an easy class', done.dice.join(','), '2');
-    expect('N rolls two dice in a hard class', college.doActivity(start(type('INTJ')), 'discreteMath', loaded(12, 3, 9)).kept, 9);
-    expect('E rolls two dice in a club', college.doActivity(start(type('ENTJ')), 'softwareClub', loaded(6, 1, 4)).dice.length, 2);
-    expect('I rolls one die in a club', college.doActivity(start(type('INTJ')), 'softwareClub', loaded(6, 1, 4)).dice.length, 1);
-    expect('I rolls two dice on a project', college.doActivity(start(type('INTJ')), 'personalWebsite', loaded(6, 1, 4)).dice.length, 2);
-    expect('F rolls two dice at a party', college.doActivity(start(type('ENFP')), 'party', loaded(6, 1, 4)).dice.length, 2);
+    expect('Analytical Mind (INTJ) rolls one die in an easy class', done.dice.join(','), '2');
+    expect('...two in a hard class', college.doActivity(start(type('INTJ')), 'discreteMath', loaded(12, 3, 9)).kept, 9);
+    expect('Leadership (ENTJ) rolls two dice in a club', college.doActivity(start(type('ENTJ')), 'softwareClub', loaded(6, 1, 4)).dice.length, 2);
+    expect('INTJ rolls one die in a club', college.doActivity(start(type('INTJ')), 'softwareClub', loaded(6, 1, 4)).dice.length, 1);
+    expect('Curiosity (INTP) rolls two dice on a project', college.doActivity(start(type('INTP')), 'personalWebsite', loaded(6, 1, 4)).dice.length, 2);
+    expect('Emotional Intelligence (ENFP) rolls two dice at a party', college.doActivity(start(type('ENFP')), 'party', loaded(6, 1, 4)).dice.length, 2);
+    expect('The skill that rolls twice is named', college.activityStatus(start(type('ENFP')), act('party')).twiceSkill.name, 'Emotional Intelligence');
+    // Quick Learner (ENTP): +1 the first time, not the second. Hang Out isn't rolled; a Party is.
+    s = start(type('ENTP'));
+    expect('Quick Learner: +1 the first time', college.rollBonus(s, act('campusEvent')).parts.some((x) => x.skill === 'quickLearner'), true);
+    college.doActivity(s, 'campusEvent', loaded(6, 3));
+    s.college.year = 2; s.college.usedThisYear = [];
+    expect('...not the second time', college.rollBonus(s, act('campusEvent')).parts.some((x) => x.skill === 'quickLearner'), false);
+    // Focus (INFJ): a class costs 2 less Energy. Stress Management (ESFP): Rest gives 4 more.
+    expect('Focus: Introduction to Programming costs 2 Energy, not 4', college.activityStatus(start(type('INFJ')), act('introProgramming')).energy, -2);
+    expect('Stress Management (ESFP): Sleep gives 22, not 18', college.activityStatus(start(type('ESFP')), act('sleep')).energy, 22);
+    expect('Without it: Sleep gives 18', college.activityStatus(start(type('INTJ')), act('sleep')).energy, 18);
+    // Negotiation (ESTJ): a job pays $100 more.
+    expect('Negotiation: the Library Assistant pays 3, not 2', college.activityStatus(start(type('ESTJ')), act('libraryAssistant')).money, 3);
+    s = start(type('ESTJ'));
+    college.doActivity(s, 'libraryAssistant');
+    expect('...and you get it', s.stats.money, 3 + 3);
     expect('Nobody rolls for sleep', college.doActivity(start(type('ENFP')), 'sleep').dice.length, 0);
 
     // A class: the grade is recorded, and the GPA is the average, failed classes included.
@@ -1386,10 +1434,11 @@ check('Every id is unique within its list', [
     const event = (id) => byId([...data.collegeEvents, ...data.activityEvents], id);
     const laptop = event('laptopDies');
 
-    // P types ignore the bad side of events.
-    let s = start(type('ENFP'));
+    // Resilience (ENTP) ignores the bad side of events, and is named for it.
+    let s = start(type('ENTP'));
     let st = college.eventChoiceStatus(s, laptop, 0);
-    expect('ENFP ignores the -2 money of Laptop Dies', `${st.effect.money},${st.ignored.money}`, 'undefined,-2');
+    expect('Resilience ignores the -2 money of Laptop Dies', `${st.effect.money},${st.ignored.money}`, 'undefined,-2');
+    expect('...and the note names it', st.ignoredBy?.name, 'Resilience');
     s = start(type('ENFJ'));
     st = college.eventChoiceStatus(s, laptop, 0);
     expect('ENFJ pays it', `${st.effect.money},${st.ignored.money}`, '-2,undefined');
@@ -1612,7 +1661,7 @@ check('Every id is unique within its list', [
         const who = `${tier.id} run ${n}`;
         const rng = makeRng(1300 + tierIndex * 1000 + n);
         const code = data.personalityTypes[n % 16].code;
-        const s = createState({ finance: tier.id, interest: n % 2 ? 'games' : 'software', personality: lettersFromCode(code) });
+        const s = createState({ finance: tier.id, interest: n % 2 ? 'games' : 'software', type: code });
         s.phase = 'college';
 
         // Looked at every time the dice are rolled, and after every year.
@@ -1726,10 +1775,10 @@ check('Every id is unique within its list', [
   // A character with exactly these stats, ready to fight. No class record at all,
   // so there is no Poor Academic Record, Academic Honors or Fundamentals unless a
   // check asks for them with `gpa` or `classesPassed` (they are not stats: the
-  // hero gets class records that give those numbers). ISFP: no Thinking bonus,
-  // no Judging bonus, so the plain numbers show.
-  const hero = (stats = {}, type = 'ISFP', items = []) => {
-    const s = createState({ personality: lettersFromCode(type) });
+  // hero gets class records that give those numbers). No personality unless a
+  // check names one, so the plain numbers show.
+  const hero = (stats = {}, type = null, items = []) => {
+    const s = createState({ type });
     const { gpa, classesPassed, ...rest } = stats;
     if (gpa !== undefined || classesPassed !== undefined) s.college.classes = classRecords(gpa, classesPassed);
     for (const [k, v] of Object.entries(rest)) (k in s.counters ? s.counters : s.stats)[k] = v;
@@ -1814,21 +1863,38 @@ check('Every id is unique within its list', [
   f = battle.createFight(hero({ internships: 1 }), 'jobHunt');
   expect('Entry Level halved by Real Experience', battle.previewBossHit(f, f.boss.attacks[1]).damage, 4);
 
-  // Crunch grows +1 each use: 7, 8, 9. Judging takes 25% less: 5, 6, 7 (5.25 rounds down, 6.75 up).
-  for (const [type, want] of [['ISFP', '7,8,9'], ['ISFJ', '5,6,7']]) {
-    f = battle.createFight(hero({ maxEnergy: 999 }, type), 'deadline', { rng: always(0) });
+  // Crunch grows +1 each use: 7, 8, 9. Time Management (ISTJ, also Discipline 2:
+  // -3%) takes 25% less: 5, 6, 7. Procrastination (INTP) makes it grow +2: 7, 9, 11.
+  for (const [type, want] of [[null, '7,8,9'], ['ISTJ', '5,6,7'], ['INTP', '7,9,11']]) {
+    f = battle.createFight(hero({ maxEnergy: 999, adaptability: 0 }, type), 'deadline', { rng: always(0) });
     battle.advance(f, 12);
-    expect(`Crunch x3 as ${type}`, f.log.filter((l) => l.source === 'crunch').map((l) => l.amount).join(','), want);
+    expect(`Crunch x3 as ${type ?? 'no personality'}`, f.log.filter((l) => l.source === 'crunch').map((l) => l.amount).join(','), want);
   }
 
-  // Teammate: first hit at 3.2 s. Clubs 2, Charisma 0: 2 damage. Feeling +25%, Charisma 5: (2 + 4) x 1.25 = 7.5 -> 8.
-  f = battle.createFight(hero({ clubs: 2 }, 'ISTP'), 'jobHunt');
+  // Teammate: first hit at 3.2 s. Clubs 2, Charisma 0: 2 damage. Active Listening
+  // (INFJ) +25%, Charisma 5: (2 + 4) x 1.25 = 7.5 -> 8. Social Isolation (INTJ,
+  // no friends) -10%: 6 x 0.9 = 5.4 -> 5.
+  f = battle.createFight(hero({ clubs: 2 }), 'jobHunt');
   battle.advance(f, 3.2);
   const mate = f.log.find((l) => l.side === 'teammate');
   expect('Teammate first hit time', mate?.t, 3.2);
   expect('Teammate damage at Charisma 0', mate?.amount, 2);
-  f = battle.createFight(hero({ clubs: 2, charisma: 5 }, 'ISFP'), 'jobHunt');
-  expect('Teammate with Feeling at Charisma 5', battle.previewTeammateHit(f).damage, 8);
+  f = battle.createFight(hero({ clubs: 2, charisma: 5 }, 'INFJ'), 'jobHunt');
+  expect('Teammate with Active Listening at Charisma 5', battle.previewTeammateHit(f).damage, 8);
+  f = battle.createFight(hero({ clubs: 2, charisma: 5 }, 'INTJ'), 'jobHunt');
+  expect('Teammate with Social Isolation at Charisma 5', battle.previewTeammateHit(f).damage, 5);
+  f = battle.createFight(hero({ clubs: 2, charisma: 5, friends: 2 }, 'INTJ'), 'jobHunt');
+  expect('...gone after two friends', battle.previewTeammateHit(f).damage, 6);
+
+  // Strategic Thinking (INTJ): +8% in the Technical Interview, not at the Job Hunt.
+  // Write Code at Knowledge 5: 3 + 6 = 9, x1.25 weak spot x1.08 = 12.15 -> 12.
+  expect('Strategic Thinking in the Technical Interview', battle.previewPlayerHit(battle.createFight(hero({ knowledge: 5 }, 'INTJ'), 'techInterview')).damage, 12);
+  expect('...without it', battle.previewPlayerHit(battle.createFight(hero({ knowledge: 5 }), 'techInterview')).damage, 11);
+  // Composure (ESTP, Experience 1: +1.5%): +20% only under 30% Energy. Write Code at Knowledge 5 = 9.
+  f = battle.createFight(hero({ knowledge: 5, experience: 0, maxEnergy: 100 }, 'ESTP'), 'deadline');
+  expect('Composure at full Energy', battle.previewPlayerHit(f).damage, 9);
+  f.player.energy = 20;
+  expect('Composure under 30% Energy', battle.previewPlayerHit(f).damage, 11); // 10.8
 
   // Items.
   f = battle.createFight(hero({ maxEnergy: 999 }, 'ISFP', ['coffee']), 'jobHunt');

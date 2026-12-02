@@ -140,6 +140,7 @@ export const TAGS = [
   { category: 'Classification', name: 'Financial', text: 'About money: earning it, borrowing it, keeping it.' },
   { category: 'Classification', name: 'Creative', text: 'About making original things.' },
   { category: 'Classification', name: 'Professional', text: 'From real work, and how employers see you.' },
+  { category: 'Classification', name: 'Behavioral', text: 'From who you are: habits and ways of thinking your personality starts with.' },
   { category: 'Classification', name: 'Wellbeing', text: 'About rest, health and staying able to work.' },
   { category: 'Function', name: 'Offensive', text: 'Fills the challenge meter faster.' },
   { category: 'Function', name: 'Defensive', text: 'Makes attacks cost you less Energy.' },

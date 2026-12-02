@@ -19,7 +19,7 @@
 
 import { data, byId } from '../data/index.js';
 import { escapeHtml } from './format.js';
-import { personalityCode, personalityType } from '../state.js';
+import { personalityType } from '../state.js';
 
 // The panel itself. lines are HTML (escape anything the player typed first).
 // frame: the portrait's frame colour ('#rrggbb'), for the bar down the left edge.
@@ -43,7 +43,7 @@ export function youPanel(s, { note = '' } = {}) {
   return youCard({
     name: c.name,
     lines: [
-      `<i>${personalityCode(s)}</i> ${personalityType(s)?.title ?? ''}`,
+      `<i>${s.character.type ?? ''}</i> ${personalityType(s)?.title ?? ''}`,
       `${byId(data.interests, c.interest).name} · ${byId(data.financeTiers, c.finance).name}`,
     ],
     note,

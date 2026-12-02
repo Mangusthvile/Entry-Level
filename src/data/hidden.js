@@ -5,8 +5,9 @@
   is never shown the list (state.hidden). They show through what happens: a
   line in the fight log, the "why" card, the ending.
 
-  Version 1.2 has the three that the first skills need. Version 1.7 adds the
-  rest (Overworking, Damaged Reputation, Social Isolation...) and their events.
+  Version 1.2 added the three that the first skills need, Version 1.4 the four
+  a personality can start with. Version 1.7 adds the rest (Damaged Reputation,
+  Neglected Maintenance...) and their events.
 
   Fields:
     name, description   for the "why" card and the ending (never a list on screen)
@@ -46,5 +47,60 @@ export const HIDDEN_CONDITIONS = [
     cause: 'Borrowing with the Borrow Money skill. state.debt holds the amount.',
     consequence: 'It is taken out of your next paycheck. If you cannot repay in full, you lose Borrow Money. You cannot borrow again while you owe.',
     clears: 'Repaying, in full or not.',
+  },
+
+  // ------------------------------------------------ from your personality (Version 1.4)
+  // Every personality type starts with one of these (data/creator.js `hidden`).
+  // Each goes away for good once its `clear` rule is met (engine/skills.js
+  // syncHidden), so a player can grow out of a habit during college.
+  //   clear     the same kind of rule a skill's acquisition has:
+  //             requires { values }, did { things done in college }
+  //   battle    what it does in a fight while you still carry it
+  //   college   what it does in college while you still carry it
+  //   blocksSkill  a skill you cannot earn while you carry it
+  {
+    id: 'procrastination',
+    name: 'Procrastination',
+    description: 'You start things the night before. It has worked so far.',
+    cause: 'Some personalities start with it.',
+    consequence: "The Deadline's Crunch grows twice as fast (+2 a use instead of +1).",
+    clears: 'Reaching Discipline 4.',
+    personality: true,
+    clear: { requires: { discipline: 4 } },
+    battle: { kind: 'attackGrows', attack: 'crunch', extraPerUse: 1 },
+  },
+  {
+    id: 'socialIsolation',
+    name: 'Social Isolation',
+    description: 'You keep to yourself. Nobody thinks to ask you along.',
+    cause: 'Some personalities start with it.',
+    consequence: 'Your Teammate adds 10% less. You cannot earn Borrow Money.',
+    clears: 'Making two friends.',
+    personality: true,
+    clear: { requires: { friends: 2 } },
+    battle: { kind: 'passive', teammateDamagePct: -10 },
+    blocksSkill: 'borrowMoney',
+  },
+  {
+    id: 'overworking',
+    name: 'Overworking',
+    description: 'You treat rest as something you will get around to.',
+    cause: 'Some personalities start with it.',
+    consequence: 'After a win you get back 5% less of your max Energy (35% instead of 40%).',
+    clears: 'Resting in two different years of college.',
+    personality: true,
+    clear: { did: { rest: 2 } },
+    effect: { afterWinRestorePct: -5 },
+  },
+  {
+    id: 'academicNeglect',
+    name: 'Academic Neglect',
+    description: 'Class is the thing you do between the things you care about.',
+    cause: 'Some personalities start with it.',
+    consequence: '-1 to the roll of every class.',
+    clears: 'Passing a class.',
+    personality: true,
+    clear: { requires: { classesPassed: 1 } },
+    college: { classRoll: -1 },
   },
 ];

@@ -18,6 +18,7 @@
 import { showScreen } from '../ui/router.js';
 import { renderWatch, dockWatch } from '../ui/watch.js';
 import { youCard } from '../ui/youPanel.js';
+import { typePopup, popSwitcher } from './creatorTypePop.js';
 import { avatarPage, paintAvatar, avatarClick, avatarColourDrag, newAvatarUi } from './creatorAvatar.js';
 import { onPortraitsReady, portraitsReady } from '../ui/portrait.js';
 import { icon } from '../ui/icons.js';
@@ -26,7 +27,7 @@ import { data, byId } from '../data/index.js';
 import { DEFAULT_CHOICES } from '../state.js';
 import {
   NAME_MAX, newDraft, cleanName, interestOf, financeOf, typeOf, missing, startRun,
-  previewStats, statRows, yearRows, jobNote, ladderSlots, typeRows,
+  previewStats, statRows, yearRows, jobNote, ladderSlots, typeRows, typeSkills,
 } from '../ui/creatorModel.js';
 
 const SCREENS = ['name', 'avatar', 'interest', 'finance', 'type', 'ready'];
@@ -56,6 +57,7 @@ export const creatorScreen = {
     let step = 0;
     let hover = null; // personality type the mouse is pointing at
     let peek = null; // personality type whose pop-up is open
+    let popVersion = 1; // which pop-up version to show (creatorTypePop.js; a lab until one is picked)
     const av = newAvatarUi(); // what the portrait page remembers (its open tab and layer)
 
     // A screen can be opened once every choice before it is made.
@@ -83,7 +85,8 @@ export const creatorScreen = {
                 ${canOpen(i) ? '' : 'disabled'} aria-label="Screen ${i + 1}"></button>`).join('')}
           </div>
           ${SCREENS[step] === 'ready' ? '' : draftCard(d)}
-          ${peek ? typePopup(peek) : ''}
+          ${peek ? typePopup(peek, popVersion) : ''}
+          ${SCREENS[step] === 'type' ? popSwitcher(popVersion) : ''}
         </div>`;
 
       renderWatch(previewStats(d), { name: cleanName(d.name), avatar: d.avatar }, { quiet: true });
@@ -109,7 +112,9 @@ export const creatorScreen = {
       // The portrait page has its own buttons (src/screens/creatorAvatar.js).
       if (SCREENS[step] === 'avatar' && avatarClick(el, d, av)) return draw();
 
-      if (el.dataset.peek) {
+      if (el.dataset.popVersion) {
+        popVersion = Number(el.dataset.popVersion);
+      } else if (el.dataset.peek) {
         // A personality type: open its pop-up first. "Choose" inside it picks.
         peek = el.dataset.peek;
         hover = null;
@@ -231,7 +236,7 @@ const PAGES = {
           <span class="cr__job">${jobNote(f)}</span>
         </button>`).join('')}
     </div>
-    <p class="cr__hint">Everyone gets the same 10 Time a year. Bills are due at the end of each year; a job pays them with Time.</p>`,
+    <p class="cr__hint">Everyone gets the same ${data.college.timePerYear} Time a year. Bills are due at the end of each year; a job pays them with Time.</p>`,
 
   type: (d, hover) => `
     <h2 class="cr__q">Which one sounds most like you?</h2>
@@ -258,8 +263,8 @@ const PAGES = {
         <div><h4 class="cr__sub">starting stats</h4>${statList(d)}</div>
         <div>
           <h4 class="cr__sub">each college year</h4>${yearList(d)}
-          <h4 class="cr__sub">personality bonuses</h4>
-          ${t ? `<ul class="cr__bonuses">${t.bonuses.map((b) => `<li>${b.text}</li>`).join('')}</ul>` : ''}
+          <h4 class="cr__sub">starting skills</h4>
+          ${t ? `<ul class="cr__bonuses">${typeSkills(t).map((k) => `<li>${icon(k.icon)} <b>${k.name}</b> ${k.general[0]}</li>`).join('')}</ul>` : ''}
         </div>
       </div>
       <div class="cr__ladder">
@@ -279,33 +284,7 @@ function typeDetail(d, hover) {
   const t = data.personalityTypes.find((x) => x.code === (hover || d.type));
   if (!t) return '<span class="cr__hint">Point at one to read about it. Click to meet them.</span>';
   return `<b>${t.title}</b> <span class="cr__hint">${t.description}</span>
-    <span class="cr__bonus-row">${t.bonuses.map((b) => `<span>${b.text}</span>`).join('')}</span>`;
-}
-
-// The pop-up for one personality type: its character, what the type is like,
-// and the bonuses it gives. "Choose" picks it; "Keep looking" (or Escape, or a
-// click outside) closes it.
-function typePopup(code) {
-  const t = data.personalityTypes.find((x) => x.code === code);
-  const group = byId(data.personalityGroups, t.group);
-  return `
-    <div class="cr__shade" data-peek-shade>
-      <div class="cr__pop cr__pop--${t.group}" role="dialog" aria-modal="true" aria-label="${t.title}">
-        <div class="cr__pop-art"><img src="/assets/types/${t.code}.webp" alt="${t.title} character" width="440" height="440" /></div>
-        <div class="cr__pop-text">
-          <span class="cr__pop-group">${group.name} · ${t.code}</span>
-          <h3 class="cr__pop-title">${t.title}</h3>
-          <p class="cr__pop-tag">${t.description}</p>
-          <p class="cr__pop-about">${t.about}</p>
-          <h4 class="cr__sub">what you get</h4>
-          <ul class="cr__pop-bonuses">${t.bonuses.map((b) => `<li>${icon('check')}<span>${b.text}</span></li>`).join('')}</ul>
-          <div class="cr__pop-buttons">
-            <button class="btn btn--primary btn--lg" data-pick="type" data-value="${t.code}">Choose ${t.title}</button>
-            <button class="btn btn--ghost" data-close-peek data-sound="back">Keep looking</button>
-          </div>
-        </div>
-      </div>
-    </div>`;
+    <span class="cr__bonus-row">${typeSkills(t).map((k) => `<span>${icon(k.icon)} ${k.name}</span>`).join('')}</span>`;
 }
 
 // Rows of icon, label, number, and where the number comes from.

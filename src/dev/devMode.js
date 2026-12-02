@@ -33,7 +33,7 @@ import { run, goFight } from '../ui/careerController.js';
 // A new run with the character you already made (or the default one).
 function freshRun() {
   const c = state.character;
-  newRun({ name: c.name, interest: c.interest, finance: c.finance, personality: { ...c.personality }, avatar: c.avatar });
+  newRun({ name: c.name, interest: c.interest, finance: c.finance, type: c.type ?? 'INTJ', avatar: c.avatar });
   state.phase = 'college';
   return state;
 }

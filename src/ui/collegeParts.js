@@ -32,7 +32,7 @@ function figures(act, st) {
   return {
     time: `${act.time}`,
     money: act.pay ? `≤ ${signedMoney(Math.max(...Object.values(act.pay)))}` : st.money ? signedMoney(st.money) : '',
-    energy: act.energy ? signed(act.energy) : '',
+    energy: st.energy ? signed(st.energy) : '',
     difficulty: act.difficulty ? data.difficulty[act.difficulty].name : 'No roll',
     die,
     bonus: st.sides ? signed(st.bonus.total + (st.tired ? data.college.tiredRoll : 0)) : '',
@@ -46,7 +46,7 @@ export function bonusTip(act, st) {
   if (st.tired) parts.push({ label: 'Too tired', amount: data.college.tiredRoll });
   const uses = act.attrs?.length ? `Uses ${act.attrs.map((k) => statName(k)).join(' and ')}.` : '';
   const sum = parts.length ? parts.map((p) => `${p.label} ${signed(p.amount)}`).join(' · ') : 'no bonus yet';
-  return `${act.about} ${data.difficulty[act.difficulty].name}: a d${st.sides}${st.twice ? ', rolled twice (personality), keep the better' : ''}. Your bonus: ${sum}. ${uses}`;
+  return `${act.about} ${data.difficulty[act.difficulty].name}: a d${st.sides}${st.twice ? `, rolled twice (your ${st.twiceSkill.name}), keep the better` : ''}. Your bonus: ${sum}. ${uses}`;
 }
 
 const NAMES = Object.fromEntries([...data.stats, data.maxEnergy, ...data.counters].map((x) => [x.key, x.label]));

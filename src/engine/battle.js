@@ -48,22 +48,33 @@
 */
 
 import { data, byId } from '../data/index.js';
-import { personalityType } from '../state.js';
 import { hiddenStacks } from './skills.js';
 
 const EPS = 1e-9;
 
 // ---------------------------------------------------------------- setup
 
-// All of the personality's bonuses as one list: { ...bonus, label }.
-// The label names the letter it came from ("Thinking"), so the log can say
-// where a bonus came from. A type with its own custom bonus says "your personality".
+// The simple percentage effects of your skills and hidden conditions, as one
+// list: { ...effect, label }. Skills with their own rule below (Real Experience,
+// User Feedback, Fundamentals, AI Literacy, meter changes) are not in it.
+//   damageBonusPct + bosses    your side adds more in those fights (Strategic Thinking)
+//   damageTakenPct + bosses    attacks cost you less there (Time Management)
+//   teammateDamagePct          the Teammate adds more or less (Active Listening, Social Isolation)
+//   actionBonusPct + skill     that skill's action adds more (Creative Problem Solving)
+//   lowEnergyBonusPct + belowPct   your side adds more while Energy is low (Composure)
+//   attackGrows                an attack grows faster (Procrastination)
+const OWN_RULE = new Set(['realExperience', 'userFeedback', 'fundamentals', 'aiLiteracy']);
 function bonuses(s) {
-  const letters = data.personalityAxes.flatMap((a) => a.letters);
-  return (personalityType(s)?.bonuses ?? []).map((b) => ({
-    ...b.bonus,
-    label: letters.find((l) => l.bonus === b.bonus)?.name ?? 'your personality',
-  }));
+  const fromSkills = s.skills
+    .filter((id) => !OWN_RULE.has(id))
+    .map((id) => ({ e: skillOf(id).battle?.effect, label: skillOf(id).name, skill: id }));
+  const fromHidden = s.hidden.map((h) => {
+    const def = byId(data.hiddenConditions, h.id);
+    return { e: def.battle, label: def.name, hidden: h.id };
+  });
+  return [...fromSkills, ...fromHidden]
+    .filter((x) => x.e && x.e.kind !== 'bossHealth' && !x.e.disablesSkill)
+    .map((x) => ({ ...x.e, label: x.label, skill: x.skill, hidden: x.hidden }));
 }
 
 // Boss health after Referral, Probation and anything else with a bossHealth effect.
@@ -189,6 +200,9 @@ function sideMultipliers(f) {
     if (b.damageBonusPct && (!b.bosses || b.bosses.includes(f.boss.id))) {
       out.push({ label: b.label, x: pct(b.damageBonusPct) });
     }
+    if (b.lowEnergyBonusPct && f.player.energy < (b.belowPct / 100) * f.player.maxEnergy) {
+      out.push({ label: b.label, x: pct(b.lowEnergyBonusPct) });
+    }
   }
   return out;
 }
@@ -234,6 +248,9 @@ function hitWith(f, skillId, n) {
     const add = Math.min(e.cap, (n - 1) * e.damagePerAction);
     if (add) parts.push({ label: 'User Feedback', add });
   }
+  for (const b of f.bonuses) {
+    if (b.actionBonusPct && b.skill === skillId) parts.push({ label: b.label, x: pct(b.actionBonusPct) });
+  }
   parts.push(...weakSpot(f, skillId), ...sideMultipliers(f));
   if (n === 1 && f.has.has('realExperience')) {
     parts.push({ label: 'first hit', x: effectOf('realExperience').firstActionMultiplier });
@@ -274,6 +291,13 @@ export function previewBossHit(f, attack = f.foe.next) {
   if (attack.growsPerUse && f.foe.uses[attack.id]) {
     const add = attack.growsPerUse * f.foe.uses[attack.id];
     parts.push({ label: 'grown', add, worse: `It grows every time it is used (+${add} so far).` });
+    // A hidden condition that makes it grow faster (Procrastination: the Crunch).
+    for (const b of f.bonuses) {
+      if (b.kind === 'attackGrows' && b.attack === attack.id) {
+        const more = b.extraPerUse * f.foe.uses[attack.id];
+        parts.push({ label: b.label, add: more, worse: `You left everything to the last minute: ${b.label} made it grow faster (+${more}).`, hidden: b.hidden });
+      }
+    }
   }
   const halved = halvedBy(f, attack.halvedIf);
   if (halved) parts.push({ label: halved, x: 0.5, halves: true });
@@ -282,7 +306,7 @@ export function previewBossHit(f, attack = f.foe.next) {
   }
   for (const b of f.bonuses) {
     if (b.damageTakenPct && (!b.bosses || b.bosses.includes(f.boss.id))) {
-      parts.push({ label: `being ${b.label}`, x: pct(b.damageTakenPct) });
+      parts.push({ label: b.label, x: pct(b.damageTakenPct) });
     }
   }
   const disc = attributePct(f.stats, 'discipline');

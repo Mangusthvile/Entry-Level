@@ -250,6 +250,6 @@ function costs(a) {
   return `
     <i>${icon('time')}${a.fig.time}</i>
     ${a.fig.money ? `<i class="${a.money < 0 ? 'is-neg' : 'is-pos'}">${a.fig.money}</i>` : ''}
-    ${a.fig.energy ? `<i class="${a.act.energy > 0 ? 'is-pos' : a.tired ? 'is-neg' : ''}">${icon('energy')}${a.fig.energy}</i>` : ''}
+    ${a.fig.energy ? `<i class="${a.energy > 0 ? 'is-pos' : a.tired ? 'is-neg' : ''}">${icon('energy')}${a.fig.energy}</i>` : ''}
     ${a.sides ? `<i class="k-die cl-d--${a.sides}"><em>d${a.sides}</em>${a.fig.bonus}</i>` : '<i class="k-noroll">no roll</i>'}`;
 }

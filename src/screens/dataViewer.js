@@ -7,7 +7,7 @@
 import { showScreen } from '../ui/router.js';
 import { renderWatch } from '../ui/watch.js';
 import { data, byId } from '../data/index.js';
-import { state, newRun, resetState, personalityCode } from '../state.js';
+import { state, newRun, resetState } from '../state.js';
 
 // ---------------------------------------------------------------- helpers
 
@@ -98,10 +98,14 @@ const SECTIONS = {
     panel(
       'personality',
       table(
-        ['Letter', 'Name', 'Description', 'Bonus'],
-        data.personalityAxes.flatMap((ax) =>
-          ax.letters.map((l) => [`<strong>${l.letter}</strong>`, esc(l.name), esc(l.description), esc(l.bonusText)]),
-        ),
+        ['Type', 'Attributes', 'Skills', 'Hidden', 'Event odds'],
+        data.personalityTypes.map((ty) => [
+          `<strong>${ty.code}</strong> ${esc(ty.title)}`,
+          esc(Object.entries(ty.attributes).map(([k, n]) => `${k} ${n}`).join(', ')),
+          esc(ty.skills.join(', ')),
+          esc(ty.hidden),
+          esc(Object.entries(ty.eventOdds).map(([k, n]) => `${k} x${n}`).join(', ')),
+        ]),
       ),
     ),
 
@@ -240,7 +244,7 @@ export const dataViewerScreen = {
       name: state.character.name,
       interest: state.character.interest,
       finance: state.character.finance,
-      personality: { ...state.character.personality },
+      type: state.character.type ?? 'INTJ',
     };
     let section = 'bosses';
 
@@ -315,20 +319,15 @@ export const dataViewerScreen = {
       );
       toggles(
         $('[data-group="personality"]'),
-        data.personalityAxes.flatMap((ax) =>
-          ax.letters.map((l) => ({ value: `${ax.id}:${l.letter}`, label: l.letter, tip: `${l.name}: ${l.bonusText}` })),
-        ),
-        (v) => pick.personality[v.split(':')[0]] === v.split(':')[1],
-        (v) => {
-          const [axis, letter] = v.split(':');
-          pick.personality[axis] = letter;
-        },
+        data.personalityTypes.map((ty) => ({ value: ty.code, label: ty.code, tip: ty.title })),
+        (v) => pick.type === v,
+        (v) => (pick.type = v),
       );
     }
 
     function drawState() {
       $('[data-out="state"]').textContent = JSON.stringify(state, null, 2);
-      $('[data-out="code"]').textContent = `# ${personalityCode()}`;
+      $('[data-out="code"]').textContent = `# ${state.character.type ?? 'no type'}`;
       renderWatch(state.stats, { name: state.character.name, avatar: state.character.avatar });
     }
 
@@ -359,7 +358,7 @@ export const dataViewerScreen = {
         name: state.character.name,
         interest: state.character.interest,
         finance: state.character.finance,
-        personality: { ...state.character.personality },
+        type: pick.type,
       });
       $('[data-field="name"]').value = pick.name;
       drawBuilder();

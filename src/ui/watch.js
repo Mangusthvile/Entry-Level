@@ -221,7 +221,8 @@ function pop(ms = POP_MS) {
 /*
   A random event, shown on the watch (PLAN.md section 9).
     event     from src/data/events.js: { name, sender, lead, ... }
-    replies   [{ label, effectText, ignoredText, ok, why }]
+    replies   [{ label, effectText, ignoredText, ignoredBy, ok, why }]
+              (ignoredBy: the name of the skill that ignores the bad side, e.g. Resilience)
     choose(i) applies the choice and returns { die, success, effectText, ignoredText, fact }
     onClose() after the player dismisses it
   Returns a function that closes it at once (for when the screen goes away).
@@ -245,7 +246,7 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
           <button class="wev__reply" data-choice="${i}" ${r.ok ? '' : 'disabled'}>
             <b>${escapeHtml(r.label)}</b>
             <small>${r.ok ? r.effectText : r.why}</small>
-            ${r.ok && r.ignoredText ? skipNote(r.ignoredText, 'skips') : ''}
+            ${r.ok && r.ignoredText ? skipNote(r.ignoredBy, r.ignoredText, 'skips') : ''}
           </button>`).join('')}
       </div>
     </div>`;
@@ -277,7 +278,7 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
         <div class="wev__you">${escapeHtml(replies[i].label)}</div>
         ${rolled ? `<div class="wev__roll">${dieHtml(out.die)}<span class="wev__rolltext"></span></div>` : ''}
         <div class="wev__fx ${out.effectText ? '' : 'wev__fx--none'}" ${rolled ? 'hidden' : ''}>${out.effectText || 'Nothing changes.'}</div>
-        ${out.ignoredText ? `<div ${rolled ? 'hidden' : ''}>${skipNote(out.ignoredText, 'shrugged off')}</div>` : ''}
+        ${out.ignoredText ? `<div ${rolled ? 'hidden' : ''}>${skipNote(replies[i].ignoredBy, out.ignoredText, 'shrugged off')}</div>` : ''}
         ${fact ? `<div class="wev__fact" ${rolled ? 'hidden' : ''}><span class="wev__factlabel">${icon('info')} Did you know?</span><p>${fact.text}</p><small>${fact.source}</small></div>` : ''}
         <button class="wev__reply wev__reply--go" data-close data-sound="close" ${rolled ? 'hidden' : ''}>${closeLabel}</button>
       </div>`;
@@ -471,10 +472,10 @@ function ringPicture(stats, ring) {
 
 // ---------------------------------------------------------------- small helpers
 
-// The Perceiving bonus: a small note that the bad part of a reply doesn't happen.
-//   skipNote('Money -1', 'skips')  ->  [shield] Perceiving skips Money -1
-function skipNote(effectText, verb) {
-  return `<span class="wev__skip">${icon('shield-check')} Perceiving ${verb} ${effectText}</span>`;
+// A skill that ignores the bad part of a reply (Resilience): a small note.
+//   skipNote('Resilience', 'Money -1', 'skips')  ->  [shield] Resilience skips Money -1
+function skipNote(skillName, effectText, verb) {
+  return `<span class="wev__skip">${icon('shield-check')} ${skillName ?? 'You'} ${verb} ${effectText}</span>`;
 }
 
 function factOf(id) {

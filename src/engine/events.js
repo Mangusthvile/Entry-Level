@@ -20,7 +20,8 @@
   And how it is chosen:
     type         'consequence'  happens whenever its rule is true (once per run)
                  'random'       drawn from the pool (the default)
-    weight       random events: how likely next to the others (default 1)
+    weight       random events: how likely next to the others (default 1). The
+                 personality's eventOdds multiply it (eventWeight).
 
   Replies (choices) can be limited too:
     needsSkill   only shown if you have this skill (an unlocked reply)
@@ -67,12 +68,19 @@ export function eventPossible(s, ev, act = null) {
   return true;
 }
 
+// How likely an event is next to the others: its own weight times the
+// personality's odds for it (data/creator.js eventOdds, Version 1.4).
+export function eventWeight(s, ev) {
+  const type = data.personalityTypes.find((t) => t.code === s.character.type);
+  return (ev.when?.weight ?? 1) * (type?.eventOdds?.[ev.id] ?? 1);
+}
+
 // Pick one from a pool by weight.
-function pick(pool, rng) {
-  const total = pool.reduce((sum, e) => sum + (e.when?.weight ?? 1), 0);
+export function pickEvent(s, pool, rng) {
+  const total = pool.reduce((sum, e) => sum + eventWeight(s, e), 0);
   let at = rng() * total;
   for (const e of pool) {
-    at -= e.when?.weight ?? 1;
+    at -= eventWeight(s, e);
     if (at < 0) return e;
   }
   return pool.at(-1);
@@ -91,7 +99,7 @@ export function yearEndEvents(s, rng = Math.random) {
   const pool = open.filter((e) => e.when?.type !== 'consequence');
   const want = Math.min(C.maxEventsPerYear, Math.max(out.length, C.eventsPerYear));
   while (out.length < want && pool.length) {
-    const ev = pick(pool, rng);
+    const ev = pickEvent(s, pool, rng);
     pool.splice(pool.indexOf(ev), 1);
     out.push(ev);
   }
@@ -108,7 +116,7 @@ export function activityEvent(s, act, rng = Math.random) {
   if ((s.college.activityEvents ?? 0) >= C.activityEventsPerYear) return null;
   const pool = data.activityEvents.filter((e) => !s.eventsSeen.includes(e.id) && eventPossible(s, e, act));
   if (!pool.length || rng() >= C.activityEventChance) return null;
-  const ev = pick(pool, rng);
+  const ev = pickEvent(s, pool, rng);
   s.eventsSeen.push(ev.id);
   s.college.activityEvents = (s.college.activityEvents ?? 0) + 1;
   return ev;

@@ -33,7 +33,7 @@
 */
 
 import { data, byId } from '../src/data/index.js';
-import { createState, lettersFromCode } from '../src/state.js';
+import { createState } from '../src/state.js';
 import * as college from '../src/engine/college.js';
 import * as battle from '../src/engine/battle.js';
 import { autoYear } from '../src/engine/collegeAuto.js';
@@ -64,6 +64,8 @@ npm run sim -- [options]
   --finance ID       ${data.financeTiers.map((t) => t.id).join(', ')}
   --type CODE        a personality type, e.g. ENFP, or "mix": every run uses
                      the next of the 16 types in turn (the Stage 7 targets use this)
+  --types            one line per personality type, for the build (default
+                     balanced): no type should read as a better developer
   --boss ID          only this fight, at full Energy: ${data.bosses.map((b) => b.id).join(', ')}
   --runs N           how many runs (default 2000)
   --rest-below N     prep Rests while Energy is under N% of max (default 75)
@@ -81,7 +83,7 @@ const VALUE_OPTIONS = ['build', 'stats', 'interest', 'finance', 'type', 'boss', 
 
 function parseArgs(argv) {
   const o = { runs: 2000, 'rest-below': 75 };
-  const flags = new Set(['all', 'items', 'events', 'real', 'log', 'help']);
+  const flags = new Set(['all', 'types', 'items', 'events', 'real', 'log', 'help']);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith('--')) fail(`Not an option: ${a}`);
@@ -154,7 +156,7 @@ function characterFor(o, build, n = 0) {
 }
 
 function newState(c) {
-  return createState({ name: 'Sim', interest: c.interest, finance: c.finance, personality: lettersFromCode(c.type) });
+  return createState({ name: 'Sim', interest: c.interest, finance: c.finance, type: c.type });
 }
 
 // How a build answers college events (`reply` in scripts/sim-builds.js).
@@ -583,11 +585,53 @@ function printAll(o) {
   console.log(`  Each build uses its own finance tier (see scripts/sim-builds.js). Percentages wobble by about ±${wobble(o.runs)} points.\n`);
 }
 
+// One line per personality type (Version 1.4): the same build, each type in turn.
+function printTypes(o) {
+  const name = o.build ?? 'balanced';
+  const build = BUILDS[name];
+  const c = characterFor(o, build);
+  console.log(`
+Every personality type · build "${name}" · ${byId(data.interests, c.interest).name} · ${byId(data.financeTiers, c.finance).name} · ${o.runs} runs each · seed ${o.seed} · ${o.items ? 'items on' : 'no items'} · ${o.events ? 'career events on' : 'no career events'}
+`);
+  const rows = [['type', 'failed college', 'beat all five', 'ended at 1', 'ended at 2', 'ended at 3+', 'avg stars', 'GPA']];
+  const wins = [];
+  for (const type of data.personalityTypes) {
+    const t = simulate({ ...o, type: type.code }, build);
+    const at = (test) => {
+      const sum = Object.entries(t.endedAt).filter(([id]) => test(byId(data.bosses, id).number)).reduce((a, [, v]) => a + v, 0);
+      return sum ? pctOf(sum, t.runs) : '-';
+    };
+    const failed = t.failed.gpa + t.failed.money;
+    wins.push({ code: type.code, p: (100 * t.cleared) / t.runs });
+    rows.push([
+      `${type.code} ${type.title}`,
+      failed ? pctOf(failed, t.runs) : '-',
+      pctOf(t.cleared, t.runs),
+      at((n) => n === 1),
+      at((n) => n === 2),
+      at((n) => n >= 3),
+      avg(t.starsOfClears, t.cleared),
+      avg(t.grad.gpa, t.grad.withGpa, 2),
+    ]);
+  }
+  console.log(table(rows));
+  const mean = wins.reduce((a, w) => a + w.p, 0) / wins.length;
+  const lo = wins.reduce((a, w) => (w.p < a.p ? w : a));
+  const hi = wins.reduce((a, w) => (w.p > a.p ? w : a));
+  console.log(`
+  Average ${Math.round(mean)}%. Lowest ${lo.code} ${Math.round(lo.p)}%, highest ${hi.code} ${Math.round(hi.p)}% (a spread of ${Math.round(hi.p - lo.p)} points).`);
+  console.log(`  Percentages wobble by about ±${wobble(o.runs)} points between seeds.
+`);
+}
+
 // ---------------------------------------------------------------- go
 
 const o = parseArgs(process.argv.slice(2));
 if (o.help) {
   console.log(HELP);
+} else if (o.types) {
+  if (o.all || o.type || o.statsList) fail('--types runs every type with one build; leave out --all, --type and --stats');
+  printTypes(o);
 } else if (o.all) {
   if (o.boss || o.statsList) fail('--all runs whole careers for every build; leave out --boss and --stats');
   printAll(o);

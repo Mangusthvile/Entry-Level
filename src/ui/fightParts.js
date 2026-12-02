@@ -21,7 +21,7 @@
 */
 
 import { data, byId } from '../data/index.js';
-import { personalityCode, personalityType } from '../state.js';
+import { personalityType } from '../state.js';
 import { valueOf } from '../engine/college.js';
 import { previewPlayerHit, previewTeammateHit, previewBossHit, itemStatus } from '../engine/battle.js';
 import { ficon } from './fightIcons.js';
@@ -89,6 +89,18 @@ export function skillView(f, s, skill) {
     badge = `${e.technicalDamageTakenPct}%`;
     const tech = f.boss.attacks.filter((a) => a.technical).map((a) => a.name);
     note = tech.length ? ` Here it softens ${tech.join(' and ')}.` : ` ${f.boss.name} has no technical attacks.`;
+  } else if (e.damageBonusPct) {
+    badge = `+${e.damageBonusPct}%`;
+  } else if (e.damageTakenPct) {
+    badge = `${e.damageTakenPct}%`;
+  } else if (e.teammateDamagePct) {
+    badge = `+${e.teammateDamagePct}%`;
+  } else if (e.actionBonusPct) {
+    badge = `+${e.actionBonusPct}%`;
+  } else if (e.lowEnergyBonusPct) {
+    const on = f.player.energy < (e.belowPct / 100) * f.player.maxEnergy;
+    badge = on ? `+${e.lowEnergyBonusPct}%` : 'ready';
+    note = on ? ' Your Energy is low: it is working now.' : ` It starts when your Energy drops under ${e.belowPct}%.`;
   } else if (skill.id === 'aiLiteracy') {
     badge = f.aiActive ? `+${Math.min(e.cap, e.damagePerUse * (valueOf(s, 'aiShortcuts') + valueOf(s, 'aiLessons')))}` : 'off';
     note = f.aiActive ? '' : " You couldn't explain the AI's code, so it is no help in this fight.";
@@ -96,11 +108,21 @@ export function skillView(f, s, skill) {
   return { skill, name: skill.name, kind: 'passive', badge, tip: `${skill.name}. ${b.text}${note}` };
 }
 
+// Does a skill's effect do anything in this fight? (Only its bosses; a Teammate
+// or Portfolio bonus only if you have that skill.)
+function matters(f, e) {
+  if (!e) return true; // an action
+  if (e.bosses && !e.bosses.includes(f.boss.id)) return false;
+  if (e.teammateDamagePct && !f.teammate) return false;
+  if (e.actionBonusPct && !f.has.has(e.skill)) return false;
+  return true;
+}
+
 // A tile for every skill you hold that matters in THIS fight.
 export function skillViews(f, s) {
   return [...f.has]
     .map((id) => byId(data.skills, id))
-    .filter((k) => k.battle && (k.battle.effect?.kind !== 'bossHealth' || k.battle.effect.bosses.includes(f.boss.id)))
+    .filter((k) => k.battle && matters(f, k.battle.effect))
     .map((k) => skillView(f, s, k));
 }
 
@@ -128,7 +150,7 @@ export function whoYouAre(s) {
   const c = s.character;
   return {
     name: c.name,
-    code: personalityCode(s),
+    code: s.character.type ?? '',
     title: personalityType(s)?.title ?? '',
     interest: byId(data.interests, c.interest).name,
     finance: byId(data.financeTiers, c.finance).name,

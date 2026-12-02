@@ -120,7 +120,24 @@ import gitPullRequest from 'lucide-static/icons/git-pull-request.svg?url';
 import layers from 'lucide-static/icons/layers.svg?url';
 import mic from 'lucide-static/icons/mic.svg?url';
 
+// Version 1.4: personality skills.
+import brainCircuit from 'lucide-static/icons/brain-circuit.svg?url';
+import scanSearch from 'lucide-static/icons/scan-search.svg?url';
+import telescope from 'lucide-static/icons/telescope.svg?url';
+import crown from 'lucide-static/icons/crown.svg?url';
+import heartHandshake from 'lucide-static/icons/heart-handshake.svg?url';
+import focusIcon from 'lucide-static/icons/focus.svg?url';
+import leaf from 'lucide-static/icons/leaf.svg?url';
+import scale from 'lucide-static/icons/scale.svg?url';
+import shield from 'lucide-static/icons/shield.svg?url';
+import compass from 'lucide-static/icons/compass.svg?url';
+import calendarClock from 'lucide-static/icons/calendar-clock.svg?url';
+import ear from 'lucide-static/icons/ear.svg?url';
+import puzzle from 'lucide-static/icons/puzzle.svg?url';
+import anchor from 'lucide-static/icons/anchor.svg?url';
+
 const ICONS = {
+  'brain-circuit': brainCircuit, 'scan-search': scanSearch, telescope, crown, 'heart-handshake': heartHandshake, 'focus': focusIcon, leaf, scale, shield, compass, 'calendar-clock': calendarClock, ear, puzzle, anchor,
   'party-popper': partyPopper, globe, cog, smartphone, 'git-pull-request': gitPullRequest, layers, mic,
   'gamepad-2': games, swords: boss,
   award, 'badge-dollar-sign': badgeDollar, tags, tag, sparkles, backpack, 'book-a': bookA,

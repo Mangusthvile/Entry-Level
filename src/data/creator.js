@@ -108,119 +108,31 @@ export const FINANCE_TIERS = [
 ];
 
 /*
-  Personality (MBTI): four either/or toggles. Each letter gives one small bonus.
-
-  Bonus kinds:
-    rollTwice: [activity ids or 'cat:<category>']   roll two dice, keep the better (college.js)
-    (Version 1.3 pointed these at the new college as a stand-in; 1.4 redesigns every type.)
-    damageBonusPct + bosses         more damage in those fights
-    teammateDamagePct               Teammate hits harder
-    damageTakenPct + bosses         less damage taken in those fights (negative = less)
-    ignoreEventDownsides            negative parts of random events do nothing
-*/
-export const PERSONALITY_AXES = [
-  {
-    id: 'EI',
-    letters: [
-      {
-        letter: 'E',
-        name: 'Extravert',
-        description: 'You get energy from being around people.',
-        bonusText: 'Roll twice, keep the better, in Clubs.',
-        bonus: { rollTwice: ['cat:clubs'] },
-      },
-      {
-        letter: 'I',
-        name: 'Introvert',
-        description: 'You recharge by spending time alone.',
-        bonusText: 'Roll twice, keep the better, on Projects.',
-        bonus: { rollTwice: ['cat:projects'] },
-      },
-    ],
-  },
-  {
-    id: 'SN',
-    letters: [
-      {
-        letter: 'S',
-        name: 'Sensing',
-        description: 'You trust facts and step-by-step details.',
-        bonusText: 'Roll twice, keep the better, in easy and moderate Classes.',
-        bonus: { rollTwice: ['introProgramming', 'toolsTeamwork', 'publicSpeaking', 'technicalWriting', 'gameDesign', 'intermediateProgramming', 'webDevelopment', 'calculus', 'uxDesign', 'computingEthics', 'entrepreneurship'] },
-      },
-      {
-        letter: 'N',
-        name: 'Intuition',
-        description: 'You like big ideas and what could be.',
-        bonusText: 'Roll twice, keep the better, in hard Classes.',
-        bonus: { rollTwice: ['discreteMath', 'algorithms', 'softwareEngineering', 'computerSystems', 'artificialIntelligence', 'seniorCapstone', 'computerSecurity', 'linearAlgebra', 'networks', 'databases', 'gameEngines', 'computerGraphics', 'machineLearning'] },
-      },
-    ],
-  },
-  {
-    id: 'TF',
-    letters: [
-      {
-        letter: 'T',
-        name: 'Thinking',
-        description: 'You decide with logic first.',
-        bonusText: '+10% damage in technical fights (bosses 2 and 3).',
-        bonus: { damageBonusPct: 10, bosses: ['techInterview', 'legacyCodebase'] },
-      },
-      {
-        letter: 'F',
-        name: 'Feeling',
-        description: 'You decide with people and values first.',
-        bonusText: 'Teammate deals +25% damage. Roll twice when you Socialize.',
-        bonus: { teammateDamagePct: 25, rollTwice: ['cat:socialize'] },
-      },
-    ],
-  },
-  {
-    id: 'JP',
-    letters: [
-      {
-        letter: 'J',
-        name: 'Judging',
-        description: 'You like plans and finishing early.',
-        bonusText: 'Takes 25% less damage from The Deadline.',
-        bonus: { damageTakenPct: -25, bosses: ['deadline'] },
-      },
-      {
-        letter: 'P',
-        name: 'Perceiving',
-        description: 'You keep your options open and adapt.',
-        bonusText: 'Ignores the negative side of random events.',
-        bonus: { ignoreEventDownsides: true },
-      },
-    ],
-  },
-];
-
-/*
-  The 16 personality types. The player picks one of these.
+  The 16 personality types (Version 1.4; design document "Personality System").
+  The player picks one. Each type is designed on its own, not built from its letters.
 
   Titles are the well-known ones from the 16Personalities website
   (credit on the Credits screen). The one-line descriptions are our own.
 
-  description: the funny one-liner on the picker.
-  about: two sentences on what the type is like, for the pop-up. DRAFT: my own
-    wording of the usual MBTI descriptions.
-  The type's picture is public/assets/types/<CODE>.webp.
-  bonuses: this type's own list of bonuses. Each entry is
-    { text: 'what the player reads', bonus: { ...same kinds as above } }.
-  For the prototype every type starts with the bonuses of its four letters
-  (fromLetters below), so they stay small and even. To give a type something
-  different, replace its fromLetters('XXXX') with your own list.
-*/
+  description  the funny one-liner on the picker.
+  about        two sentences on what the type is like, for the pop-up. DRAFT: my own
+               wording of the usual MBTI descriptions.
+  attributes   what the type adds to the starting attributes: 3 points, at most 2
+               in one and at most 1 in Knowledge (Knowledge decides most fights
+               until Version 1.6, so 2 made a type clearly stronger). On top of
+               everyone's Knowledge 1 and the interest's +1.
+  maxEnergy    optional change to the starting Max Energy (60).
+  skills       starting skills (data/skills.js, acquisition { personality: true }).
+               Shown in the creator's pop-up with their general effects.
+  hidden       a hidden condition it starts with (data/hidden.js). NEVER shown in
+               the creator. Every type has one; each clears by doing something.
+  eventOdds    { eventId: multiplier }: how much more (or less) likely those events
+               are for this type (engine/events.js). NEVER shown on screen.
+  The picture is public/assets/types/<CODE>.webp.
 
-// The bonuses the four letters of a code give, e.g. fromLetters('ISTJ').
-function fromLetters(code) {
-  return [...code].map((letter) => {
-    const l = PERSONALITY_AXES.flatMap((a) => a.letters).find((x) => x.letter === letter);
-    return { text: l.bonusText, bonus: l.bonus };
-  });
-}
+  Balance rule (PLAN.md section 5): no type should read as a better developer.
+  npm run sim -- --types prints every type side by side (DEVLOG.md, Version 1.4).
+*/
 
 // The four usual groups, in the order the picker shows them (one row each).
 export const PERSONALITY_GROUPS = [
@@ -235,71 +147,119 @@ export const PERSONALITY_TYPES = [
   { code: 'INTJ', title: 'Architect', group: 'analysts',
     description: 'Has a five-year plan, and a backup plan.',
     about: "Imaginative and strategic, with a plan for everything. Architects like working alone on hard problems and hold their own work to a high standard.",
-    bonuses: fromLetters('INTJ') },
+    attributes: { knowledge: 1, discipline: 1, creativity: 1 },
+    skills: ['analyticalMind', 'strategicThinking'],
+    hidden: 'socialIsolation',
+    eventOdds: { professorOffer: 2, learnTheStack: 2, clubFair: 0.5 } },
   { code: 'INTP', title: 'Logician', group: 'analysts',
     description: 'Wonders how things work, then takes them apart.',
     about: "Curious inventors who can't leave a puzzle alone. Logicians love ideas and theories, and happily lose an afternoon working out why something works.",
-    bonuses: fromLetters('INTP') },
+    attributes: { knowledge: 1, creativity: 1, adaptability: 1 },
+    skills: ['analyticalMind', 'curiosity'],
+    hidden: 'procrastination',
+    eventOdds: { annoyingProblem: 2, aiHomework: 1.5 } },
   { code: 'ENTJ', title: 'Commander', group: 'analysts',
     description: 'Runs the group project by minute two.',
     about: "Bold, decisive leaders who always find a way, or make one. Commanders like big goals, clear plans and getting a team moving.",
-    bonuses: fromLetters('ENTJ') },
+    attributes: { charisma: 1, knowledge: 1, discipline: 1 },
+    skills: ['leadership', 'timeManagement'],
+    hidden: 'overworking',
+    eventOdds: { groupProject: 2, raiseOrVisible: 2 } },
   { code: 'ENTP', title: 'Debater', group: 'analysts',
     description: 'Argues the other side just to see what happens.',
     about: "Quick, curious thinkers who can't resist a challenge. Debaters love testing ideas by arguing every side of them.",
-    bonuses: fromLetters('ENTP') },
+    attributes: { charisma: 1, creativity: 1, adaptability: 1 },
+    skills: ['quickLearner', 'resilience'],
+    hidden: 'procrastination',
+    eventOdds: { coldEmail: 2, hackathonWeekend: 2 } },
 
   // Diplomats
   { code: 'INFJ', title: 'Advocate', group: 'diplomats',
     description: 'Quietly wants their work to matter.',
     about: "Quiet idealists with strong values. Advocates want their work to help people, and keep going long after others have stopped.",
-    bonuses: fromLetters('INFJ') },
+    attributes: { charisma: 1, knowledge: 1, creativity: 1 },
+    skills: ['focus', 'activeListening'],
+    hidden: 'overworking',
+    eventOdds: { familyCall: 2, standupRunsLong: 1.5 } },
   { code: 'INFP', title: 'Mediator', group: 'diplomats',
     description: 'Follows their values and their curiosity.',
     about: "Thoughtful, kind and creative. Mediators follow what they care about and look for the good in people and in projects.",
-    bonuses: fromLetters('INFP') },
+    attributes: { knowledge: 1, creativity: 2 },
+    skills: ['creativeProblemSolving', 'curiosity'],
+    hidden: 'socialIsolation',
+    eventOdds: { appHasUser: 2, exposureGig: 1.5 } },
   { code: 'ENFJ', title: 'Protagonist', group: 'diplomats',
     description: 'Gets everyone in the room pulling the same way.',
     about: "Warm, inspiring leaders. Protagonists notice what people are good at and bring a whole group along with them.",
-    bonuses: fromLetters('ENFJ') },
+    attributes: { charisma: 2, discipline: 1 },
+    skills: ['leadership', 'activeListening'],
+    hidden: 'academicNeglect',
+    eventOdds: { groupProject: 2, clubNeedsYou: 3 } },
   { code: 'ENFP', title: 'Campaigner', group: 'diplomats',
     description: 'Has ten ideas before lunch and shares all of them.',
     about: "Enthusiastic, creative and sociable. Campaigners see possibilities everywhere and make friends wherever they go.",
-    bonuses: fromLetters('ENFP') },
+    attributes: { charisma: 1, knowledge: 1, creativity: 1 },
+    skills: ['emotionalIntelligence', 'quickLearner'],
+    hidden: 'procrastination',
+    eventOdds: { clubFair: 2, hackathonWeekend: 1.5 } },
 
   // Sentinels
   { code: 'ISTJ', title: 'Logistician', group: 'sentinels',
     description: 'Reads the whole syllabus. Twice.',
     about: "Practical and dependable, with a head for facts. Logisticians do what they said they would, carefully and on time.",
-    bonuses: fromLetters('ISTJ') },
+    attributes: { knowledge: 1, discipline: 2 },
+    skills: ['attentionToDetail', 'timeManagement'],
+    hidden: 'socialIsolation',
+    eventOdds: { upcomingExam: 2, textbookPrices: 1.5 } },
   { code: 'ISFJ', title: 'Defender', group: 'sentinels',
     description: "Remembers everyone's deadline, including yours.",
     about: "Dedicated and warm, always looking out for others. Defenders remember the details that matter to people and work hard without fuss.",
-    bonuses: fromLetters('ISFJ') },
+    attributes: { charisma: 1, knowledge: 1, discipline: 1 },
+    skills: ['attentionToDetail', 'focus'],
+    hidden: 'overworking',
+    eventOdds: { groupProject: 2, familyCall: 1.5 } },
   { code: 'ESTJ', title: 'Executive', group: 'sentinels',
     description: 'Makes the schedule and sticks to it.',
     about: "Organised and direct. Executives are good at managing things and people, and like clear rules and finished work.",
-    bonuses: fromLetters('ESTJ') },
+    attributes: { charisma: 1, experience: 1, discipline: 1 },
+    skills: ['timeManagement', 'negotiation'],
+    hidden: 'overworking',
+    eventOdds: { spreadsheet: 2, laptopDies: 0.5 } },
   { code: 'ESFJ', title: 'Consul', group: 'sentinels',
     description: 'Knows everyone on the floor by name.',
     about: "Caring, sociable and popular. Consuls keep a group together and are always ready to help.",
-    bonuses: fromLetters('ESFJ') },
+    attributes: { charisma: 2, experience: 1 },
+    skills: ['emotionalIntelligence', 'activeListening'],
+    hidden: 'academicNeglect',
+    eventOdds: { familyCall: 2, recruiterSpam: 2 } },
 
   // Explorers
   { code: 'ISTP', title: 'Virtuoso', group: 'explorers',
     description: 'Learns by taking things apart and fixing them.',
     about: "Hands-on experimenters who master every kind of tool. Virtuosos learn by building, breaking and fixing.",
-    bonuses: fromLetters('ISTP') },
+    attributes: { knowledge: 1, experience: 1, adaptability: 1 },
+    skills: ['curiosity', 'composure'],
+    hidden: 'socialIsolation',
+    eventOdds: { laptopDies: 2, hackathonWeekend: 2 } },
   { code: 'ISFP', title: 'Adventurer', group: 'explorers',
     description: 'Tries things out and sees how they feel.',
     about: "Flexible, gentle artists. Adventurers like to explore, try something new and make things that look and feel right.",
-    bonuses: fromLetters('ISFP') },
+    attributes: { knowledge: 1, creativity: 1, adaptability: 1 },
+    skills: ['quickLearner', 'stressManagement'],
+    hidden: 'academicNeglect',
+    eventOdds: { annoyingProblem: 2, midtermMeltdown: 1.5 } },
   { code: 'ESTP', title: 'Entrepreneur', group: 'explorers',
     description: 'Jumps in first and figures it out on the way.',
     about: "Energetic, sharp and happy to take a risk. Entrepreneurs act first and learn as they go.",
-    bonuses: fromLetters('ESTP') },
+    attributes: { charisma: 1, experience: 1, adaptability: 1 },
+    skills: ['composure', 'negotiation'],
+    hidden: 'academicNeglect',
+    eventOdds: { exposureGig: 2, vibeCodedHotfix: 2 } },
   { code: 'ESFP', title: 'Entertainer', group: 'explorers',
     description: 'Makes any study session more fun.',
     about: "Spontaneous and full of energy. Entertainers make the people around them enjoy whatever they are doing.",
-    bonuses: fromLetters('ESFP') },
+    attributes: { charisma: 1, knowledge: 1, adaptability: 1 },
+    skills: ['emotionalIntelligence', 'stressManagement'],
+    hidden: 'procrastination',
+    eventOdds: { midtermMeltdown: 2, hackathonWeekend: 1.5 } },
 ];

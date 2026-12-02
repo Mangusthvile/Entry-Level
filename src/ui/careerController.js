@@ -77,7 +77,7 @@ export function goFight() {
 // the game is that a different college gives a different career.)
 export function restartSameCharacter() {
   const c = run.s.character;
-  newRun({ name: c.name, interest: c.interest, finance: c.finance, personality: { ...c.personality }, avatar: c.avatar });
+  newRun({ name: c.name, interest: c.interest, finance: c.finance, type: c.type, avatar: c.avatar });
   run.s = state;
   run.whys = [];
   run.paid = null;

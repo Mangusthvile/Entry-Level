@@ -19,7 +19,6 @@
 import { data, byId } from '../data/index.js';
 import { record, recordAttributeGains } from './score.js';
 import { moneyText } from '../ui/format.js';
-import { personalityType } from '../state.js';
 import { syncSkills, gainSkill, loseSkill, hasSkill, skillById } from './skills.js';
 import { valueOf, missing, gpa, gpaOrNull, COMPUTED } from './values.js';
 import { payRequired, familyHelpLeft, mustRest } from './resources.js';
@@ -36,20 +35,45 @@ export function finance(s) {
 export const activityById = (id) => byId(data.activities, id);
 export const categoryOf = (act) => byId(data.categories, act.cat);
 
-// Every bonus the player's personality type gives, merged into one list.
-function bonuses(s) {
-  return (personalityType(s)?.bonuses ?? []).map((b) => b.bonus);
+// ---------------------------------------------------------------- what skills and conditions change here
+
+// The college effects of every skill you hold (data/skills.js effect.college).
+function collegeEffects(s) {
+  return s.skills.map((id) => skillById(id).effect?.college).filter(Boolean);
 }
 
-// True if the personality rolls two dice on this activity. A bonus names
-// activity ids or whole categories ('cat:classes').
-export function rollsTwice(s, act) {
-  return bonuses(s).some((b) => b.rollTwice?.includes(act.id) || b.rollTwice?.includes(`cat:${act.cat}`));
+// Does a target from a skill's list ('cat:clubs', 'classes:hard', an activity id) name this activity?
+function targets(act, target) {
+  if (target === act.id) return true;
+  if (target.startsWith('cat:')) return act.cat === target.slice(4);
+  if (target.startsWith('classes:')) return act.cat === 'classes' && act.difficulty === target.slice(8);
+  return false;
 }
 
-// True if the personality ignores the bad side of random events (P).
-export function ignoresDownsides(s) {
-  return bonuses(s).some((b) => b.ignoreEventDownsides);
+// The skill that lets you roll two dice and keep the better here (Analytical
+// Mind, Curiosity...), or null.
+export function twiceSkill(s, act) {
+  return s.skills.map(skillById).find((k) => k.effect?.college?.twice?.some((x) => targets(act, x))) ?? null;
+}
+
+// The skill that makes you ignore the bad side of event replies (Resilience), or null.
+export function downsideSkill(s) {
+  return s.skills.map(skillById).find((k) => k.effect?.ignoreEventDownsides) ?? null;
+}
+
+// What an activity really does to your Energy and Money for you: Focus makes
+// classes cheaper, Stress Management makes Rest give more, Negotiation makes jobs pay more.
+export function energyFor(s, act) {
+  let energy = act.energy ?? 0;
+  for (const e of collegeEffects(s)) {
+    if (energy < 0 && e.energySaved?.cat === act.cat) energy = Math.min(0, energy + e.energySaved.amount);
+    if (energy > 0 && act.cat === 'rest' && e.restBonus) energy += e.restBonus;
+  }
+  return energy;
+}
+function jobPayFor(s, act, money) {
+  if (act.cat !== 'employment' || !(money > 0)) return money;
+  return money + collegeEffects(s).reduce((sum, e) => sum + (e.jobPay ?? 0), 0);
 }
 
 export function rollDie(rng = Math.random, sides = 6) {
@@ -118,7 +142,8 @@ function outcomeFor(final, sides) {
 /*
   The bonus an activity's roll gets, with where it comes from:
     a third of the average of its attributes (rounded down), +1 for each of
-    its skills you have. { total, parts: [{ label, amount }] }
+    its skills you have, Quick Learner the first time, and Academic Neglect
+    (a hidden condition) on classes. { total, parts: [{ label, amount }] }
 */
 export function rollBonus(s, act) {
   const parts = [];
@@ -129,6 +154,26 @@ export function rollBonus(s, act) {
   }
   for (const id of act.skills ?? []) {
     if (hasSkill(s, id)) parts.push({ label: skillById(id).name, amount: 1, skill: id });
+  }
+  // Quick Learner: the first time you do something (outside Classes).
+  if (act.cat !== 'classes' && !s.college.log.some((e) => e.kind === 'activity' && e.id === act.id)) {
+    for (const id of s.skills) {
+      const plus = skillById(id).effect?.college?.firstTime;
+      if (plus) parts.push({ label: `${skillById(id).name} (first time)`, amount: plus, skill: id });
+    }
+  }
+  // A skill that adds to the roll of a whole group (Creative Problem Solving: Projects).
+  for (const id of s.skills) {
+    const e = skillById(id).effect?.college;
+    if (e?.plus && e.on.some((x) => targets(act, x))) parts.push({ label: skillById(id).name, amount: e.plus, skill: id });
+  }
+  // A hidden condition can lower a roll (Academic Neglect: classes). It is named
+  // only as "a bad habit" here: hidden conditions are never listed on screen.
+  if (act.cat === 'classes') {
+    for (const h of s.hidden) {
+      const minus = byId(data.hiddenConditions, h.id).college?.classRoll;
+      if (minus) parts.push({ label: 'Your study habits', amount: minus, hidden: h.id });
+    }
   }
   return { total: parts.reduce((sum, p) => sum + p.amount, 0), parts };
 }
@@ -286,7 +331,9 @@ export function finishYear(s) {
     why       short reason when not ok
     kind      'done' | 'passed' | 'year' | 'needs' | 'class' | 'time' | 'money' | 'rest'
     money     what it does to your money (0 for a job paid by result: see act.pay)
-    sides     the die (0 = not rolled), bonus (rollBonus), twice (two dice)
+    energy    what it does to your Energy (after Focus or Stress Management)
+    sides     the die (0 = not rolled), bonus (rollBonus), twice (two dice),
+              twiceSkill (the skill that rolls them)
     tired     true if you don't have the Energy for it (the roll suffers)
     grade     the grade you got, for a class you have taken
 */
@@ -294,13 +341,17 @@ export function activityStatus(s, act) {
   const c = s.college;
   const sides = act.difficulty ? data.difficulty[act.difficulty].sides : 0;
   const last = act.cat === 'classes' ? classRecord(s, act.id) : null;
+  const energy = energyFor(s, act);
+  const twiceBy = sides ? twiceSkill(s, act) : null;
   const base = {
     act,
-    money: act.money ?? 0,
+    money: jobPayFor(s, act, act.money ?? 0),
+    energy,
     sides,
     bonus: sides ? rollBonus(s, act) : { total: 0, parts: [] },
-    twice: Boolean(sides) && rollsTwice(s, act),
-    tired: (act.energy ?? 0) < 0 && s.stats.energy < -act.energy,
+    twice: Boolean(twiceBy),
+    twiceSkill: twiceBy,
+    tired: energy < 0 && s.stats.energy < -energy,
     grade: last?.grade ?? null,
   };
   const no = (kind, why) => ({ ...base, ok: false, kind, why });
@@ -327,7 +378,7 @@ export function activityStatus(s, act) {
     return no('money', `Needs ${moneyText(-base.money)} (you have ${moneyText(s.stats.money)})`);
   }
   // Out of Energy: rest before anything demanding. A class can always be attended.
-  if (mustRest(s) && (act.energy ?? 0) < 0 && act.cat !== 'classes') return no('rest', 'Out of Energy. Rest first.');
+  if (mustRest(s) && energy < 0 && act.cat !== 'classes') return no('rest', 'Out of Energy. Rest first.');
   return { ...base, ok: true, why: '' };
 }
 
@@ -390,9 +441,9 @@ export function doActivity(s, activityId, rng = Math.random, mods = {}) {
 
   // What it gives.
   const effect = { ...gainFor(act, outcome?.id) };
-  const money = act.pay ? act.pay[outcome.id] : status.money;
+  const money = act.pay ? jobPayFor(s, act, act.pay[outcome.id]) : status.money;
   if (money) effect.money = money;
-  if (act.energy) effect.energy = act.energy;
+  if (status.energy) effect.energy = status.energy;
 
   // A project to show for it (a project activity, or one that `makes` something).
   let project = null;
@@ -471,8 +522,9 @@ export const activityEvent = events.activityEvent;
 
 /*
   What a reply would do, before choosing it:
-    effect    what actually happens (the bad side removed for P types)
-    ignored   the bad side that P ignores ({} if none)
+    effect    what actually happens (the bad side removed by Resilience)
+    ignored   the bad side that Resilience ignores ({} if none)
+    ignoredBy the skill that ignores it (Resilience), or null
     shown     false for a reply you haven't unlocked (it isn't drawn at all)
     ok        false if it costs money or Time you don't have, or a hidden condition blocks it
   `act` is the activity, for an event inside one.
@@ -481,7 +533,7 @@ export function eventChoiceStatus(s, ev, index, act = null) {
   const choice = ev.choices[index];
   const effect = {};
   const ignored = {};
-  const skip = ignoresDownsides(s);
+  const skip = Boolean(downsideSkill(s));
   for (const [key, amount] of Object.entries(choice.effect ?? {})) {
     if (skip && amount < 0) ignored[key] = amount;
     else effect[key] = amount;
@@ -492,7 +544,7 @@ export function eventChoiceStatus(s, ev, index, act = null) {
   if (!why && money < 0 && s.stats.money + money < 0) why = `Needs ${moneyText(-money)} (you have ${moneyText(s.stats.money)})`;
   // Extra Time a reply costs must fit, and outside a class it can't use the Time kept for this year's class.
   if (!why && choice.time && act && s.college.timeLeft - act.time - choice.time < (act.cat === 'classes' ? 0 : heldTime(s))) why = 'No Time left for it';
-  return { choice, effect, ignored, roll: choice.roll ?? null, shown: open.shown, ok: open.shown && !why, why };
+  return { choice, effect, ignored, ignoredBy: Object.keys(ignored).length ? downsideSkill(s) : null, roll: choice.roll ?? null, shown: open.shown, ok: open.shown && !why, why };
 }
 
 // Raise your lowest grade (a reply's gradeBoost). Returns the class record, or null.
