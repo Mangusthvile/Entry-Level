@@ -174,7 +174,6 @@ const SECTIONS = {
           ['Player acts every', `${data.fight.playerInterval} s`],
           ['Boss acts every', `${data.fight.bossInterval} s`],
           ['Teammate acts every', `${data.fight.teammateInterval} s`],
-          ['Speeds', esc(data.fight.speeds.join(', '))],
           ['Target length', `${data.fight.targetLengthSeconds.min} to ${data.fight.targetLengthSeconds.max} s at 1x`],
           ['After a win', esc(effectText(data.fight.afterWin))],
           ['Stars', data.fight.stars.map((s) => `${s.stars}★ at ${s.minEnergyPct}%+ Energy`).join(', ')],
@@ -185,15 +184,16 @@ const SECTIONS = {
 
   bosses: () =>
     panel(
-      'bosses (health and damage are starting points for Stage 7)',
+      'bosses (balanced with npm run sim; Version 1.6 added fits and rewards)',
       table(
-        ['#', 'Boss', 'Health', 'Attacks', 'Weak to', 'Facts'],
+        ['#', 'Boss', 'Health', 'Attacks', 'Counts each kind of action', 'Reward', 'Facts'],
         data.bosses.map((b) => [
           b.number + (b.interest ? `<br><span class="faint">${esc(b.interest)}</span>` : ''),
           `<strong>${esc(b.name)}</strong>`,
           b.health,
           b.attacks.map(attackText).join('<br>'),
-          `${esc(skillName(b.weakTo.skill))} x${b.weakTo.multiplier}`,
+          Object.entries(b.fits).map(([type, x]) => `${esc(data.actionTypes[type])} x${x}`).join('<br>'),
+          b.reward ? esc(b.reward.text) : '-',
           factList(b.facts),
         ]),
       ),

@@ -175,8 +175,13 @@ import i_moon from 'lucide-static/icons/moon.svg?url';
 import i_sun from 'lucide-static/icons/sun.svg?url';
 import i_box from 'lucide-static/icons/box.svg?url';
 
+// Version 1.6: the fight's basic actions.
+import i_list_checks from 'lucide-static/icons/list-checks.svg?url';
+import i_life_buoy from 'lucide-static/icons/life-buoy.svg?url';
+
 const ICONS = {
   'message-circle': i_message_circle, 'user-plus': i_user_plus, 'languages': i_languages, 'bug': i_bug, 'message-square-heart': i_message_square_heart, 'dumbbell': i_dumbbell, 'heart-pulse': i_heart_pulse, 'flower': i_flower, 'lightbulb': i_lightbulb, 'pen-tool': i_pen_tool, 'shapes': i_shapes, 'hand-heart': i_hand_heart, 'drama': i_drama, 'cooking-pot': i_cooking_pot, 'wrench': i_wrench, 'hard-drive': i_hard_drive, 'file-text': i_file_text, 'wine': i_wine, 'bike': i_bike, 'palette': i_palette, 'cpu': i_cpu, 'utensils': i_utensils, 'battery-charging': i_battery_charging, 'croissant': i_croissant, 'cookie': i_cookie, 'sandwich': i_sandwich, 'beef': i_beef, 'pizza': i_pizza, 'chef-hat': i_chef_hat, 'keyboard': i_keyboard, 'headphones': i_headphones, 'tablet': i_tablet, 'building-2': i_building_2, 'door-open': i_door_open, 'receipt': i_receipt, 'moon': i_moon, 'sun': i_sun, 'box': i_box,
+  'list-checks': i_list_checks, 'life-buoy': i_life_buoy,
   'brain-circuit': brainCircuit, 'scan-search': scanSearch, telescope, crown, 'heart-handshake': heartHandshake, 'focus': focusIcon, leaf, scale, shield, compass, 'calendar-clock': calendarClock, ear, puzzle, anchor,
   'party-popper': partyPopper, globe, cog, smartphone, 'git-pull-request': gitPullRequest, layers, mic,
   'gamepad-2': games, swords: boss,

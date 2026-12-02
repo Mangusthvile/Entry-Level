@@ -12,7 +12,9 @@
     data-text="energy|health|next|charging|clock|energyPct|bossNext|..."   text
     data-dealt="programming" / data-taken="ghosted"   damage so far (--value, and
                                [data-total] inside gets the number)
-    data-ability="programming" a skill's tile ([data-val] inside is its number)
+    data-action="writeCode"    an action's tile ([data-val] inside is its number;
+                               gets is-next / is-ready / is-waiting / is-idle / is-on)
+    data-helper="fundamentals" a helping skill or equipment ([data-val] inside)
     data-attack="ghosted"      a boss attack (gets .is-charging)
     data-items                 where the item tokens go
     data-log                   where the speech bubbles go (data-sides limits whose)
@@ -23,7 +25,7 @@
 import { data, byId } from '../data/index.js';
 import { personalityType } from '../state.js';
 import { valueOf } from '../engine/college.js';
-import { previewPlayerHit, previewTeammateHit, previewBossHit, itemStatus } from '../engine/battle.js';
+import { previewAction, previewBossHit, itemStatus, nextAttack, fitOf, powerOf, turnsUntilReady, actionById, upcomingAttacks } from '../engine/battle.js';
 import { ficon } from './fightIcons.js';
 import { escapeHtml } from './format.js';
 
@@ -39,91 +41,142 @@ export function partsText(parts) {
   return parts.map((p) => (p.add ? `${p.label} +${p.add}` : `${p.label} x${p.x}`)).join(', ');
 }
 
-// ---------------------------------------------------------------- skills
+// ---------------------------------------------------------------- actions (Version 1.6)
 
-/*
-  How hard Write Code, Show Portfolio or the Teammate will hit the next time it
-  is used. id is the skill's id ('programming', 'portfolio', 'teamwork').
-*/
-export function previewAbility(f, id) {
-  if (id === 'teamwork') return previewTeammateHit(f);
-  return previewPlayerHit(f, id);
+// "3 + 1.2 x Knowledge 5" (the attributes behind an action's power, with your numbers)
+function powerText(s, action) {
+  const per = Object.entries(action.power.per ?? {}).map(([k, n]) => ` + ${n} x ${label(k)} ${valueOf(s, k)}`).join('');
+  return `${action.power.base}${per}`;
 }
 
+// The number on an action's tile: "+18", "-35%", "+8".
+function badgeOf(action, p) {
+  if (action.kind === 'guard') return `-${p.amount}%`;
+  if (action.kind === 'recover') return `+${p.amount}`;
+  return `+${p.damage}`;
+}
 
 /*
-  The tile and tooltip for one skill you hold, right now. Only skills that do
-  something in a fight get a tile (skill.battle).
-  kind: 'attack' (it has an action) or 'passive'. name: what the tile says.
+  One of your battle actions, right now, for the tray:
+    { action, skill (or null), from ("Portfolio" / "Basic"), badge, fit (x1.5),
+      wait (turns until ready, 0 = ready),
+      state ('next' | 'ready' | 'waiting' | 'idle' | 'on'), tip }
+  'idle': a support action that is ready but whose moment hasn't come.
+  'on':   Stay on Track is waiting for the next attack.
 */
-export function skillView(f, s, skill) {
-  const b = skill.battle;
-  if (b.action) {
-    const hit = previewAbility(f, skill.id);
-    const d = b.action.damage;
-    const plus = Object.entries(d.plus ?? {});
-    const raw = d.base + d.per * valueOf(s, d.stat) + plus.reduce((sum, [k, per]) => sum + per * valueOf(s, k), 0);
-    const plusText = plus.map(([k, per]) => ` + ${per} x ${label(k)} ${valueOf(s, k)}`).join('');
-    const why = hit.parts.length ? `, then ${partsText(hit.parts)}` : '';
-    return {
-      skill,
-      name: b.action.name,
-      kind: 'attack',
-      badge: `+${hit.damage}`,
-      tip: `${b.action.name} (from your ${skill.name} skill). Now: ${d.base} + ${d.per} x ${label(d.stat)} ${valueOf(s, d.stat)}${plusText} = ${num(raw)}${why}: +${hit.damage} ${data.scenes[f.boss.id].meter}.`,
-    };
+export function actionView(f, s, action) {
+  const p = previewAction(f, action);
+  const skill = action.skill ? byId(data.skills, action.skill) : null;
+  const meter = data.scenes[f.boss.id].meter;
+  const fit = fitOf(f.boss, action);
+  const wait = action.kind === 'ally' ? 0 : turnsUntilReady(f, action.id);
+  const support = action.kind === 'guard' || action.kind === 'recover';
+  let state = wait ? 'waiting' : 'ready';
+  if (!f.over && nextAttack(f)?.action.id === action.id) state = 'next';
+  if (support && !wait) state = 'idle';
+  if (action.kind === 'guard' && f.guard) state = 'on';
+
+  const who = skill ? `from your ${skill.name} skill` : 'a basic action everyone has';
+  const raw = powerOf(f, action);
+  const parts = p.parts.length ? `, then ${partsText(p.parts)}` : '';
+  let now;
+  if (action.kind === 'guard') now = `Now: ${powerText(s, action)} = ${num(raw)}%${parts}: the next attack costs ${p.amount}% less.`;
+  else if (action.kind === 'recover') now = `Now: ${powerText(s, action)} = ${num(raw)}${parts}: +${p.amount} Energy.`;
+  else now = `Now: ${powerText(s, action)} = ${num(raw)}${parts}: +${p.damage} ${meter}.`;
+  const fitNote = fit === 1 ? '' : ` ${f.boss.name} counts ${data.actionTypes[action.type]} work x${fit}.`;
+  const waitNote = wait ? ` Ready in ${wait} turn${wait === 1 ? '' : 's'}.` : '';
+  return {
+    action,
+    skill,
+    from: skill ? skill.name : 'Basic',
+    badge: badgeOf(action, p),
+    fit,
+    wait,
+    state,
+    tip: `${action.name} (${who}). ${action.text} ${now}${fitNote}${waitNote}`,
+  };
+}
+
+// Every battle action you have, in the tray's order (data/actions.js; at most 8).
+export function actionViews(f, s) {
+  return f.actions.map((a) => actionView(f, s, a));
+}
+
+// What THIS boss counts extra and less, for the actions you have:
+// "Extra here: Show Portfolio x1.5 · Less: Debug x0.75"
+export function fitsText(f) {
+  const extra = f.actions.filter((a) => fitOf(f.boss, a) > 1).map((a) => `${a.name} x${fitOf(f.boss, a)}`);
+  const less = f.actions.filter((a) => fitOf(f.boss, a) < 1).map((a) => `${a.name} x${fitOf(f.boss, a)}`);
+  const out = [];
+  if (extra.length) out.push(`Extra here: ${extra.join(', ')}`);
+  if (less.length) out.push(`Less: ${less.join(', ')}`);
+  return out.join(' · ');
+}
+
+/*
+  Skills (and equipment) that change your actions or the boss's without being
+  an action themselves, right now: { id, icon, name, badge, tip, off }.
+  Only those that matter in THIS fight. Hidden conditions are never listed.
+*/
+export function helperViews(f, s) {
+  const out = [];
+  for (const id of f.has) {
+    const skill = byId(data.skills, id);
+    const e = skill.battle?.effect;
+    if (!e || !matters(f, e)) continue;
+    let badge = '';
+    let note = '';
+    if (e.kind === 'bossHealth') {
+      badge = `${e.bossHealthPct}%`;
+      note = ` The ${data.scenes[f.boss.id].meter} meter is ${-e.bossHealthPct}% shorter.`;
+    } else if (id === 'realExperience') {
+      badge = `+${e.damageBonusPct}%`;
+      if (f.player.actions === 0) note = ' Your first attack is coming: it counts double.';
+    } else if (id === 'userFeedback') {
+      badge = `+${Math.min(e.cap, f.player.actions * e.damagePerAction)}`;
+      note = ` Right now: ${badge} on your next attack.`;
+    } else if (id === 'fundamentals') {
+      badge = `${e.technicalDamageTakenPct}%`;
+      const tech = f.boss.attacks.filter((a) => a.technical).map((a) => a.name);
+      note = tech.length ? ` Here it softens ${tech.join(' and ')}.` : ` ${f.boss.name} has no technical attacks.`;
+    } else if (e.damageBonusPct) {
+      badge = `+${e.damageBonusPct}%`;
+    } else if (e.damageTakenPct) {
+      badge = `${e.damageTakenPct}%`;
+    } else if (e.teammateDamagePct) {
+      badge = `+${e.teammateDamagePct}%`;
+    } else if (e.actionBonusPct) {
+      badge = `+${e.actionBonusPct}%`;
+    } else if (e.lowEnergyBonusPct) {
+      const on = f.player.energy < (e.belowPct / 100) * f.player.maxEnergy;
+      badge = on ? `+${e.lowEnergyBonusPct}%` : 'ready';
+      note = on ? ' Your Energy is low: it is working now.' : ` It starts when your Energy drops under ${e.belowPct}%.`;
+    } else if (id === 'aiLiteracy') {
+      badge = f.aiActive ? `+${Math.min(e.cap, e.damagePerUse * (valueOf(s, 'aiShortcuts') + valueOf(s, 'aiLessons')))}` : 'off';
+      note = f.aiActive ? '' : " You couldn't explain the AI's code, so it is no help in this fight.";
+    }
+    out.push({ id, icon: id, name: skill.name, badge, off: badge === 'off', tip: `${skill.name} (a skill). ${skill.battle.text}${note}` });
   }
-  const e = b.effect;
-  let badge = '';
-  let note = '';
-  if (e.kind === 'bossHealth') {
-    badge = `${e.bossHealthPct}%`;
-    note = ` The ${data.scenes[f.boss.id].meter} meter is ${-e.bossHealthPct}% shorter.`;
-  } else if (skill.id === 'realExperience') {
-    badge = `+${e.damageBonusPct}%`;
-    if (f.player.actions === 0) note = ' Your first action is coming: it counts double.';
-  } else if (skill.id === 'userFeedback') {
-    badge = `+${Math.min(e.cap, f.player.actions * e.damagePerAction)}`;
-    note = ` Right now: ${badge} on your next action.`;
-  } else if (skill.id === 'fundamentals') {
-    badge = `${e.technicalDamageTakenPct}%`;
-    const tech = f.boss.attacks.filter((a) => a.technical).map((a) => a.name);
-    note = tech.length ? ` Here it softens ${tech.join(' and ')}.` : ` ${f.boss.name} has no technical attacks.`;
-  } else if (e.damageBonusPct) {
-    badge = `+${e.damageBonusPct}%`;
-  } else if (e.damageTakenPct) {
-    badge = `${e.damageTakenPct}%`;
-  } else if (e.teammateDamagePct) {
-    badge = `+${e.teammateDamagePct}%`;
-  } else if (e.actionBonusPct) {
-    badge = `+${e.actionBonusPct}%`;
-  } else if (e.lowEnergyBonusPct) {
-    const on = f.player.energy < (e.belowPct / 100) * f.player.maxEnergy;
-    badge = on ? `+${e.lowEnergyBonusPct}%` : 'ready';
-    note = on ? ' Your Energy is low: it is working now.' : ` It starts when your Energy drops under ${e.belowPct}%.`;
-  } else if (skill.id === 'aiLiteracy') {
-    badge = f.aiActive ? `+${Math.min(e.cap, e.damagePerUse * (valueOf(s, 'aiShortcuts') + valueOf(s, 'aiLessons')))}` : 'off';
-    note = f.aiActive ? '' : " You couldn't explain the AI's code, so it is no help in this fight.";
+  for (const b of f.bonuses.filter((x) => x.item)) {
+    const item = byId(data.items, b.item);
+    out.push({ id: b.item, icon: b.item, name: item.name, badge: `+${b.actionBonusPct}%`, off: false, tip: `${item.name} (equipment). ${item.text}` });
   }
-  return { skill, name: skill.name, kind: 'passive', badge, tip: `${skill.name}. ${b.text}${note}` };
+  return out;
+}
+
+// Tray 3's "coming up" strip: the attacks of your next six turns, as chips.
+export function queueHtml(f) {
+  return upcomingAttacks(f, 6).map((x, i) => `
+    <span class="t3c ${i === 0 ? 'is-first' : ''} ${fitOf(f.boss, x.action) > 1 ? 'is-up' : ''}">${ficon(x.action.id)}<b>+${x.damage}</b></span>`).join('<i class="t3c__arrow">›</i>');
 }
 
 // Does a skill's effect do anything in this fight? (Only its bosses; a Teammate
-// or Portfolio bonus only if you have that skill.)
+// bonus only with a Teammate; an action bonus only if you have that action.)
 function matters(f, e) {
-  if (!e) return true; // an action
   if (e.bosses && !e.bosses.includes(f.boss.id)) return false;
   if (e.teammateDamagePct && !f.teammate) return false;
-  if (e.actionBonusPct && !f.has.has(e.skill)) return false;
+  if (e.action && !f.actions.some((a) => a.id === e.action)) return false;
   return true;
-}
-
-// A tile for every skill you hold that matters in THIS fight.
-export function skillViews(f, s) {
-  return [...f.has]
-    .map((id) => byId(data.skills, id))
-    .filter((k) => k.battle && matters(f, k.battle.effect))
-    .map((k) => skillView(f, s, k));
 }
 
 // ---------------------------------------------------------------- the boss
@@ -226,7 +279,20 @@ export function sceneSentence(line, f) {
   const rest = (after) => escapeHtml(line.text.slice(line.text.indexOf(after) + after.length).trim());
 
   if (line.side === 'player' && line.kind === 'hit') {
-    return `${strong(byId(data.skills, line.source).battle.action.name)} ${numHtml(`+${line.amount}`, true)} ${m}`;
+    return `${strong(actionById(line.source).name)} ${numHtml(`+${line.amount}`, true)} ${m}`;
+  }
+  if (line.side === 'player' && line.kind === 'guard') {
+    return `${strong(actionById(line.source).name)}: you plan for what is coming. The next attack costs ${numHtml(`${line.amount}%`, true)} less.`;
+  }
+  if (line.side === 'player' && line.kind === 'recover') {
+    return `${strong(actionById(line.source).name)}: you step back and breathe. ${numHtml(`+${line.amount}`, true)} Energy.`;
+  }
+  if (line.side === 'note') {
+    if (line.kind === 'hidden') {
+      const [name, ...rest] = line.text.split(': ');
+      return `${strong(name)}: ${escapeHtml(rest.join(': '))}`;
+    }
+    return escapeHtml(line.text);
   }
   if (line.side === 'teammate') return `${strong('Your Teammate')} ${numHtml(`+${line.amount}`, true)} ${m}`;
   if (line.side === 'boss' && atk) {

@@ -46,9 +46,8 @@
                      note is what the watch says when it happens
     limits           any restriction, in words
     battle           what it does in a fight (engine/battle.js), or null
-                     action   an action it gives you:
-                              { name, kind: 'attack' | 'ally', damage: { base, per, stat, plus } }
-                              damage = base + per x stat (+ plus)
+                     actions  ids of the battle actions it gives you (data/actions.js;
+                              Version 1.6: the actions and their power live there)
                      effect   a constant effect, e.g. { damageBonusPct: 15 }
                      text     the whole thing in one line
     effect           what it does outside fights (read by the engine that owns
@@ -66,13 +65,13 @@ export const SKILLS = [
     type: 'passive',
     tags: { classification: ['Technical'], function: ['Offensive'], association: ['Knowledge'], scaling: 'attribute' },
     general: ['Gives you your basic action in every challenge.', 'Gets stronger as your Knowledge grows.'],
-    exact: ['Battle Action "Write Code": 3 + 1.2 x Knowledge.', 'It is the action you take whenever nothing stronger is ready.', 'In college: +1 to the roll of programming classes and projects.'],
+    exact: ['Battle Action "Write Code": 3 + 1.2 x Knowledge, every turn.', 'It is the action you take whenever nothing stronger is ready.', 'Technical: The Technical Interview, The Legacy Codebase and The Production Outage count it x1.25; The Pitch Meeting x0.75.', 'In college: +1 to the roll of programming classes and projects.'],
     scaling: 'Attribute: Knowledge.',
     acquisition: { start: true, text: 'Everyone starts with it.', hint: 'everyone has it' },
     loss: null,
     limits: 'None.',
     battle: {
-      action: { name: 'Write Code', kind: 'attack', damage: { base: 3, per: 1.2, stat: 'knowledge' } },
+      actions: ['writeCode'],
       text: 'Write Code: your basic action. 3 + 1.2 x Knowledge.',
     },
   },
@@ -83,20 +82,20 @@ export const SKILLS = [
     description: 'Finished work you can show people. Proof beats promises.',
     type: 'passive',
     tags: { classification: ['Creative', 'Technical'], function: ['Offensive'], association: ['Projects', 'Creativity'], scaling: 'accomplishment' },
-    general: ['Adds an action that shows off your projects.', 'Grows with every project you finish.', 'Counts most while you are trying to get hired.'],
+    general: ['Adds an action that shows off your projects.', 'Grows with every project you finish.', 'Counts most when someone wants to see your work, least in an emergency.'],
     exact: [
       'Battle Action "Show Portfolio": 4 + 1.6 x Portfolio strength + 0.5 x Creativity.',
       'Every finished project adds to its strength: 1 to 6, more for a harder project and a better result.',
-      'Used on every third action, when it would add more than Write Code.',
-      'The Job Hunt and The Pitch Meeting count it x1.5.',
+      'Ready every third turn. Used when nothing else ready adds more.',
+      'Presentation: The Job Hunt and The Pitch Meeting count it x1.5, The Technical Interview x1.25, The Deadline x0.75, The Legacy Codebase and The Production Outage x0.5.',
     ],
     scaling: 'Accomplishment: finished projects. Creativity adds a little.',
     acquisition: { requires: { projects: 1 }, text: 'Finish your first project.', hint: 'finishing a project' },
     loss: { text: 'Lost if your computer dies and you never recover the files. Finishing another project brings it back.', note: 'Your project files died with the laptop.' },
-    limits: 'Every third action only.',
+    limits: 'Every third turn at most.',
     battle: {
-      action: { name: 'Show Portfolio', kind: 'attack', everyNthAction: 3, damage: { base: 4, per: 1.6, stat: 'projects', plus: { creativity: 0.5 } } },
-      text: 'Show Portfolio: every third action. 4 + 1.6 x Projects + 0.5 x Creativity.',
+      actions: ['showPortfolio'],
+      text: 'Show Portfolio: every third turn. 4 + 1.6 x Projects + 0.5 x Creativity.',
     },
   },
   {
@@ -117,7 +116,7 @@ export const SKILLS = [
     loss: null,
     limits: "The Teammate's actions are not yours: they don't count toward Show Portfolio or User Feedback.",
     battle: {
-      action: { name: 'Teammate', kind: 'ally', damage: { base: 2, per: 0.8, stat: 'charisma' } },
+      actions: ['teammate'],
       text: 'Teammate: an ally acts on their own timer. 2 + 0.8 x Charisma.',
     },
     facts: ['onetTeamwork'],
@@ -150,7 +149,7 @@ export const SKILLS = [
     general: ['Everything your side does counts for more.', 'You start every challenge strong.', '"Experience required" stops being a problem.'],
     exact: [
       '+15% to everything your side adds.',
-      'Your first action in each challenge counts double.',
+      'Your first attack in each challenge counts double.',
       '"Entry Level, 3 Years Experience Required" costs half as much Energy.',
     ],
     scaling: 'Static.',
@@ -376,13 +375,16 @@ export const SKILLS = [
     description: 'You can stand in front of a room and say what you mean.',
     type: 'passive',
     tags: { classification: ['Social', 'Academic'], function: ['Opportunity'], association: ['Charisma'], scaling: 'static' },
-    general: ['Anything where you have to talk to a room goes a little better.'],
-    exact: ['In college: +1 to the roll of Debate Club, Entrepreneurship Club, Student Government, a Party, a Career Fair, a Networking Event and the Independent Startup.'],
-    scaling: 'Static.',
+    general: ['Anything where you have to talk to a room goes a little better.', 'Adds an action where you explain your work to the room.'],
+    exact: ['Battle Action "Present": 3 + 1.2 x Charisma, every third turn (presentation).', 'In college: +1 to the roll of Debate Club, Entrepreneurship Club, Student Government, a Party, a Career Fair, a Networking Event and the Independent Startup.'],
+    scaling: 'Attribute: Charisma.',
     acquisition: { manual: true, text: 'Get a Good or Excellent result (a B or better) in Public Speaking.', hint: 'doing well in a speaking class' },
     loss: null,
-    limits: 'College only, for now.',
-    battle: null,
+    limits: 'Every third turn at most.',
+    battle: {
+      actions: ['present'],
+      text: 'Present: every third turn. 3 + 1.2 x Charisma.',
+    },
     college: true,
   },
   {
@@ -392,13 +394,16 @@ export const SKILLS = [
     description: 'You know why a game is fun, which is harder than knowing that it is.',
     type: 'passive',
     tags: { classification: ['Creative', 'Academic'], function: ['Opportunity'], association: ['Creativity'], scaling: 'static' },
-    general: ['Anything to do with making games goes a little better.'],
-    exact: ['In college: +1 to the roll of the Small Video Game, the Multiplayer Game, the Game Development Club and both game internships.'],
+    general: ['Anything to do with making games goes a little better.', 'Your ideas land better in a challenge.'],
+    exact: ['"Pitch an Idea" adds 30% more.', 'In college: +1 to the roll of the Small Video Game, the Multiplayer Game, the Game Development Club and both game internships.'],
     scaling: 'Static.',
     acquisition: { manual: true, text: 'Get a Good or Excellent result (a B or better) in Game Design.', hint: 'doing well in a game design class' },
     loss: null,
-    limits: 'College only, for now.',
-    battle: null,
+    limits: 'None.',
+    battle: {
+      effect: { kind: 'passive', actionBonusPct: 30, action: 'pitchIdea' },
+      text: 'Pitch an Idea adds 30% more.',
+    },
     college: true,
     facts: ['ghagProducts'],
   },
@@ -643,7 +648,7 @@ export const SKILLS = [
     loss: null,
     limits: "Needs the Portfolio skill to matter.",
     battle: {
-      effect: { kind: 'passive', actionBonusPct: 25, skill: 'portfolio' },
+      effect: { kind: 'passive', actionBonusPct: 25, action: 'showPortfolio' },
       text: "Show Portfolio adds 25% more.",
     },
     effect: { college: { plus: 1, on: ['cat:projects'] } },

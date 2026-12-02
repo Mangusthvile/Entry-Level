@@ -334,6 +334,8 @@ export const PREP_DAYS = {
     effect     what it does in a fight (consumables you click in the fight)
     prep       what it does when you use it in the city (from the Inventory or the bag)
     rollPlus   equipment: +1 to the rolls of a place's activities: { place, amount }
+    fight      equipment: works by itself in a challenge (Version 1.6): those
+               battle actions (data/actions.js) are pct% stronger
     art        the Raven picture (scripts/copy-items.js). Rule: real, physical
                things get a Raven picture; symbolic ones keep their outline symbol.
     text       what it does, in one line (the shop box, the Inventory, the fight)
@@ -360,11 +362,11 @@ export const ITEMS = [
 
   // ------------------------------------------------ equipment: kept, works while you own it
   { id: 'mechanicalKeyboard', name: 'Mechanical Keyboard', kind: 'equipment', icon: 'keyboard', art: 'mechanicalKeyboard', cost: 6,
-    rollPlus: { place: 'coworking', amount: 1 }, text: 'Equipment: +1 to every roll at the Coworking Space.' },
+    rollPlus: { place: 'coworking', amount: 1 }, fight: { actions: ['writeCode'], pct: 10 }, text: 'Equipment: +1 to every roll at the Coworking Space. In a challenge, Write Code adds 10% more.' },
   { id: 'headphones', name: 'Noise-Cancelling Headphones', kind: 'equipment', icon: 'headphones', art: 'headphones', cost: 5,
-    rollPlus: { place: 'library', amount: 1 }, text: 'Equipment: +1 to every roll at the Library.' },
+    rollPlus: { place: 'library', amount: 1 }, fight: { actions: ['stayOnTrack'], pct: 25 }, text: 'Equipment: +1 to every roll at the Library. In a challenge, Stay on Track blocks 25% more.' },
   { id: 'drawingTablet', name: 'Drawing Tablet', kind: 'equipment', icon: 'tablet', art: 'drawingTablet', cost: 5,
-    rollPlus: { place: 'studio', amount: 1 }, text: 'Equipment: +1 to every roll at the Creative Studio.' },
+    rollPlus: { place: 'studio', amount: 1 }, fight: { actions: ['pitchIdea', 'showPortfolio'], pct: 10 }, text: 'Equipment: +1 to every roll at the Creative Studio. In a challenge, Pitch an Idea and Show Portfolio add 10% more.' },
 
   // ------------------------------------------------ utilities: a way out of a bad event
   { id: 'backupDrive', name: 'Backup Drive', kind: 'utility', icon: 'hard-drive', art: 'backupDrive', cost: 3,
@@ -376,7 +378,6 @@ export const FIGHT = {
   playerInterval: 2.0,
   bossInterval: 4.0, // 2.6 before Stage 7: longer fights need fewer boss hits
   teammateInterval: 3.2,
-  speeds: ['1x', '2x', 'skip'],
   targetLengthSeconds: { min: 30, max: 45 },
 
   // A fight still going after this many seconds (at 1x) ends as "stalled" and
@@ -394,6 +395,4 @@ export const FIGHT = {
     { minEnergyPct: 0, stars: 1 },
   ],
 
-  // Losing ends the run with that boss's defeat ending. No retry.
-  onLoss: ['restart', 'restartSameCharacter'],
 };

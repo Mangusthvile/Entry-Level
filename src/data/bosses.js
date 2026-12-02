@@ -17,7 +17,12 @@
     heal                the boss heals instead of attacking
     disables            skill id switched off for the rest of the fight (AI Literacy,
                         and only with AI Dependency)
-    weakTo              the skill whose action counts extra here
+    fits                how much each type of action counts here (data/actions.js):
+                        { presentation: 1.5, practical: 0.75 }. A type left out
+                        counts x1. The engine picks the action that adds most,
+                        so this is how a boss "prefers" some actions (Version 1.6).
+    reward              after a win: { effect, text }. The last boss has none
+                        (the run ends). Version 1.6.
     tip                 for the "why" card: what would help against an attack that
                         no skill softens (the other attacks get their advice
                         worked out from the fields above). DRAFT wording.
@@ -34,7 +39,7 @@ export const BOSSES = [
     number: 1,
     name: 'The Job Hunt',
     bg: 'boss1',
-    health: 850,
+    health: 935,
     attacks: [
       {
         id: 'ghosted',
@@ -49,7 +54,8 @@ export const BOSSES = [
         halvedIf: { skill: 'realExperience' },
       },
     ],
-    weakTo: { skill: 'portfolio', multiplier: 1.5 },
+    fits: { presentation: 1.5, practical: 0.75 },
+    reward: { effect: { money: 3 }, text: 'A signing bonus' }, // DRAFT
     facts: ['mearianDemonstrated', 'ryanReachOut'],
   },
   {
@@ -57,7 +63,7 @@ export const BOSSES = [
     number: 2,
     name: 'The Technical Interview',
     bg: 'boss2',
-    health: 1010,
+    health: 1110,
     attacks: [
       { id: 'whiteboard', name: 'Whiteboard Problem', damage: 9, technical: true },
       {
@@ -68,7 +74,8 @@ export const BOSSES = [
         disables: 'aiLiteracy',
       },
     ],
-    weakTo: { skill: 'programming', multiplier: 1.25 },
+    fits: { technical: 1.25, presentation: 1.25, creative: 0.75 },
+    reward: { effect: { knowledge: 1 }, text: 'You learned from the questions you missed' }, // DRAFT
     facts: ['ryanAi', 'mockRusso'],
   },
   {
@@ -76,12 +83,13 @@ export const BOSSES = [
     number: 3,
     name: 'The Legacy Codebase',
     bg: 'boss3',
-    health: 1060,
+    health: 1170,
     attacks: [
       { id: 'undocumented', name: 'Undocumented Function', damage: 9, technical: true },
       { id: 'mergeConflict', name: 'Merge Conflict', damage: 8, halvedIf: { skill: 'teamwork' } },
     ],
-    weakTo: { skill: 'programming', multiplier: 1.25 },
+    fits: { practical: 1.5, technical: 1.25, presentation: 0.75 },
+    reward: { effect: { experience: 1 }, text: 'You know this codebase now' }, // DRAFT
     facts: ['onetTasks'],
   },
   {
@@ -89,7 +97,7 @@ export const BOSSES = [
     number: 4,
     name: 'The Deadline',
     bg: 'boss4',
-    health: 850,
+    health: 935,
     attacks: [
       {
         id: 'crunch',
@@ -100,7 +108,8 @@ export const BOSSES = [
       },
       { id: 'scopeCreep', name: 'Scope Creep', damage: 0, heal: 25 },
     ],
-    weakTo: { skill: 'teamwork', multiplier: 1.5 },
+    fits: { team: 1.5, practical: 1.25, creative: 0.75, presentation: 0.75 },
+    reward: { effect: { discipline: 1, money: 2 }, text: 'Overtime pay, and a lesson in pacing' }, // DRAFT
     facts: ['onetTimePressure', 'onet40Hours', 'ghagHours'],
   },
   {
@@ -109,12 +118,12 @@ export const BOSSES = [
     name: 'The Pitch Meeting',
     interest: 'games',
     bg: 'boss5a',
-    health: 1270,
+    health: 1400,
     attacks: [
       { id: 'isItFun', name: '"Is It Fun?"', damage: 12, halvedIf: { skill: 'userFeedback' } },
       { id: 'willItSell', name: '"Will It Sell?"', damage: 12, halvedIf: { min: { charisma: 6 } } },
     ],
-    weakTo: { skill: 'portfolio', multiplier: 1.5 },
+    fits: { presentation: 1.5, creative: 1.5, technical: 0.75 },
     facts: ['ghagProducts', 'ghagJob'],
   },
   {
@@ -123,7 +132,7 @@ export const BOSSES = [
     name: 'The Production Outage',
     interest: 'software',
     bg: 'boss5b',
-    health: 1270,
+    health: 1400,
     attacks: [
       {
         id: 'threeAmPage',
@@ -139,7 +148,7 @@ export const BOSSES = [
         disables: 'aiLiteracy',
       },
     ],
-    weakTo: { skill: 'programming', multiplier: 1.25 },
+    fits: { practical: 1.5, technical: 1.25, creative: 0.75, presentation: 0.5 },
     facts: ['ryan200Apps', 'blsDuties'],
   },
 ];

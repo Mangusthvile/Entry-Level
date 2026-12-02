@@ -17,7 +17,7 @@
     borrow / doSideHustle              the two prep skills
     prepEventDue / drawCareerEvent / chooseCareerEvent   one event a round, halfway through
     rentStatus / payRent               rent, when you leave for the fight
-    finishFight(s, fight)              stars, Energy back, and the next round
+    finishFight(s, fight)              stars, the reward, Energy back, and the next round
     finalEnding(s)                     which ending your total stars give
 */
 
@@ -27,7 +27,7 @@ import {
   jobPayFor, gainFor, outcomeFor, addProject,
 } from './college.js';
 import { syncSkills, hasSkill, skillById, gainSkill, loseSkill, usedThisRound, useThisRound, newRound } from './skills.js';
-import { summary } from './battle.js';
+import { summary, rewardFor } from './battle.js';
 import { pickEvent } from './events.js';
 import { payRequired, familyHelpLeft } from './resources.js';
 import { record, recordAttributeGains } from './score.js';
@@ -429,13 +429,14 @@ export function finishFight(s, fight) {
   }
   s.career.stars.push(sum.stars);
   record(s, 'bossBeaten', `${fight.boss.name}, ${sum.stars} stars`);
-  // Skills change how much Energy a win gives back: Healthy Routine, Stress
-  // Management (more), Overworking (less).
-  const pct = data.fight.afterWin.energyRestorePct
-    + s.skills.reduce((n, id) => n + (skillById(id).effect?.afterWinRestorePct ?? 0), 0)
-    + s.hidden.reduce((n, h) => n + (byId(data.hiddenConditions, h.id).effect?.afterWinRestorePct ?? 0), 0);
-  const restored = restorePct(s, pct);
-  if (sum.stars === 3) gainSkill(s, 'employerRecognition');
+  // The win's reward (Version 1.6, battle.rewardFor): the boss's own reward,
+  // Employer Recognition for a first 3-star win, and Energy back (40%, more
+  // with Healthy Routine or Stress Management, less with Overworking).
+  const reward = rewardFor(s, fight);
+  const gained = Object.keys(reward.effect).length ? applyCareerEffect(s, reward.effect) : {};
+  if (Object.keys(gained).length) record(s, 'bossReward', reward.text);
+  for (const id of reward.skills) gainSkill(s, id);
+  const restored = restorePct(s, reward.energyPct);
   s.career.bossIndex += 1;
   let news = [];
   if (s.career.bossIndex >= s.career.ladder.length) {
@@ -444,7 +445,7 @@ export function finishFight(s, fight) {
   } else {
     news = beginRound(s);
   }
-  return { ...sum, restored, news };
+  return { ...sum, restored, reward: { ...reward, gained }, news };
 }
 
 export function totalStars(s) {

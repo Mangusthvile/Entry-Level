@@ -16,8 +16,8 @@
 
 import { data, byId } from '../data/index.js';
 import * as career from '../engine/career.js';
-import { createFight, previewBossHit } from '../engine/battle.js';
-import { previewAbility, attackTip } from './fightParts.js';
+import { createFight, previewBossHit, previewAction } from '../engine/battle.js';
+import { attackTip, fitsText } from './fightParts.js';
 import { formatEffect, moneyText } from './format.js';
 
 // ---------------------------------------------------------------- the top bar
@@ -51,21 +51,30 @@ export function cityPlaces(s, open = null) {
 
 // ---------------------------------------------------------------- the fight, before and after
 
-// The skills whose actions add to the meter.
-const ATTACKS = ['programming', 'portfolio', 'teamwork'];
-
+// What each of your battle actions would do in the next fight (Version 1.6:
+// every action you have, from skills and the basic ones).
 function snapshot(s) {
   const f = createFight(s, career.currentBoss(s));
   return {
     f,
     has: f.has,
-    hits: Object.fromEntries(ATTACKS.filter((id) => f.has.has(id)).map((id) => [id, previewAbility(f, id).damage])),
+    hits: Object.fromEntries(f.actions.map((a) => {
+      const p = previewAction(f, a);
+      return [a.id, p.damage ?? p.amount];
+    })),
     meterMax: f.foe.maxHealth,
     costs: Object.fromEntries(f.boss.attacks.map((a) => {
       const hit = previewBossHit(f, a);
       return [a.id, hit.heal ? null : hit.damage];
     })),
   };
+}
+
+// "+18", "35% off", "+8 Energy" for one action's number.
+function actionNumber(action, n, meter) {
+  if (action.kind === 'guard') return `${n}% off`;
+  if (action.kind === 'recover') return `+${n} Energy`;
+  return `+${n} ${meter}`;
 }
 
 // What a gain would change in the next fight, as short lines (none = no change yet).
@@ -77,9 +86,10 @@ export function versusLines(s, effect) {
   const boss = a.f.boss;
   const meter = data.scenes[boss.id].meter;
   const lines = [];
-  for (const id of ATTACKS) {
-    const name = byId(data.skills, id).battle.action.name;
-    if (a.has.has(id) && b.has.has(id) && a.hits[id] !== b.hits[id]) lines.push(`${name}: +${a.hits[id]} → +${b.hits[id]} ${meter}`);
+  for (const act of a.f.actions) {
+    if (act.id in b.hits && a.hits[act.id] !== b.hits[act.id]) {
+      lines.push(`${act.name}: ${actionNumber(act, a.hits[act.id], meter)} → ${actionNumber(act, b.hits[act.id], meter)}`);
+    }
   }
   // A skill this would earn is not named: skills are discovered (the watch tells you).
   if ([...b.has].some((id) => !a.has.has(id))) lines.push('You are close to something new.');
@@ -193,8 +203,8 @@ export function hqInfo(s) {
       cost: snap.costs[atk.id] === null ? `-${atk.heal} ${sc.meter}` : `-${snap.costs[atk.id]} Energy`,
       tip: attackTip(snap.f, atk),
     })),
-    weak: boss.weakTo ? `${byId(data.skills, boss.weakTo.skill).battle.action.name} counts extra here (x${boss.weakTo.multiplier})` : '',
-    weakHave: boss.weakTo ? snap.has.has(boss.weakTo.skill) : true,
+    weak: fitsText(snap.f),
+    weakHave: snap.f.actions.some((a) => (boss.fits[a.type] ?? 1) > 1),
     energy: `${s.stats.energy}/${s.stats.maxEnergy}`,
     fightItems: career.fightItems(s).map((id) => byId(data.items, id)),
     rent: career.rentStatus(s),

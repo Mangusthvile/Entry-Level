@@ -18,9 +18,9 @@
 
 import { onGameHold } from './pause.js';
 import { getSetting } from './settings.js';
-import { advance, runToEnd, charges, useItem, previewBossHit, previewPlayerHit, previewTeammateHit } from '../engine/battle.js';
+import { advance, runToEnd, charges, useItem, previewBossHit, previewAction, nextAttack } from '../engine/battle.js';
 import { data } from '../data/index.js';
-import { skillViews, attackTip, bubbleHtml, itemTokens } from './fightParts.js';
+import { actionViews, helperViews, queueHtml, attackTip, bubbleHtml, itemTokens } from './fightParts.js';
 import { play, hit } from './sound.js';
 
 const MAX_STEP = 0.1; // never move more than this many seconds in one frame (tab switching)
@@ -75,11 +75,10 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
       el.classList.toggle('is-done', progress >= (i + 1) / stages.length - 1e-9);
       el.classList.toggle('is-current', i === stageIndex && f.result !== 'won');
     }
-    if (f.teammate) setText('mateNext', `Teammate · +${previewTeammateHit(f).damage}`);
+    if (f.teammate) setText('mateNext', `Teammate · +${previewAction(f, 'teammate').damage}`);
 
-    const next = previewPlayerHit(f); // your very next action
+    const next = nextAttack(f); // the attack your very next turn will use
     setText('next', `${next.action.name} · +${next.damage}`);
-    setText('nextName', next.action.name);
     const atk = foe.next;
     const bossHit = previewBossHit(f, atk);
     setText('charging', atk.name);
@@ -101,14 +100,28 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
     root.classList.toggle('is-coffee', p.coffeeLeft > 0);
     setText('coffee', p.coffeeLeft > 0 ? `Coffee: ${p.coffeeLeft} fast action${p.coffeeLeft === 1 ? '' : 's'} left` : '');
 
-    for (const v of skillViews(f, s)) {
-      for (const el of $$(`[data-ability="${v.skill.id}"]`)) {
+    // Your battle actions (Version 1.6): number, state, how soon each is ready.
+    for (const v of actionViews(f, s)) {
+      for (const el of $$(`[data-action="${v.action.id}"]`)) {
         const val = el.querySelector('[data-val]');
-        if (val) val.textContent = v.badge;
+        if (val && val.textContent !== v.badge) val.textContent = v.badge;
         el.dataset.tip = v.tip;
-        el.classList.toggle('is-next', v.skill.id === next.skill.id && !f.over);
-        el.classList.toggle('is-off', v.badge === 'off');
+        el.dataset.state = f.over ? 'over' : v.state;
+        el.style.setProperty('--cool', v.action.every ? v.wait / v.action.every : 0);
       }
+    }
+    for (const x of helperViews(f, s)) {
+      for (const el of $$(`[data-helper="${x.id}"]`)) {
+        const val = el.querySelector('[data-val]');
+        if (val) val.textContent = x.badge;
+        el.dataset.tip = x.tip;
+        el.classList.toggle('is-off', x.off);
+      }
+    }
+    const queue = $('[data-queue]');
+    if (queue) {
+      const html = f.over ? '' : queueHtml(f);
+      if (queue.innerHTML !== html) queue.innerHTML = html;
     }
 
     const items = f.items.join(',') + (f.over ? 'over' : '') + (f.blockNext ? 'b' : '');
@@ -164,7 +177,10 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
         if (line.kind === 'heal') pop('boss', `-${line.amount} ${scene.meter}`, 'hurt');
         if (line.kind === 'block') pop('player', 'Blocked', 'block');
         if (line.kind === 'item' && line.amount && line.source === 'energyDrink') pop('player', `+${line.amount}`, 'heal');
+        if (line.kind === 'recover' && line.amount) pop('player', `+${line.amount}`, 'heal');
+        if (line.kind === 'guard') pop('player', `-${line.amount}% next`, 'block');
         for (const el of $$(`[data-act-flash="${line.side}"]`)) {
+          if (line.side === 'note') continue;
           el.classList.remove('is-acting');
           void el.offsetWidth;
           el.classList.add('is-acting');
@@ -280,14 +296,23 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
   root.dataset.speed = speed;
   for (const b of $$('[data-act^="speed"]')) b.classList.toggle('is-on', b.dataset.act === `speed${speed}`);
   for (const b of $$('[data-act="continue"]')) b.disabled = true;
+  // Lines from before the first turn: a skill or hidden condition that changed the meter's size.
+  show(f.log.slice(), { quiet: true });
   drawSlow();
   drawFast();
 
-  return () => {
+  const stop = () => {
     running = false;
     cancelAnimationFrame(frame);
     stopHold();
     root.removeEventListener('click', onClick);
     document.removeEventListener('visibilitychange', onVisibility);
   };
+  // Draw everything again (after a part of the screen was rebuilt: the tray switcher).
+  stop.redraw = () => {
+    lastItems = '';
+    drawSlow();
+    drawFast();
+  };
+  return stop;
 }

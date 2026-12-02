@@ -11,13 +11,12 @@
 
 // The six attributes, in the order the watch shows them (two columns, as in the
 // sketch: Charisma | Knowledge, Experience | Discipline, Creativity | Adaptability).
-// "battle" says what each does in a fight until Version 1.6 rebuilds the fight
-// around skills (TEMPORARY: see ATTRIBUTE_BATTLE below).
+// In a fight each attribute powers some battle actions (data/actions.js, Version 1.6).
 export const ATTRIBUTES = [
   {
     key: 'charisma',
     label: 'Charisma',
-    tip: 'Communicating, persuading and working with others. People help people they like.',
+    tip: 'Communicating, persuading and working with others. Powers your Teammate and Present.',
   },
   {
     key: 'knowledge',
@@ -27,22 +26,22 @@ export const ATTRIBUTES = [
   {
     key: 'experience',
     label: 'Experience',
-    tip: 'What you have actually done: practice, real work, real problems. Everything your side does hits a little harder.',
+    tip: 'What you have actually done: practice, real work, real problems. Powers Debug in a challenge.',
   },
   {
     key: 'discipline',
     label: 'Discipline',
-    tip: 'Keeping focus, managing time, finishing what you start. You take a little less from every attack.',
+    tip: 'Keeping focus, managing time, finishing what you start. Powers Stay on Track: attacks cost you less.',
   },
   {
     key: 'creativity',
     label: 'Creativity',
-    tip: 'Original ideas and unusual solutions. Makes Show Portfolio stronger.',
+    tip: 'Original ideas and unusual solutions. Powers Pitch an Idea, and helps Show Portfolio.',
   },
   {
     key: 'adaptability',
     label: 'Adaptability',
-    tip: 'Handling the unexpected and recovering from mistakes. The other side attacks a little more slowly.',
+    tip: 'Handling the unexpected and recovering from mistakes. Powers Regroup: Energy back when you are low.',
   },
 ];
 
@@ -110,21 +109,6 @@ export const STARTING_STATS = {
 
 // Counters that don't start at 0 (the rest do).
 export const STARTING_COUNTERS = {};
-
-/*
-  TEMPORARY (until Version 1.6): what the three new attributes do in a fight, so
-  they matter before the fight is rebuilt around skills. Per point, with a cap.
-    experience    +1.5% to everything your side adds (cap +30%)
-    discipline    -1.5% Energy lost to every attack (cap -30%)
-    adaptability  the other side's bar fills 1.5% more slowly (cap 30%)
-  Knowledge, Creativity and Charisma work through skills (skills.js).
-  (Tried at 2% first: every build came out 5 to 10 points stronger than before 1.1.)
-*/
-export const ATTRIBUTE_BATTLE = {
-  experience: { pct: 1.5, cap: 30 },
-  discipline: { pct: 1.5, cap: 30 },
-  adaptability: { pct: 1.5, cap: 30 },
-};
 
 // Money is kept in small whole numbers; the screen shows each one as $100
 // ("$1.2K" on the watch). Changing this changes only what the screen says.

@@ -20,8 +20,8 @@ const NAMES = {
   play: 'play', fast: 'fast-forward', skip: 'skip-forward', warning: 'alert', trophy: 'trophy',
   heal: 'heart', stall: 'hourglass', flag: 'flag', done: 'circle-check', todo: 'circle', log: 'message-square',
 };
-// Skills and items use the Lucide name in their data entry.
-for (const a of [...data.skills, ...data.items]) NAMES[a.id] = a.icon;
+// Skills, items and battle actions (Version 1.6) use the Lucide name in their data entry.
+for (const a of [...data.skills, ...data.items, ...data.actions]) NAMES[a.id] = a.icon;
 
 export function ficon(name, size = '') {
   const lucide = NAMES[name];

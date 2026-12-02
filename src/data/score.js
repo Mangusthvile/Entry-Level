@@ -30,5 +30,6 @@ export const SCORE_LINES = [
   { id: 'financialMiss', label: 'Could not pay a bill', example: -5000 },
   { id: 'bossBeaten', label: 'Overcame a challenge', example: 25000 },
   { id: 'bossLost', label: 'Lost to a challenge', example: 0 },
+  { id: 'bossReward', label: 'Got a reward for a win', example: 0 },
   { id: 'gameCompleted', label: 'Beat all five', example: 50000 },
 ];

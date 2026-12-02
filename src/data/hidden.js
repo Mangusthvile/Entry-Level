@@ -17,6 +17,8 @@
     clears              how it goes away, in words
     stacks              true = it counts up (AI Dependency: one per AI shortcut)
     battle              what it does in a fight (engine/battle.js)
+    fightNote           the line the fight log writes the first time it costs you
+                        (Version 1.6). DRAFT wording.
 */
 
 export const HIDDEN_CONDITIONS = [
@@ -30,6 +32,7 @@ export const HIDDEN_CONDITIONS = [
     stacks: true,
     minShortcuts: 2,
     battle: { disablesSkill: 'aiLiteracy' },
+    fightNote: 'AI Dependency: you leaned on AI so often that you cannot explain your own code.',
   },
   {
     id: 'poorAcademicRecord',
@@ -39,6 +42,7 @@ export const HIDDEN_CONDITIONS = [
     consequence: 'The Job Hunt starts with a meter 30% longer.',
     clears: 'It does not clear.',
     battle: { kind: 'bossHealth', bossHealthPct: 30, bosses: ['jobHunt'] },
+    fightNote: 'Poor Academic Record: recruiters read your transcript. This hunt starts 30% longer.',
   },
   {
     id: 'outstandingDebt',
@@ -68,6 +72,7 @@ export const HIDDEN_CONDITIONS = [
     personality: true,
     clear: { requires: { discipline: 4 } },
     battle: { kind: 'attackGrows', attack: 'crunch', extraPerUse: 1 },
+    fightNote: 'Procrastination: you left it all to the last minute, so the Crunch grows faster.',
   },
   {
     id: 'socialIsolation',
@@ -79,6 +84,7 @@ export const HIDDEN_CONDITIONS = [
     personality: true,
     clear: { requires: { friends: 2 } },
     battle: { kind: 'passive', teammateDamagePct: -10 },
+    fightNote: 'Social Isolation: you kept to yourself in college, so your Teammate holds back a little (-10%).',
     blocksSkill: 'borrowMoney',
   },
   {

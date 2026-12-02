@@ -27,9 +27,9 @@ import { data } from '../data/index.js';
 import { createFight } from '../engine/battle.js';
 import { whyFor } from '../engine/why.js';
 import { runFight } from '../ui/fightController.js';
-import { skillViews, whoYouAre } from '../ui/fightParts.js';
-import { whyCardHtml } from '../ui/whyCard.js';
-import { fightLayout } from './fightBoard.js';
+import { actionViews, helperViews, whoYouAre } from '../ui/fightParts.js';
+import { whyCardHtml, whyInner } from '../ui/whyCard.js';
+import { fightLayout, trayMine, pick } from './fightBoard.js';
 import { dockWatch, renderWatch, setWatchVisible } from '../ui/watch.js';
 import { play } from '../ui/sound.js';
 
@@ -44,7 +44,8 @@ export const fightScreen = {
     const sc = data.scenes[f.boss.id];
     document.body.dataset.bg = f.boss.bg;
 
-    const view = { f, s, sc, you: whoYouAre(s), ladder, abilities: skillViews(f, s) };
+    const viewOf = () => ({ f, s, sc, you: whoYouAre(s), ladder, actions: actionViews(f, s), helpers: helperViews(f, s) });
+    const view = viewOf();
     root.innerHTML = fightLayout(view);
     const fightEl = root.querySelector('.fight');
 
@@ -74,15 +75,37 @@ export const fightScreen = {
         const list = typeof buttons === 'function' ? buttons(f) : buttons;
         if (!list) return done(null);
         setWatchVisible(false); // the watch floats above everything; the card covers the screen
-        root.insertAdjacentHTML('beforeend', whyCardHtml(whyFor(s, f), { buttons: list }));
+        const why = whyFor(s, f);
+        root.insertAdjacentHTML('beforeend', whyCardHtml(why, { buttons: list, layout: pick.why }));
         play('open');
         const card = root.querySelector('.why-backdrop');
         card.addEventListener('click', (e) => {
+          // The numbers in the card's corner switch its layout (Version 1.6, to compare).
+          const layout = e.target.closest('[data-why-layout]')?.dataset.whyLayout;
+          if (layout) {
+            pick.why = Number(layout);
+            const box = card.querySelector('.why');
+            box.className = `why why--${why.result} why--l${pick.why}`;
+            box.innerHTML = whyInner(why, { buttons: list, layout: pick.why });
+            return;
+          }
           const act = e.target.closest('[data-why-act]')?.dataset.whyAct;
           if (act) done(act);
         });
         card.querySelector('.btn--primary')?.focus();
       },
+    });
+
+    // The numbers at the top switch the tray's layout (Version 1.6, to compare).
+    fightEl.addEventListener('click', (e) => {
+      const n = e.target.closest('[data-tray]')?.dataset.tray;
+      if (!n) return;
+      pick.tray = Number(n);
+      for (const b of fightEl.querySelectorAll('[data-tray]')) b.classList.toggle('is-on', b.dataset.tray === n);
+      const tray = fightEl.querySelector('.fs-tray');
+      tray.className = `fs-tray fs-tray--${pick.tray}`;
+      tray.querySelector('.fs-mine').outerHTML = trayMine(viewOf());
+      stop.redraw();
     });
 
     return () => stop();

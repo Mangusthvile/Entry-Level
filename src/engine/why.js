@@ -7,8 +7,12 @@
       result, stars, seconds, energy, maxEnergy, bossHealthLeft,
       headline,                       the scene's win line, or 'Out of Energy at 64% Impression'
       meter, progress                 the meter's name and how full it got (0-100)
-      carried: { name, icon, amount, share, line, because } | null
-      dealt:   [{ id, name, icon, amount, share }]   most first (the bar chart)
+      carried: { name, icon, from, amount, share, line, because } | null
+      dealt:   [{ id, name, icon, from, amount, share }]   most first (the bar chart);
+               from names the skill behind the action ("Portfolio skill", "basic action")
+      saved:   [{ id, name, icon, from, amount, line }]   Energy your support actions kept
+      hidden:  [{ id, name, text }]   hidden conditions that cost you (named after the fact)
+      reward:  { lines: [text] } | null   what the win gives you
       hurt:    { name, amount, times, line, helps: [text] } | null
       taken:   [{ id, name, amount, share }]
       fact:    { text, source }
@@ -24,8 +28,9 @@
 */
 
 import { data, byId } from '../data/index.js';
-import { summary } from './battle.js';
+import { summary, fitOf, rewardFor } from './battle.js';
 import { valueOf } from './college.js';
+import { moneyText } from '../ui/format.js';
 
 const LABELS = Object.fromEntries(
   [...data.stats, data.maxEnergy, ...data.counters].map((x) => [x.key, x.short ?? x.label]),
@@ -53,13 +58,14 @@ function requirementHow(req) {
     .join(' and ');
 }
 
-// What you did in college that raised this stat or counter, most first:
-// "Personal Project x3, Hackathon x2". Empty if nothing did.
+// What you did in college and in the city that raised this stat or counter,
+// most first: "Personal Project x3, Hackathon x2". Empty if nothing did.
 function whereItCameFrom(s, key) {
   const counts = new Map();
-  for (const entry of s.college.log ?? []) {
+  for (const entry of [...(s.college.log ?? []), ...(s.career.log ?? [])]) {
     if ((entry.effect?.[key] ?? 0) <= 0) continue;
-    const name = entry.kind === 'event' ? `the "${entry.event.name}" event` : entry.act.name;
+    const name = entry.kind === 'event' ? `the "${entry.event.name}" event` : entry.act?.name;
+    if (!name) continue;
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   return [...counts]
@@ -69,25 +75,46 @@ function whereItCameFrom(s, key) {
     .join(', ');
 }
 
-function sourceInfo(id) {
-  const skill = data.skills.find((k) => k.id === id);
-  // A hit is named after the skill's action ("Write Code"), with the skill's icon.
-  if (skill) return { name: skill.battle.action.name, icon: id, skill };
+/*
+  Who is behind a row of the card (Version 1.6: every row is an action or an item):
+    { name, icon, from, action?, item?, skill? }
+  from: "Portfolio skill", "basic action" or "item".
+*/
+export function sourceInfo(id) {
+  const action = data.actions.find((a) => a.id === id);
+  if (action) {
+    const skill = action.skill ? byId(data.skills, action.skill) : null;
+    return { name: action.name, icon: action.id, from: skill ? `${skill.name} skill` : 'basic action', action, skill };
+  }
   const item = byId(data.items, id);
-  return { name: item.name, icon: id, item };
+  return { name: item.name, icon: item.id, from: 'item', item };
+}
+
+// "Portfolio strength (you had 6) and Creativity (you had 3), built with Personal Project x2"
+function powerLine(s, action) {
+  const keys = Object.keys(action.power.per ?? {});
+  const parts = keys.map((k) => `${label(k)} (you had ${valueOf(s, k)})`);
+  const from = whereItCameFrom(s, keys[0]);
+  return `It grows with ${parts.join(' and ')}${from ? `, built with ${from}` : ''}.`;
+}
+
+// "The Job Hunt counts presentation x1.5." or ''
+function fitLine(boss, action) {
+  const x = fitOf(boss, action);
+  if (x === 1) return '';
+  return ` ${boss.name} counts ${data.actionTypes[action.type]} work x${x}.`;
 }
 
 // The sentence under "What carried you".
-function carriedBecause(s, src) {
+function carriedBecause(s, boss, src) {
   if (src.item) return `${src.name} is an item from the shop. Items help, but they can't carry a career.`;
-  const k = src.skill;
-  const stat = k.battle.action.damage.stat;
-  const from = whereItCameFrom(s, stat);
-  const statLine = `It grows with ${label(stat)} (you had ${valueOf(s, stat)})${from ? `, built with ${from}` : ''}.`;
-  if (k.acquisition.start) return `${src.name} comes from ${k.name}, the skill everyone starts with. ${statLine}`;
-  const [key] = Object.keys(k.acquisition.requires ?? {});
+  const { action, skill } = src;
+  const grow = `${powerLine(s, action)}${fitLine(boss, action)}`;
+  if (!skill) return `${src.name} is a basic action everyone has. ${grow}`;
+  if (skill.acquisition.start) return `${src.name} comes from ${skill.name}, the skill everyone starts with. ${grow}`;
+  const [key] = Object.keys(skill.acquisition.requires ?? {});
   const earned = key ? whereItCameFrom(s, key) : '';
-  return `It comes from your ${k.name} skill, earned by ${k.acquisition.hint}${earned && key !== stat ? ` (${earned})` : ''}. ${statLine}`;
+  return `It comes from your ${skill.name} skill, earned by ${skill.acquisition.hint}${earned ? ` (${earned})` : ''}. ${grow}`;
 }
 
 // What would have softened this attack (or did). Returns a list of sentences.
@@ -141,6 +168,23 @@ function helpsAgainst(s, fight, attack) {
 }
 
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];
+const lower = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+
+// The reward for a win as short lines: "A signing bonus: Money +$300".
+function rewardLines(s, fight) {
+  const r = rewardFor(s, fight);
+  if (!r) return null;
+  const lines = [];
+  const bits = Object.entries(r.effect).map(([k, n]) => (k === 'money' ? `Money +${moneyText(n)}` : `${label(k)} +${n}`));
+  if (bits.length) lines.push({ icon: 'trophy', text: `${r.text}: ${bits.join(', ')}` });
+  for (const id of r.skills) {
+    const k = byId(data.skills, id);
+    lines.push({ icon: id, text: `New skill: ${k.name}. ${k.general[0]}` });
+  }
+  const changes = r.energyChanges.map((c) => `${c.name} ${c.pct > 0 ? '+' : ''}${c.pct}%`).join(', ');
+  lines.push({ icon: 'energy', text: `Energy back: ${r.energyPct}% of your max${changes ? ` (${changes})` : ''}` });
+  return { lines };
+}
 
 export function whyFor(s, fight, { rng = Math.random } = {}) {
   const sum = summary(fight);
@@ -169,7 +213,7 @@ export function whyFor(s, fight, { rng = Math.random } = {}) {
     carried = {
       ...top,
       line: `${top.name}: +${top.amount} ${meter}, ${top.share}% of your progress.`,
-      because: carriedBecause(s, top),
+      because: carriedBecause(s, boss, top),
     };
   }
 
@@ -185,6 +229,22 @@ export function whyFor(s, fight, { rng = Math.random } = {}) {
       helps: helpsAgainst(s, fight, attack),
     };
   }
+
+  // Energy your support actions kept (Stay on Track) or won back (Regroup).
+  const saved = sum.saved.map((d) => {
+    const src = sourceInfo(d.id);
+    const verb = src.action.kind === 'guard' ? 'kept' : 'won back';
+    return { ...d, ...src, line: `${src.name} ${verb} ${d.amount} Energy (${src.from}, grows with ${Object.keys(src.action.power.per).map(label).join(' and ')}).` };
+  });
+
+  // Hidden conditions are named here, after the fact (ROADMAP.md section 4, point 3).
+  const hidden = sum.noted.map((id) => {
+    const def = byId(data.hiddenConditions, id);
+    return { id, name: def.name, text: `${def.consequence} ${def.clears.startsWith('It does not') ? '' : `It clears by ${lower(def.clears.replace(/\.$/, ''))}.`}`.trim() };
+  });
+
+  // What a win gives you (applied by career.finishFight).
+  const reward = rewardLines(s, fight);
 
   const factId = pick(boss.facts, rng);
   const fact = byId(data.facts, factId);
@@ -209,6 +269,9 @@ export function whyFor(s, fight, { rng = Math.random } = {}) {
     dealt,
     hurt,
     taken,
+    saved,
+    hidden,
+    reward,
     fact: { text: fact.text, source },
     advice:
       sum.result === 'won' ? '' : data.defeatEndings.find((e) => e.boss === boss.id)?.advice ?? '',

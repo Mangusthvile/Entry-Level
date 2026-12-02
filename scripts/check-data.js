@@ -452,9 +452,13 @@ check('Every id is unique within its list', [
     if (k.loss !== null && !(k.loss?.text && k.loss?.note)) p.push(`${at}: loss must be null or have text and note`);
     // A skill has to do something: in a fight (battle), outside one (effect), or on college rolls (college: true).
     if (!k.battle && !k.effect && !k.college) p.push(`${at}: does nothing (no battle, no effect and no college: true)`);
-    const d = k.battle?.action?.damage;
-    if (d && !requireKeys.has(d.stat)) p.push(`${at}: damage stat "${d.stat}" isn't a stat or counter`);
-    for (const key of Object.keys(d?.plus ?? {})) if (!statKeys.has(key)) p.push(`${at}: damage plus "${key}" isn't a stat`);
+    for (const id of k.battle?.actions ?? []) {
+      const act = data.actions.find((x) => x.id === id);
+      if (!act) p.push(`${at}: battle action "${id}" doesn't exist (data/actions.js)`);
+      else if (act.skill !== k.id) p.push(`${at}: battle action "${id}" says it comes from "${act.skill}"`);
+    }
+    const target = k.battle?.effect?.action;
+    if (target && !data.actions.some((x) => x.id === target)) p.push(`${at}: effect.action "${target}" isn't a battle action`);
     for (const b of k.battle?.effect?.bosses ?? []) if (!bossIds.has(b)) p.push(`${at}: boss "${b}" doesn't exist`);
     for (const x of k.effect?.college?.twice ?? []) {
       const hit = data.activities.filter((act) => act.difficulty && (x === act.id || (x.startsWith('cat:') && act.cat === x.slice(4)) || (x.startsWith('classes:') && act.cat === 'classes' && act.difficulty === x.slice(8))));
@@ -472,6 +476,28 @@ check('Every id is unique within its list', [
     for (const id of Object.keys(h.clear?.did ?? {})) if (!didKeys.has(id)) p.push(`hidden ${h.id}: clear did "${id}" isn't known`);
     if (h.blocksSkill && !skillIds.has(h.blocksSkill)) p.push(`hidden ${h.id}: blocksSkill "${h.blocksSkill}" doesn't exist`);
     if (h.battle?.kind === 'attackGrows' && !data.bosses.some((b) => b.attacks.some((x) => x.id === h.battle.attack))) p.push(`hidden ${h.id}: attack "${h.battle.attack}" doesn't exist`);
+    // Version 1.6: a condition that does something in a fight says so in the log the first time.
+    if (h.battle && !h.fightNote) p.push(`hidden ${h.id}: has a battle effect but no fightNote for the log`);
+    if (h.fightNote && !h.fightNote.startsWith(`${h.name}: `)) p.push(`hidden ${h.id}: fightNote should start with "${h.name}: "`);
+  }
+  // Battle actions (Version 1.6).
+  const actionIds = new Set(data.actions.map((x) => x.id));
+  for (const x of data.actions) {
+    const at = `action ${x.id}`;
+    for (const field of ['name', 'icon', 'kind', 'type', 'power', 'text']) if (x[field] === undefined) p.push(`${at}: no ${field}`);
+    if (x.skill !== null && !skillIds.has(x.skill)) p.push(`${at}: skill "${x.skill}" doesn't exist`);
+    if (x.skill && !byId(data.skills, x.skill).battle?.actions?.includes(x.id)) p.push(`${at}: its skill ${x.skill} doesn't list it in battle.actions`);
+    if (!['attack', 'ally', 'guard', 'recover'].includes(x.kind)) p.push(`${at}: kind "${x.kind}" unknown`);
+    if (!(x.type in data.actionTypes)) p.push(`${at}: type "${x.type}" isn't in ACTION_TYPES`);
+    p.push(...badKeys(x.power.per, requireKeys, `${at} power`));
+    if (x.kind !== 'ally' && !(x.every >= 1)) p.push(`${at}: every must be 1 or more`);
+    if ((x.kind === 'guard' || x.kind === 'recover') && !x.when) p.push(`${at}: a support action needs a "when"`);
+  }
+  if (!data.actions.some((x) => x.kind === 'attack' && x.every === 1)) p.push('actions: something must be ready every turn (Write Code)');
+  if (data.actions.length > 8) p.push(`actions: ${data.actions.length}; the tray has room for 8`);
+  for (const it of data.items.filter((i) => i.fight)) {
+    if (it.kind !== 'equipment') p.push(`item ${it.id}: only equipment has a fight effect`);
+    for (const id of it.fight.actions) if (!actionIds.has(id)) p.push(`item ${it.id}: fight action "${id}" doesn't exist`);
   }
   for (const ev of [...data.collegeEvents, ...data.activityEvents, ...data.careerEvents]) {
     for (const c of ev.choices) {
@@ -640,7 +666,8 @@ check('Every id is unique within its list', [
   battle.runToEnd(fight);
   let out = career.finishFight(s, fight);
   const repaid = (o) => o.news.find((n) => n.kind === 'repaid');
-  expect('The loan comes out at the start of the next round, after the paycheck', `${repaid(out).paid},${s.debt},${s.stats.money}`, `4,0,${career.paycheckAmount(s)}`);
+  // Money now: the Job Hunt's signing bonus (the win's reward) + the paycheck - the loan.
+  expect('The loan comes out at the start of the next round, after the paycheck', `${repaid(out).paid},${s.debt},${s.stats.money}`, `4,0,${career.paycheckAmount(s) + out.reward.gained.money}`);
   expect('Debt cleared', skills.hasHidden(s, 'outstandingDebt'), false);
   expect('Still friends', skills.hasSkill(s, 'borrowMoney'), true);
   expect('A new Round: can borrow again', career.borrowStatus(s).ok, true);
@@ -673,13 +700,13 @@ check('Every id is unique within its list', [
   expect('Two Coffees: one new kind of item', JSON.stringify(s.unreadItems), '["coffee"]');
   s = grad({});
   s.skills.push('academicHonors');
-  expect('Job Hunt with Academic Honors', battle.createFight(s, 'jobHunt').foe.health, 765);
+  expect('Job Hunt with Academic Honors', battle.createFight(s, 'jobHunt').foe.health, 842); // 935 x 0.9 = 841.5
 
   // A weak portfolio never replaces a stronger Write Code.
   s = grad({ knowledge: 10, projects: 1 });
   fight = battle.createFight(s, 'legacyCodebase');
   fight.player.actions = 2;
-  expect('Third action with a weak Portfolio is still Write Code', battle.previewPlayerHit(fight).skill.id, 'programming');
+  expect('Third turn with a weak Portfolio is still Write Code', battle.nextAttack(fight).action.id, 'writeCode');
   check('Skill rules: gaining, losing, regaining, hidden conditions, once per Round, and each skill effect', p);
 }
 
@@ -691,7 +718,13 @@ check('Every id is unique within its list', [
   for (const b of data.bosses) {
     if (!(b.health > 0)) p.push(`${b.id}: health must be above 0`);
     if (b.attacks.length !== 2) p.push(`${b.id}: expected 2 attacks`);
-    if (!skillIds.has(b.weakTo.skill) || !byId(data.skills, b.weakTo.skill).battle?.action) p.push(`${b.id}: weak to "${b.weakTo.skill}", which isn't a skill with a battle action`);
+    for (const [type, x] of Object.entries(b.fits ?? {})) {
+      if (!(type in data.actionTypes)) p.push(`${b.id}: fits "${type}", which isn't an action type`);
+      if (!(x > 0)) p.push(`${b.id}: fits ${type} must be above 0`);
+    }
+    if (!Object.values(b.fits ?? {}).some((x) => x > 1)) p.push(`${b.id}: counts nothing extra (fits)`);
+    if (b.reward) p.push(...badKeys(b.reward.effect, new Set([...statKeys, ...requireKeys]), `${b.id} reward`));
+    if (b.reward && !b.reward.text) p.push(`${b.id}: reward has no text`);
     for (const a of b.attacks) {
       if (a.halvedIf?.skill && !skillIds.has(a.halvedIf.skill)) p.push(`${b.id}/${a.id}: halvedIf skill unknown`);
       p.push(...badKeys(a.halvedIf?.min, requireKeys, `${b.id}/${a.id} halvedIf`));
@@ -707,7 +740,7 @@ check('Every id is unique within its list', [
     }
     useFacts(b.facts, `boss ${b.number}: ${b.name}`, p);
   }
-  check('Bosses: 4 shared + 2 finals, attacks and weaknesses point at real skills, each has a scene', p);
+  check('Bosses: 4 shared + 2 finals, attacks, fits and rewards point at real things, each has a scene', p);
 
   console.log('      Starting numbers (balance in Stage 7):');
   for (const b of data.bosses) {
@@ -805,7 +838,7 @@ check('Every id is unique within its list', [
   const money = s.stats.money;
   const out = career.finishFight(s, fight);
   expect('The Job Hunt is beaten: hired', career.employed(s), true);
-  expect('Round 2 starts with a paycheck', `${s.career.round.number},${s.stats.money - money}`, `2,${career.paycheckAmount(s)}`);
+  expect('Round 2 starts with a paycheck (after the signing bonus)', `${s.career.round.number},${s.stats.money - money}`, `2,${career.paycheckAmount(s) + out.reward.gained.money}`);
   expect('The bank says so', out.news.some((n) => n.kind === 'paycheck'), true);
   expect('The keyboard is still yours', career.owns(s, 'mechanicalKeyboard'), true);
   expect('Resume help only before the job', career.placeActivities(s, 'careerCenter').some((a) => a.id === 'resume'), false);
@@ -1898,18 +1931,18 @@ check('Every id is unique within its list', [
     return s;
   };
   const always = (n) => () => n; // loaded "dice" for the boss's attack pick
-  const playerLines = (f) => f.log.filter((l) => l.side === 'player');
+  const playerLines = (f) => f.log.filter((l) => l.side === 'player' && l.kind === 'hit');
 
   // Write Code: 3 + 1.2 x Knowledge. Knowledge 5 = 9.
   let f = battle.createFight(hero({ knowledge: 5 }), 'jobHunt');
-  expect('Write Code at Knowledge 5', battle.previewPlayerHit(f).damage, 9);
+  expect('Write Code at Knowledge 5', battle.nextAttack(f).damage, 9);
 
   // Show Portfolio on the 3rd action: (4 + 1.6 x 4) x 1.5 weak spot = 15.6 -> 16.
   f = battle.createFight(hero({ knowledge: 5, projects: 4 }), 'jobHunt');
   battle.advance(f, 6);
   const pl = playerLines(f);
-  expect('Actions 1 and 2 are Write Code', `${pl[0]?.source},${pl[1]?.source}`, 'programming,programming');
-  expect('Action 3 is Show Portfolio', pl[2]?.source, 'portfolio');
+  expect('Turns 1 and 2 are Write Code', `${pl[0]?.source},${pl[1]?.source}`, 'writeCode,writeCode');
+  expect('Turn 3 is Show Portfolio', pl[2]?.source, 'showPortfolio');
   expect('Show Portfolio at Projects 4 on The Job Hunt', pl[2]?.amount, 16);
 
   // Real Experience: 9 x 1.15 x 2 = 20.7 -> 21 first, then 9 x 1.15 = 10.35 -> 10.
@@ -1925,44 +1958,91 @@ check('Every id is unique within its list', [
 
   // Boss health: Referral -25%, a Poor Academic Record (graduated with a GPA under 2.5) +30%,
   // both add up to +5%. Academic Honors (3.5 or more) -10%.
-  expect('Job Hunt base health', battle.createFight(hero(), 'jobHunt').foe.health, 850);
-  expect('Job Hunt with Referral', battle.createFight(hero({ charisma: 6 }), 'jobHunt').foe.health, 638);
-  expect('Job Hunt with a Poor Academic Record (GPA 2.2)', battle.createFight(hero({ gpa: 2.2 }), 'jobHunt').foe.health, 1105);
-  expect('Job Hunt with both', battle.createFight(hero({ charisma: 6, gpa: 2.2 }), 'jobHunt').foe.health, 893);
-  expect('Job Hunt with an ordinary record (GPA 3.0)', battle.createFight(hero({ gpa: 3 }), 'jobHunt').foe.health, 850);
-  expect('Job Hunt with Academic Honors (GPA 3.6)', battle.createFight(hero({ gpa: 3.6 }), 'jobHunt').foe.health, 765);
+  expect('Job Hunt base health', battle.createFight(hero(), 'jobHunt').foe.health, 935);
+  expect('Job Hunt with Referral', battle.createFight(hero({ charisma: 6 }), 'jobHunt').foe.health, 701); // 935 x 0.75 = 701.25
+  expect('Job Hunt with a Poor Academic Record (GPA 2.2)', battle.createFight(hero({ gpa: 2.2 }), 'jobHunt').foe.health, 1216); // x1.3 = 1215.5
+  expect('Job Hunt with both', battle.createFight(hero({ charisma: 6, gpa: 2.2 }), 'jobHunt').foe.health, 982); // x1.05 = 981.75
+  expect('Job Hunt with an ordinary record (GPA 3.0)', battle.createFight(hero({ gpa: 3 }), 'jobHunt').foe.health, 935);
+  expect('Job Hunt with Academic Honors (GPA 3.6)', battle.createFight(hero({ gpa: 3.6 }), 'jobHunt').foe.health, 842);
   expect('A Poor Academic Record does not touch boss 2', battle.createFight(hero({ gpa: 2.2 }), 'techInterview').foe.health, battle.createFight(hero(), 'techInterview').foe.health);
-  expect('Referral does not touch boss 3', battle.createFight(hero({ charisma: 6 }), 'legacyCodebase').foe.health, 1060);
+  expect('Referral does not touch boss 3', battle.createFight(hero({ charisma: 6 }), 'legacyCodebase').foe.health, 1170);
 
-  // The new attributes in a fight (TEMPORARY until 1.6). Show Portfolio adds 0.5 x Creativity:
-  // (4 + 1.6 x 4 + 0.5 x 4) x 1.5 = 18.6 -> 19.
+  // Version 1.6: every attribute powers a battle action (data/actions.js).
+  // Show Portfolio adds 0.5 x Creativity: (4 + 1.6 x 4 + 0.5 x 4) x 1.5 = 18.6 -> 19.
   f = battle.createFight(hero({ knowledge: 5, projects: 4, creativity: 4 }), 'jobHunt');
   battle.advance(f, 6.01);
   expect('Show Portfolio with Creativity 4', playerLines(f)[2]?.amount, 19);
-  // Experience +1.5% a point: Write Code at Knowledge 10 (15) x 1.15 = 17.25 -> 17.
-  expect('Write Code with Experience 10', battle.previewPlayerHit(battle.createFight(hero({ knowledge: 10, experience: 10 }), 'jobHunt')).damage, 17);
-  // Discipline -1.5% a point: Entry Level 8 x 0.85 = 6.8 -> 7; capped at 30%: 8 x 0.7 = 5.6 -> 6.
-  const entry = byId(data.bosses, 'jobHunt').attacks[1];
-  expect('Entry Level with Discipline 10', battle.previewBossHit(battle.createFight(hero({ discipline: 10 }), 'jobHunt'), entry).damage, 7);
-  expect('Discipline caps at 30%', battle.previewBossHit(battle.createFight(hero({ discipline: 40 }), 'jobHunt'), entry).damage, 6);
-  // Adaptability +1.5% a point on the other side's interval: 4.0 s x 1.15 = 4.6 s.
-  expect('Boss interval with Adaptability 10', battle.createFight(hero({ adaptability: 10 }), 'jobHunt').foe.interval, data.fight.bossInterval * 1.15);
+  // Experience no longer adds to everything: Write Code at Knowledge 10 = 15.
+  expect('Write Code with Experience 10 (no bonus any more)', battle.nextAttack(battle.createFight(hero({ knowledge: 10, experience: 10 }), 'jobHunt')).damage, 15);
+  // Debug: 2 + 1.4 x Experience 5 = 9, x1.5 at The Legacy Codebase = 13.5 -> 14.
+  // First ready on turn 2, then every 2nd turn; Write Code (3 x 1.25 = 4) in between.
+  f = battle.createFight(hero({ knowledge: 0, experience: 5, maxEnergy: 999 }), 'legacyCodebase');
+  battle.advance(f, 8);
+  expect('Debug on turns 2 and 4', playerLines(f).map((l) => `${l.source} ${l.amount}`).join(', '), 'writeCode 4, debug 14, writeCode 4, debug 14');
+  // How a boss counts a type: Show Portfolio x0.5 at The Production Outage: 10.4 x 0.5 = 5.2 -> 5.
+  expect('Show Portfolio at the Outage', battle.previewAction(battle.createFight(hero({ projects: 4 }), 'productionOutage'), 'showPortfolio').damage, 5);
+  // Pitch an Idea: 2 + 1.4 x Creativity 5 + 0.4 x Charisma 5 = 11, x1.5 at The Pitch Meeting = 16.5 -> 17.
+  expect('Pitch an Idea at The Pitch Meeting', battle.previewAction(battle.createFight(hero({ creativity: 5, charisma: 5 }), 'pitchMeeting'), 'pitchIdea').damage, 17);
+  // The engine picks what fits: with Creativity 8, Pitch an Idea (2 + 11.2 = 13.2, x1.5 = 19.8 -> 20)
+  // beats Write Code at Knowledge 5 (9 x 0.75 = 6.75 -> 7) on turn 3 of The Pitch Meeting.
+  f = battle.createFight(hero({ knowledge: 5, creativity: 8, maxEnergy: 999 }), 'pitchMeeting');
+  battle.advance(f, 6);
+  expect('Turn 3 at The Pitch Meeting is Pitch an Idea', `${playerLines(f)[2]?.source} ${playerLines(f)[2]?.amount}`, 'pitchIdea 20');
+  // ...and passes it over where it counts less and Write Code adds more (Legacy Codebase: x1, Write Code 9 x 1.25 = 11).
+  f = battle.createFight(hero({ knowledge: 5, creativity: 3, maxEnergy: 999 }), 'legacyCodebase');
+  battle.advance(f, 6);
+  expect('Turn 3 at The Legacy Codebase stays Write Code', playerLines(f)[2]?.source, 'writeCode');
+  // Stay on Track: 3% x Discipline 5 = 15%. Entry Level (8) x 0.85 = 6.8 -> 7, so it kept 1.
+  // Used on turn 1 (the boss is charging), free: Write Code still happens.
+  f = battle.createFight(hero({ discipline: 5 }), 'jobHunt', { rng: always(0.99) });
+  battle.advance(f, 4);
+  expect('Stay on Track on turn 1, then Write Code', f.log.filter((l) => l.side === 'player').map((l) => l.kind).join(','), 'guard,hit,hit');
+  expect('Entry Level after Stay on Track', f.log.find((l) => l.source === 'entryLevel')?.amount, 7);
+  expect('What Stay on Track kept', f.saved.stayOnTrack, 1);
+  expect('Stay on Track caps at 40%', battle.previewAction(battle.createFight(hero({ discipline: 40 }), 'jobHunt'), 'stayOnTrack').amount, 40);
+  // Noise-Cancelling Headphones (equipment): Stay on Track x1.25: 15 x 1.25 = 18.75 -> 19.
+  expect('Stay on Track with the Headphones', battle.previewAction(battle.createFight(hero({ discipline: 5 }, null, ['headphones']), 'jobHunt'), 'stayOnTrack').amount, 19);
+  // At Discipline 0 it would take 0% off, so it is never used.
+  f = battle.createFight(hero({ discipline: 0, maxEnergy: 999 }), 'jobHunt');
+  battle.advance(f, 20);
+  expect('No Stay on Track at Discipline 0', f.log.some((l) => l.kind === 'guard'), false);
+  // Mechanical Keyboard: Write Code x1.1: 9 x 1.1 = 9.9 -> 10.
+  expect('Write Code with the Mechanical Keyboard', battle.nextAttack(battle.createFight(hero({ knowledge: 5 }, null, ['mechanicalKeyboard']), 'jobHunt')).damage, 10);
+  // Regroup: 1.2 x Adaptability 4 = 4.8 -> 5 Energy, only under 40% Energy (20 of 60 is 33%).
+  f = battle.createFight(hero({ adaptability: 4 }), 'deadline', { rng: always(0.99) });
+  f.player.energy = 20;
+  battle.advance(f, 2);
+  expect('Regroup under 40% Energy', `${f.log.find((l) => l.kind === 'recover')?.amount},${f.player.energy}`, '5,25');
+  f = battle.createFight(hero({ adaptability: 4 }), 'deadline', { rng: always(0.99) });
+  battle.advance(f, 2);
+  expect('No Regroup at full Energy', f.log.some((l) => l.kind === 'recover'), false);
+  // Present (Public Speaking): 3 + 1.2 x Charisma 5 = 9, x1.5 at The Job Hunt = 13.5 -> 14.
+  let ps = hero({ charisma: 5 });
+  ps.skills.push('publicSpeaking');
+  expect('Present at The Job Hunt', battle.previewAction(battle.createFight(ps, 'jobHunt'), 'present').damage, 14);
+  // Game Design: Pitch an Idea +30%: 2 + 1.4 x 5 = 9, x1.3 = 11.7 -> 12 (The Job Hunt counts creative x1).
+  ps = hero({ creativity: 5 });
+  ps.skills.push('gameDesign');
+  expect('Pitch an Idea with Game Design', battle.previewAction(battle.createFight(ps, 'jobHunt'), 'pitchIdea').damage, 12);
+  // Only the actions you have: no Portfolio skill, no Show Portfolio; at most 8.
+  expect('Actions without skills', battle.createFight(hero(), 'jobHunt').actions.map((a) => a.id).join(','), 'writeCode,debug,pitchIdea,stayOnTrack,regroup');
 
   // AI Literacy: +2 on every action per AI use. One shortcut earns it and nothing bad happens.
   f = battle.createFight(hero({ knowledge: 5, aiShortcuts: 1 }), 'techInterview', { rng: always(0.99) });
-  expect('Write Code with AI Literacy, weak spot', battle.previewPlayerHit(f).damage, 14); // (9 + 2) x 1.25 = 13.75
+  expect('Write Code with AI Literacy, technical x1.25', battle.nextAttack(f).damage, 14); // (9 + 2) x 1.25 = 13.75
   battle.advance(f, 4);
   expect('Explain Your Code with 1 AI shortcut (no dependency)', f.log.find((l) => l.source === 'explainYourCode' && l.kind === 'hit')?.amount, 6);
   expect('AI Literacy stays on without AI Dependency', f.aiActive, true);
   // AI Dependency (hidden, from 2 shortcuts): Explain Your Code is 6 + 4 per shortcut, then AI Literacy is off. The boss acts at 4 s.
   f = battle.createFight(hero({ knowledge: 5, aiShortcuts: 2 }), 'techInterview', { rng: always(0.99) });
-  expect('Write Code with AI Literacy (2 shortcuts), weak spot', battle.previewPlayerHit(f).damage, 16); // (9 + 4) x 1.25 = 16.25
+  expect('Write Code with AI Literacy (2 shortcuts), technical x1.25', battle.nextAttack(f).damage, 16); // (9 + 4) x 1.25 = 16.25
   battle.advance(f, 4);
   const explain = f.log.find((l) => l.source === 'explainYourCode' && l.kind === 'hit');
-  expect('Explain Your Code with 2 AI shortcuts', explain?.amount, 14);
+  expect('Explain Your Code with 2 AI shortcuts', explain?.amount, 14); // 6 + 4 x 2
+  expect('The log names AI Dependency (hidden) the first time it costs you', f.log.some((l) => l.kind === 'hidden' && l.source === 'aiDependency'), true);
   if (!explain?.text.includes('your 2 AI shortcuts made it worse')) p.push('Explain Your Code log line should name the AI shortcuts');
   expect('AI Literacy is off after Explain Your Code', f.aiActive, false);
-  expect('Write Code after AI Literacy is off', battle.previewPlayerHit(f).damage, 11); // 9 x 1.25 = 11.25
+  expect('Write Code after AI Literacy is off', battle.nextAttack(f).damage, 11); // 9 x 1.25 = 11.25
 
   // Fundamentals: Whiteboard 9 x 0.75 = 6.75 -> 7. Halving: Entry Level 8 / 2 = 4.
   // (Fundamentals comes from five passed classes.)
@@ -1973,12 +2053,15 @@ check('Every id is unique within its list', [
   f = battle.createFight(hero({ internships: 1 }), 'jobHunt');
   expect('Entry Level halved by Real Experience', battle.previewBossHit(f, f.boss.attacks[1]).damage, 4);
 
-  // Crunch grows +1 each use: 7, 8, 9. Time Management (ISTJ, also Discipline 2:
-  // -3%) takes 25% less: 5, 6, 7. Procrastination (INTP) makes it grow +2: 7, 9, 11.
-  for (const [type, want] of [[null, '7,8,9'], ['ISTJ', '5,6,7'], ['INTP', '7,9,11']]) {
+  // Crunch grows +1 each use: 7, 8, 9 (hits at 4, 8 and 12 s). No Discipline, no Stay on Track.
+  // Time Management (ISTJ: 25% less; Discipline 2, so Stay on Track 6% on turns 1 and 5,
+  // softening the 1st and 3rd): 7 x 0.75 x 0.94 = 4.9 -> 5, 8 x 0.75 = 6, 9 x 0.75 x 0.94 = 6.3 -> 6.
+  // Procrastination (INTP) makes it grow +2: 7, 9, 11.
+  for (const [type, want] of [[null, '7,8,9'], ['ISTJ', '5,6,6'], ['INTP', '7,9,11']]) {
     f = battle.createFight(hero({ maxEnergy: 999, adaptability: 0 }, type), 'deadline', { rng: always(0) });
     battle.advance(f, 12);
-    expect(`Crunch x3 as ${type ?? 'no personality'}`, f.log.filter((l) => l.source === 'crunch').map((l) => l.amount).join(','), want);
+    expect(`Crunch x3 as ${type ?? 'no personality'}`, f.log.filter((l) => l.source === 'crunch' && l.kind === 'hit').map((l) => l.amount).join(','), want);
+    if (type === 'INTP') expect('The log names Procrastination (hidden) once', f.log.filter((l) => l.source === 'procrastination').length, 1);
   }
 
   // Teammate: first hit at 3.2 s. Clubs 2, Charisma 0: 2 damage. Active Listening
@@ -1990,21 +2073,23 @@ check('Every id is unique within its list', [
   expect('Teammate first hit time', mate?.t, 3.2);
   expect('Teammate damage at Charisma 0', mate?.amount, 2);
   f = battle.createFight(hero({ clubs: 2, charisma: 5 }, 'INFJ'), 'jobHunt');
-  expect('Teammate with Active Listening at Charisma 5', battle.previewTeammateHit(f).damage, 8);
+  expect('Teammate with Active Listening at Charisma 5', battle.previewAction(f, 'teammate').damage, 8);
   f = battle.createFight(hero({ clubs: 2, charisma: 5 }, 'INTJ'), 'jobHunt');
-  expect('Teammate with Social Isolation at Charisma 5', battle.previewTeammateHit(f).damage, 5);
+  expect('Teammate with Social Isolation at Charisma 5', battle.previewAction(f, 'teammate').damage, 5);
+  battle.advance(f, 3.2);
+  expect('The log names Social Isolation (hidden)', f.log.some((l) => l.kind === 'hidden' && l.source === 'socialIsolation'), true);
   f = battle.createFight(hero({ clubs: 2, charisma: 5, friends: 2 }, 'INTJ'), 'jobHunt');
-  expect('...gone after two friends', battle.previewTeammateHit(f).damage, 6);
+  expect('...gone after two friends', battle.previewAction(f, 'teammate').damage, 6);
 
   // Strategic Thinking (INTJ): +8% in the Technical Interview, not at the Job Hunt.
   // Write Code at Knowledge 5: 3 + 6 = 9, x1.25 weak spot x1.08 = 12.15 -> 12.
-  expect('Strategic Thinking in the Technical Interview', battle.previewPlayerHit(battle.createFight(hero({ knowledge: 5 }, 'INTJ'), 'techInterview')).damage, 12);
-  expect('...without it', battle.previewPlayerHit(battle.createFight(hero({ knowledge: 5 }), 'techInterview')).damage, 11);
-  // Composure (ESTP, Experience 1: +1.5%): +20% only under 30% Energy. Write Code at Knowledge 5 = 9.
+  expect('Strategic Thinking in the Technical Interview', battle.nextAttack(battle.createFight(hero({ knowledge: 5 }, 'INTJ'), 'techInterview')).damage, 12);
+  expect('...without it', battle.nextAttack(battle.createFight(hero({ knowledge: 5 }), 'techInterview')).damage, 11);
+  // Composure (ESTP): +20% only under 30% Energy. Write Code at Knowledge 5 = 9.
   f = battle.createFight(hero({ knowledge: 5, experience: 0, maxEnergy: 100 }, 'ESTP'), 'deadline');
-  expect('Composure at full Energy', battle.previewPlayerHit(f).damage, 9);
+  expect('Composure at full Energy', battle.nextAttack(f).damage, 9);
   f.player.energy = 20;
-  expect('Composure under 30% Energy', battle.previewPlayerHit(f).damage, 11); // 10.8
+  expect('Composure under 30% Energy', battle.nextAttack(f).damage, 11); // 10.8
 
   // Items.
   f = battle.createFight(hero({ maxEnergy: 999 }, 'ISFP', ['coffee']), 'jobHunt');
@@ -2017,7 +2102,7 @@ check('Every id is unique within its list', [
   expect('Mentor Call blocks the first attack', f.player.energy, f.player.maxEnergy);
   f = battle.createFight(hero({}, 'ISFP', ['rubberDuck']), 'jobHunt');
   battle.useItem(f, 'rubberDuck');
-  expect('Rubber Duck: 40 damage', f.foe.health, 810);
+  expect('Rubber Duck: 40 damage', f.foe.health, 895);
   expect('Used items are gone', f.items.length, 0);
   f = battle.createFight(hero({}, 'ISFP', ['energyDrink']), 'jobHunt');
   f.player.energy = f.player.maxEnergy - 4;
@@ -2047,7 +2132,14 @@ check('Every id is unique within its list', [
   const money = s.stats.money;
   career.finishFight(s, f);
   expect('After a win: Energy', s.stats.energy, Math.min(60, energyLeft + 24));
-  expect('After a win: the next round starts with a paycheck', s.stats.money, money + career.paycheckAmount(s));
+  expect('After a win: the signing bonus, then the next round starts with a paycheck', s.stats.money, money + byId(data.bosses, 'jobHunt').reward.effect.money + career.paycheckAmount(s));
+  // The Technical Interview's reward: Knowledge +1 (the reward is what bosses.js says).
+  const rs = hero({ knowledge: 30, maxEnergy: 999 });
+  rs.career.bossIndex = 1;
+  f = battle.createFight(rs, 'techInterview', { rng: always(0) });
+  battle.runToEnd(f);
+  const out = career.finishFight(rs, f);
+  expect('Reward: Knowledge +1', `${rs.stats.knowledge - 30},${out.reward?.gained.knowledge}`, '1,1');
   expect('After a win: next boss', career.currentBoss(s), 'techInterview');
 
   // Endings by total stars.
@@ -2066,7 +2158,7 @@ check('Every id is unique within its list', [
     const h = hero(
       { knowledge: r(12), projects: r(10), charisma: r(10), gpa: [2, 2.2, 2.5, 3, 3.5, 4][r(5)], classesPassed: r(10), friends: r(2), experience: r(8), discipline: r(8), creativity: r(8), adaptability: r(8), maxEnergy: 50 + r(40), clubs: r(3), internships: r(1), users: r(2), aiShortcuts: r(4) },
       data.personalityTypes[n % 16].code,
-      ['coffee', 'rubberDuck', 'mentorCall'].slice(0, r(3)),
+      [...['coffee', 'rubberDuck', 'mentorCall'].slice(0, r(3)), ...['mechanicalKeyboard', 'headphones', 'drawingTablet'].slice(0, r(3))],
     );
     const fight = battle.createFight(h, bossIds[n % bossIds.length], { rng });
     if (fight.items.length && rng() < 0.5) battle.useItem(fight, fight.items[0]);
@@ -2077,8 +2169,15 @@ check('Every id is unique within its list', [
     if (fight.foe.health > fight.foe.maxHealth) p.push(`random fight ${n}: boss healed past max`);
     if (fight.log.some((l) => !l.text || l.text.includes('undefined') || l.text.includes('NaN'))) p.push(`random fight ${n}: a log line is broken`);
     // The "why" card (Stage 5) must have a sentence for every fight.
-    const why = JSON.stringify(whyFor(h, fight, { rng }));
+    const w = whyFor(h, fight, { rng });
+    const why = JSON.stringify(w);
     if (why.includes('undefined') || why.includes('NaN')) p.push(`random fight ${n}: the "why" card has a broken sentence`);
+    if (w.dealt.some((d) => !d.from)) p.push(`random fight ${n}: a "why" card row doesn't name the skill behind it`);
+    if (fight.result === 'won' && !w.reward?.lines.length) p.push(`random fight ${n}: a win with no reward lines`);
+    // A hidden condition that costs something is named in the log, and only once.
+    const notes = fight.log.filter((l) => l.kind === 'hidden').map((l) => l.source);
+    if (new Set(notes).size !== notes.length) p.push(`random fight ${n}: a hidden condition was named twice`);
+    if (fight.attacks.length + fight.supports.length + (fight.teammate ? 1 : 0) !== fight.actions.length) p.push(`random fight ${n}: an action is neither attack, support nor ally`);
   }
 
   check('Fight rules: exact-number checks, plus 2000 random fights and their "why" cards', [...new Set(p)]);

@@ -279,8 +279,11 @@ function prep(s, o, rng) {
     const plan = [];
     if (s.counters.friends === 0) plan.push('newFriend');
     if (o.items && !career.owns(s, 'mentorCall')) plan.push('mentorship');
-    if (boss.weakTo?.skill === 'portfolio' && has.has('portfolio')) plan.push('polishPortfolio');
-    if (boss.weakTo?.skill === 'teamwork' && has.has('teamwork') && timesThisRound('lunchFriend') < 2) plan.push('lunchFriend');
+    // Train for what the next boss counts extra (bosses.js fits, Version 1.6).
+    const fit = (type) => (boss.fits?.[type] ?? 1) > 1;
+    if (fit('presentation') && has.has('portfolio')) plan.push('polishPortfolio');
+    if (fit('team') && has.has('teamwork') && timesThisRound('lunchFriend') < 2) plan.push('lunchFriend');
+    if (fit('practical') && timesThisRound('debugTogether') < 1) plan.push('debugTogether');
     if (r.number % 2 === 0) plan.push('cardio');
     plan.push('studyFundamentals', 'readDocs', 'chatRegulars', 'relax');
     const pick = plan.find(open);
@@ -459,9 +462,7 @@ const most = (counts) => Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.
 const wobble = (n) => Math.max(1, Math.round(100 * 1.96 * Math.sqrt(0.25 / n)));
 
 function nameOf(id) {
-  const skill = data.skills.find((k) => k.id === id);
-  if (skill) return skill.battle?.action?.name ?? skill.name; // a hit is named after the action
-  for (const list of [data.items, data.bosses]) {
+  for (const list of [data.actions, data.skills, data.items, data.bosses]) {
     const x = list.find((y) => y.id === id);
     if (x) return x.name;
   }

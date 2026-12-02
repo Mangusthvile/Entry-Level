@@ -14,24 +14,33 @@ import { data } from '../data/index.js';
 
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
-// What an attribute does in a challenge today (data/stats.js ATTRIBUTE_BATTLE).
-const IN_BATTLE = {
-  charisma: 'Powers your Teammate (Teamwork) and earns Professional Referral at 6. Halves "Will It Sell?" at 6.',
-  knowledge: 'Powers Write Code: 3 + 1.2 x Knowledge.',
-  experience: (r) => `+${r.pct}% to everything your side adds, per point (up to +${r.cap}%).`,
-  discipline: (r) => `-${r.pct}% Energy lost to every attack, per point (up to -${r.cap}%).`,
-  creativity: 'Adds 0.5 per point to Show Portfolio.',
-  adaptability: (r) => `The other side's bar fills ${r.pct}% more slowly per point (up to ${r.cap}%).`,
+// What an attribute does in a challenge: the battle actions it powers
+// (data/actions.js, Version 1.6), plus a few rules that read it directly.
+const ALSO = {
+  charisma: 'Earns Professional Referral at 6. Halves "Will It Sell?" at 6.',
 };
+function inBattle(key) {
+  const acts = data.actions.filter((x) => key in (x.power.per ?? {})).map((x) => `${x.name} (+${x.power.per[key]} per point)`);
+  const line = acts.length ? `Powers ${acts.join(', ')}.` : 'No battle action uses it yet.';
+  return ALSO[key] ? `${line} ${ALSO[key]}` : line;
+}
+
+// The Rulebook's "Battle actions" page, built from data/actions.js.
+function actionsPage() {
+  const lines = data.actions.map((x) => {
+    const from = x.skill ? data.skills.find((k) => k.id === x.skill).name : 'basic';
+    return `${x.name} (${from}, ${data.actionTypes[x.type]}): ${x.text}`;
+  });
+  return { id: 'actions', name: 'Battle actions', icon: 'scroll-text', sub: 'Rule', chips: [], blocks: [{ h: '', lines }] };
+}
 
 function statEntries() {
   const attrs = data.attributes.map((a) => {
-    const rule = IN_BATTLE[a.key];
     return {
       id: a.key, name: a.label, icon: a.key, sub: 'Attribute', chips: [],
       blocks: [
         { h: 'What it is', lines: [a.tip] },
-        { h: 'In a challenge', lines: [typeof rule === 'function' ? rule(data.attributeBattle[a.key]) : rule] },
+        { h: 'In a challenge', lines: [inBattle(a.key)] },
         { h: 'Rules', lines: ['Never below 0. Having 0 never ends the run.'] },
       ],
     };
@@ -81,7 +90,11 @@ function tagEntries() {
 }
 
 const BUILDERS = {
-  rulebook: () => data.dictionary.rulebook.map((r) => ({ id: r.id, name: r.name, icon: 'scroll-text', sub: 'Rule', chips: [], blocks: [{ h: '', lines: r.text }] })),
+  rulebook: () => {
+    const rules = data.dictionary.rulebook.map((r) => ({ id: r.id, name: r.name, icon: 'scroll-text', sub: 'Rule', chips: [], blocks: [{ h: '', lines: r.text }] }));
+    const at = rules.findIndex((r) => r.id === 'challenge') + 1;
+    return [...rules.slice(0, at), actionsPage(), ...rules.slice(at)];
+  },
   statistics: statEntries,
   skills: skillEntries,
   tags: tagEntries,

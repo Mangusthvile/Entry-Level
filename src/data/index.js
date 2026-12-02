@@ -9,7 +9,7 @@
 
 import {
   STATS, ATTRIBUTES, RESOURCES, MAX_ENERGY, COUNTERS, STARTING_STATS, STARTING_COUNTERS,
-  ATTRIBUTE_BATTLE, MONEY_UNIT,
+  MONEY_UNIT,
 } from './stats.js';
 import { SCORE_LINES } from './score.js';
 import { INTERESTS, FINANCE_TIERS, PERSONALITY_GROUPS, PERSONALITY_TYPES } from './creator.js';
@@ -17,6 +17,7 @@ import {
   COLLEGE, CATEGORIES, DEPARTMENTS, DIFFICULTY, OUTCOMES, GRADES, ACTIVITIES, PROJECTS, PROJECT_POINTS, PROJECT_USERS_FROM, QUALITY_NAMES,
 } from './college.js';
 import { SKILLS } from './skills.js';
+import { ACTIONS, ACTION_TYPES } from './actions.js';
 import { HIDDEN_CONDITIONS } from './hidden.js';
 import { DICTIONARY } from './dictionary.js';
 import { PREP, PLACES, PREP_ACTIVITIES, SKILL_PLACES, SIDE_HUSTLE_TIME, PREP_DAYS, ITEMS, FIGHT } from './career.js';
@@ -35,7 +36,6 @@ export const data = {
   counters: COUNTERS,
   startingStats: STARTING_STATS,
   startingCounters: STARTING_COUNTERS,
-  attributeBattle: ATTRIBUTE_BATTLE, // TEMPORARY until Version 1.6
   moneyUnit: MONEY_UNIT,
   scoreLines: SCORE_LINES,
 
@@ -57,6 +57,8 @@ export const data = {
   qualityNames: QUALITY_NAMES,
 
   skills: SKILLS, // Version 1.2: they replaced the 8 abilities
+  actions: ACTIONS, // Version 1.6: what you can do in a fight, from skills and basics
+  actionTypes: ACTION_TYPES,
   hiddenConditions: HIDDEN_CONDITIONS,
   dictionary: DICTIONARY, // the Game Dictionary's own text (rulebook, tags, terms)
 
