@@ -9,7 +9,7 @@
     node scripts/edge/run.mjs scripts/edge/watch-facts.mjs       facts inside the watch's dial
                                                      (IDS=EDU01,AI05 ROLL=1 for some, with a roll)
 
-  Pictures go to %TEMP%shots (or SHOTS=folder). Page errors are printed at the end.
+  Pictures go to %TEMP%\shots (or SHOTS=folder). Page errors are printed at the end.
   CHAR='{"name":"Pat","interest":"software","finance":"poor","type":"ESTJ","boost":true}'
   picks the character for play.mjs (boost: strong stats after graduation, to reach the ending).
   LOGPAGE=1 prints the scenario's progress lines as they happen.
