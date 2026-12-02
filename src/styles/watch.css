@@ -261,16 +261,6 @@ body:not(.has-event) #app { transition: filter var(--med); }
 .wev__mark { display: inline-grid; place-items: center; vertical-align: -0.15em; margin-right: calc(4 * var(--u)); color: #e3b341; }
 .wev__mark .icon { width: calc(10 * var(--u)); height: calc(10 * var(--u)); }
 
-/* The "Messages 1 2 3" switch (src/ui/watchSide.js), above the event while it is open (removed after the pick). */
-.wev-pick {
-  position: fixed; z-index: 61; top: 10px; left: 50%; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 6px; padding: 5px 10px; font-size: 12px; color: var(--text-muted);
-  background: var(--panel, #161b22); border: 1px solid var(--border, #30363d); border-radius: 999px;
-}
-.wev-pick button { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--border, #30363d); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
-.wev-pick button.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.wev-pick em { font-style: normal; color: var(--text); min-width: 70px; }
-
 /* ================================================================
    Docked: the dial sits in a slot inside a panel, like a gauge.
    The strap only appears when the watch comes out for an event.

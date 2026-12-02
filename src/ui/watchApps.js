@@ -10,9 +10,9 @@
     Inventory   your Money on top, then an endless grid of round slots you can
                 drag around. Items near the middle are big; slots shrink
                 towards the edge (like the watch art's own inventory picture).
-    Dictionary  Version 1.7: the book's index on the watch (its five sections, a
-                page of entries at a time), and the entry as ONE page of the book
-                beside the watch (src/ui/watchSide.js). The title screen keeps the
+    Dictionary  Version 1.7: the open section's entries on the watch (four at a
+                time), and the entry as ONE page of the book beside the watch
+                (src/ui/watchSide.js); the bookmarks on that page switch sections. The title screen keeps the
                 full open book (src/ui/dictionaryView.js).
     Settings    volume, and the speed challenges start at (src/ui/settings.js)
     Mute        sound on or off (the M key does the same)
@@ -306,7 +306,14 @@ function syncSide() {
   }
   if (ui.app === 'dictionary') {
     const e = bookEntry();
-    if (e) return showBookPage({ section: ui.sec, sections: sections(), title: e.name, sub: e.sub, iconName: e.icon, chips: e.chips, blocks: e.blocks });
+    const onSection = (id) => {
+      if (id === ui.sec) return;
+      ui.sec = id;
+      ui.entry = null;
+      ui.dpage = 0;
+      draw();
+    };
+    if (e) return showBookPage({ section: ui.sec, sections: sections(), title: e.name, sub: e.sub, iconName: e.icon, chips: e.chips, blocks: e.blocks, onSection });
   }
   if (ui.app === 'inventory') {
     const list = stacks();
@@ -361,7 +368,8 @@ function bookEntry() {
 }
 
 const VIEWS = {
-  // The Rulebook: the section on top (the arrow goes to the next one), four entries, page arrows; the entry opens beside the watch.
+  // The Rulebook: the back arrow and the section's name on top, four entries, page
+  // arrows; the entry opens beside the watch, where the bookmarks switch sections.
   dictionary() {
     const secs = sections();
     const sec = secs.find((x) => x.id === ui.sec);
@@ -371,7 +379,7 @@ const VIEWS = {
     const shown = all.slice(ui.dpage * BOOK_PER_PAGE, ui.dpage * BOOK_PER_PAGE + BOOK_PER_PAGE);
     return `
       <div class="wa">
-        ${header(`<div class="wa__sec"><h3 class="wa__h">${icon(sec.icon)} ${h(sec.name)}</h3><button data-sec-step="1" aria-label="Next section" data-tip="Next section">${icon('chevron-right')}</button></div>`)}
+        ${header(`<h3 class="wa__h wa__h--book">${h(sec.name)}</h3>`)}
         <div class="wa__body">
           <div class="wa__list">
             ${shown.map((e) => `<button data-entry="${h(e.id)}" class="${e.id === open?.id ? 'is-on' : ''}">${icon(e.icon ?? 'book-a')}<b>${h(e.name)}</b>${icon('chevron-right')}</button>`).join('')}
@@ -516,15 +524,6 @@ function onClick(e) {
     return draw();
   }
   // The Rulebook (Version 1.7): sections, pages and entries.
-  const secStep = t.closest('[data-sec-step]');
-  if (secStep) {
-    const secs = sections();
-    const at = secs.findIndex((x) => x.id === ui.sec);
-    ui.sec = secs[(at + Number(secStep.dataset.secStep) + secs.length) % secs.length].id;
-    ui.entry = null;
-    ui.dpage = 0;
-    return draw();
-  }
   const dpage = t.closest('[data-dpage]');
   if (dpage && !dpage.disabled) {
     ui.dpage += Number(dpage.dataset.dpage);

@@ -2,14 +2,13 @@
    Panels beside the watch (Version 1.7, after review). src/ui/watchSide.js.
    The watch moves aside (--ex: where the middle of its dial goes) and a panel
    opens next to it. Sizes are for a 1366 x 650 window; every panel stays inside it.
-     conversations   five versions to compare (side-c1 to side-c5)
-     side-apps       Skills and Inventory: watch in the middle, card on the right
+     side-convo      a conversation: watch on the left, a chat on the right
+     side-card       Skills and Inventory: watch in the middle, card on the right
      side-book       the Rulebook in a run: watch on the left, one book page on the right
    ================================================================ */
 
-body.side-c1 .watch.is-event, body.side-c4 .watch.is-event { --ex: 69vw; }
-body.side-c2 .watch.is-event, body.side-c3 .watch.is-event, body.side-c5 .watch.is-event, body.side-book .watch.is-event { --ex: 31vw; }
-body.side-apps .watch.is-event { --ex: 50vw; }
+body.side-convo .watch.is-event, body.side-book .watch.is-event { --ex: 31vw; }
+body.side-card .watch.is-event { --ex: 50vw; }
 
 .side { position: fixed; inset: 0; z-index: 59; pointer-events: none; }
 .side > * { pointer-events: auto; }
@@ -19,9 +18,8 @@ body.side-apps .watch.is-event { --ex: 50vw; }
 @keyframes side-fade { from { opacity: 0; } }
 @keyframes side-dot { 50% { opacity: 0.25; transform: translateY(-2px); } }
 
-/* Where the panels sit: left of a watch on the right, or right of a watch on the left. */
-.side--convo > .c1, .side--convo > .c4 { position: absolute; top: 52px; bottom: 26px; left: 34px; right: calc(31vw + 268px); }
-.side--convo > .c2, .side--convo > .c3, .side--convo > .c5, .side--book > .bk { position: absolute; top: 52px; bottom: 26px; left: calc(31vw + 268px); right: 34px; }
+/* Where the panels sit: right of a watch on the left. */
+.side--convo > .ch, .side--book > .bk { position: absolute; top: 40px; bottom: 40px; left: calc(31vw + 268px); right: 34px; }
 
 .side .sd-av { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
 .side .sd-av .icon { width: 18px; height: 18px; }
@@ -29,108 +27,29 @@ body.side-apps .watch.is-event { --ex: 50vw; }
 .side [data-room] { min-height: 0; overflow: hidden; }
 /* Older messages tucked away when even folding is not enough. */
 .side .sd-earlier { flex: none; align-self: center; padding: 2px 12px; font-family: var(--font); font-size: 12px; color: var(--text-muted); background: rgba(255, 255, 255, 0.07); border-radius: 999px; }
-.c5 .sd-earlier { color: #6b7587; background: #e4e9f2; }
 .side [hidden] { display: none !important; }
-/* A card folded to one line when the panel runs out of room: the oldest go first. */
-.side .is-folded p, .side .is-folded span:not(.sd-av):not(.c3-dot) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-/* ---------- 1 Stack: gradient cards one under the other (Fredoka) ---------- */
-.c1 { display: flex; flex-direction: column; gap: 10px; font-family: var(--fredoka, 'Fredoka Variable', var(--font)); --g1: #4f7cff; --g2: #b05cff; }
-.c1--emergency { --g1: #ff6b6b; --g2: #ff9f43; }
-.c1--consequence { --g1: #8a63d2; --g2: #e05d9a; }
-.c1--opportunity { --g1: #1fbf8f; --g2: #4f9dff; }
-.c1--place { --g1: #f2b33d; --g2: #ef7b4d; }
-.c1__head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.c1__head h2 { margin: 0; font-size: 26px; font-weight: 600; }
-.c1__head span { font-size: 13px; font-weight: 600; color: color-mix(in srgb, var(--g1) 60%, white); }
-/* Room at the top so the stacked-card shadow behind the first card is never cut off. */
-.c1__stack { flex: 1; display: flex; flex-direction: column; gap: 9px; padding-top: 10px; }
-.c1-card { position: relative; flex: none; padding: 6px 14px 9px; color: #fff; border-radius: 14px; animation: side-in 220ms ease both; background: linear-gradient(110deg, var(--g1), var(--g2)); box-shadow: 0 8px 22px color-mix(in srgb, var(--g1) 30%, transparent); }
-.c1-card:first-child::before { content: ''; position: absolute; left: 14px; right: 14px; top: -7px; height: 10px; border-radius: 10px 10px 0 0; background: color-mix(in srgb, var(--g2) 45%, transparent); z-index: -1; }
-.c1-card > header { padding-bottom: 4px; margin-bottom: 6px; text-align: center; font-size: 12.5px; color: rgba(255, 255, 255, 0.85); border-bottom: 1px solid rgba(255, 255, 255, 0.25); }
-.c1-card__row { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.c1-card__row > div { min-width: 0; }
-.c1-card__row b { display: block; font-size: 15px; font-weight: 600; }
-.c1-card__row p { margin: 2px 0 0; font-family: var(--font); font-size: 14px; line-height: 1.4; }
-.c1-card .sd-av { background: rgba(255, 255, 255, 0.25); }
-.c1-card--you { background: linear-gradient(110deg, #2b3445, #3b4458); box-shadow: none; margin-left: 40px; }
-.c1-card--typing { opacity: 0.75; padding-bottom: 6px; }
-.c1-card--typing > header { margin: 0; padding: 0; border: 0; }
-.c1-card.is-folded > header { display: none; }
-.c1-card.is-folded { padding-top: 8px; }
-
-/* ---------- 2 Deck: the newest message big in front, older ones as tabs above it (Inter) ---------- */
-.c2 { display: flex; flex-direction: column; gap: 12px; font-family: var(--font); }
-.c2__head { flex: none; display: flex; align-items: center; gap: 12px; }
-.c2__head small { display: block; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
-.c2__head b { font-size: 19px; }
-.c2__count { margin-left: auto; min-width: 28px; height: 28px; padding: 0 8px; display: grid; place-items: center; font-weight: 700; color: var(--on-accent); background: var(--accent); border-radius: 999px; }
-.c2__deck { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; }
-.c2-tab { flex: none; display: flex; gap: 10px; align-items: baseline; margin: 0 22px -6px; padding: 7px 16px 12px; font-size: 13px; color: var(--text-muted); background: #1c2433; border: 1px solid var(--border); border-radius: 12px 12px 0 0; animation: side-fade 200ms ease both; }
-.c2-tab b { flex: none; color: var(--text); }
-.c2-tab span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.c2-tab--you b { color: var(--accent); }
-.c2-front { position: relative; flex: none; padding: 20px 24px 24px; background: linear-gradient(150deg, #4f7cff, #7a5cff 60%, #b05cff); color: #fff; border-radius: 18px; box-shadow: 0 18px 40px rgba(79, 124, 255, 0.35); animation: side-fade 240ms ease both; }
-.c2-front--you { background: linear-gradient(150deg, #2b3445, #3f4a62); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4); }
-.c2-front header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.c2-front header b { font-size: 16px; }
-.c2-front header small { margin-left: auto; font-size: 12px; opacity: 0.8; }
-.c2-front .sd-av { background: rgba(255, 255, 255, 0.25); }
-.c2-front p { margin: 0; font-size: 19px; line-height: 1.45; }
-.c2-typing { display: flex; gap: 5px; margin-top: 12px; }
-.c2-typing i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.8); animation: side-dot 900ms infinite; }
-.c2-typing i:nth-child(2) { animation-delay: 150ms; }
-.c2-typing i:nth-child(3) { animation-delay: 300ms; }
-
-/* ---------- 3 Timeline: a line down the middle, theirs left, yours right (Inter, mono times) ---------- */
-.c3 { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; font-family: var(--font); background: var(--panel); border: 1px solid var(--border-strong); border-radius: 16px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); }
-.c3__head { flex: none; display: flex; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
-.c3__head b { display: block; font-size: 17px; }
-.c3__head small { font-size: 12.5px; color: var(--text-muted); }
-.c3__line { position: relative; flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 6px 0; }
-.c3__line::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: linear-gradient(var(--accent), transparent); }
-.c3-row { position: relative; flex: none; display: flex; animation: side-in 200ms ease both; }
-.c3-row--them { justify-content: flex-start; padding-right: calc(50% + 22px); }
-.c3-row--you { justify-content: flex-end; padding-left: calc(50% + 22px); }
-.c3-dot { position: absolute; left: 50%; top: 8px; width: 24px; height: 24px; margin-left: -12px; display: grid; place-items: center; border-radius: 50%; background: var(--panel); border: 2px solid var(--accent); color: var(--accent); z-index: 1; }
-.c3-row--you .c3-dot { border-color: #f2cc60; color: #f2cc60; }
-.c3-dot .icon { width: 12px; height: 12px; }
-.c3-dot--typing { animation: side-dot 900ms infinite; font-weight: 700; }
-.c3-card { min-width: 0; padding: 8px 12px; background: #17202d; border: 1px solid var(--border); border-radius: 12px; }
-.c3-row--you .c3-card { background: color-mix(in srgb, #f2cc60 12%, #17202d); border-color: rgba(242, 204, 96, 0.4); }
-.c3-card small { display: block; font-family: var(--font-mono); font-size: 11px; color: var(--text-faint); }
-.c3-card p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.4; }
-
-/* ---------- 4 Notes: notes pinned to a board, each turned a little (Fredoka) ---------- */
-.c4 { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; font-family: var(--fredoka, 'Fredoka Variable', var(--font)); background: repeating-linear-gradient(45deg, #2a2320 0 14px, #2e2622 14px 28px); border: 6px solid #4a3a2e; border-radius: 12px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); }
-.c4__head { flex: none; display: flex; align-items: baseline; gap: 12px; color: #f3e6cf; }
-.c4__head h2 { margin: 0; font-size: 22px; font-weight: 600; }
-.c4__head small { font-size: 13px; opacity: 0.75; }
-.c4__board { flex: 1; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 14px 12px; padding: 8px 4px; }
-.c4-note { position: relative; width: calc(50% - 6px); padding: 14px 14px 12px; color: #2b2320; background: #f6efdc; border-radius: 3px; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45); transform: rotate(var(--r)); animation: side-fade 220ms ease both; }
-.c4-note--you { background: #ffe27a; }
-.c4-note b { display: block; font-size: 14px; font-weight: 600; }
-.c4-note p { margin: 3px 0 0; font-family: var(--font); font-size: 13.5px; line-height: 1.4; }
-.c4-pin { position: absolute; top: -6px; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #e05d5d; box-shadow: 0 2px 3px rgba(0, 0, 0, 0.5); }
-.c4-note--you .c4-pin { background: #4f7cff; }
-.c4-note--typing p { font-size: 20px; animation: side-dot 900ms infinite; }
-
-/* ---------- 5 Inbox: a mail thread, replies indented (Inter) ---------- */
-.c5 { display: flex; flex-direction: column; font-family: var(--font); background: #f4f6fa; color: #1b2230; border-radius: 14px; overflow: hidden; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); }
-.c5__head { flex: none; display: flex; align-items: center; gap: 12px; padding: 14px 18px; background: #fff; border-bottom: 1px solid #dfe4ec; }
-.c5__head > .icon { width: 22px; height: 22px; color: #4f7cff; }
-.c5__head small { display: block; font-size: 12px; color: #6b7587; }
-.c5__head b { font-size: 18px; }
-.c5__head > span { margin-left: auto; font-size: 12px; color: #6b7587; }
-.c5__thread { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
-.c5-mail { flex: none; display: flex; gap: 12px; padding: 10px 14px; background: #fff; border: 1px solid #dfe4ec; border-radius: 10px; animation: side-in 200ms ease both; }
-.c5-mail > div { min-width: 0; flex: 1; }
-.c5-mail header { display: flex; align-items: baseline; gap: 8px; }
-.c5-mail header b { font-size: 14px; }
-.c5-mail header small { font-size: 12px; color: #6b7587; }
-.c5-mail p { margin: 3px 0 0; font-size: 14px; line-height: 1.45; }
-.c5-mail--you { margin-left: 46px; background: #eaf0ff; border-color: #c9d6ff; }
-.c5-mail--typing p { color: #6b7587; font-style: italic; }
+/* ---------- conversations: a chat, like a messaging app (picked in Version 1.7) ----------
+   No panel behind it: just the bubbles. Theirs grey on the left with their
+   picture beside the last one of a run; yours in the accent colour on the right. */
+.ch { display: flex; flex-direction: column; justify-content: center; gap: 12px; max-width: 470px; font-family: var(--font); }
+.ch__head { flex: none; display: flex; align-items: center; gap: 9px; padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.ch__head b { font-size: 15px; }
+.ch__head small { margin-left: auto; font-size: 12px; color: var(--text-muted); }
+.ch__thread { flex: 0 1 auto; display: flex; flex-direction: column; gap: 3px; }
+.ch-row { flex: none; display: flex; align-items: flex-end; gap: 8px; animation: side-fade 200ms ease both; }
+.ch-row.is-last { margin-bottom: 7px; }
+.ch-row p { margin: 0; max-width: 76%; padding: 7px 12px; font-size: 13.5px; line-height: 1.4; color: #e8ecf3; background: #262b36; border-radius: 17px; }
+.ch-row--them p { border-bottom-left-radius: 5px; }
+.ch-row--them:not(.is-last) p { border-top-left-radius: 5px; }
+.ch-row--you { justify-content: flex-end; }
+.ch-row--you p { color: #fff; background: #4f5bff; border-bottom-right-radius: 5px; }
+.ch .sd-av, .ch-gap { flex: none; width: 26px; height: 26px; }
+.ch .sd-av .icon { width: 14px; height: 14px; }
+.ch .sd-av--img { --h: 24px; --b: 1px; width: auto; height: auto; }
+.ch-typing { display: flex; gap: 4px; padding: 11px 12px !important; }
+.ch-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); animation: side-dot 900ms infinite; }
+.ch-typing i:nth-child(2) { animation-delay: 150ms; }
+.ch-typing i:nth-child(3) { animation-delay: 300ms; }
 
 /* ---------- Skills and Inventory: a card on the right, the Thread colours ---------- */
 .sd-card {
@@ -156,9 +75,10 @@ body.side-apps .watch.is-event { --ex: 50vw; }
 /* ---------- the Rulebook in a run: one page of the book, beside the watch ---------- */
 .bk { display: flex; flex-direction: column; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.55)); max-width: 560px; }
 .bk__marks { flex: none; display: flex; gap: 4px; padding-left: 18px; }
-.bk__mark { display: flex; align-items: center; gap: 5px; padding: 6px 10px 8px; margin-bottom: -2px; font-family: var(--font-mono); font-size: 11px; color: #6b5d48; background: #d9ccb2; border-radius: 8px 8px 0 0; }
+.bk__mark { border: 0; font: inherit; cursor: pointer; display: flex; align-items: center; gap: 5px; padding: 6px 10px 8px; margin-bottom: -2px; font-family: var(--font-mono); font-size: 11px; color: #6b5d48; background: #d9ccb2; border-radius: 8px 8px 0 0; }
 .bk__mark .icon { width: 13px; height: 13px; }
-.bk__mark.is-on { color: #2b2320; background: #f3ead6; }
+.bk__mark:hover { color: #2b2320; background: #e6dabf; }
+.bk__mark.is-on { color: #2b2320; background: #f3ead6; cursor: default; }
 .bk__page { flex: 1; padding: 22px 26px; display: flex; flex-direction: column; gap: 12px; color: #2b2320; background: #f3ead6; border-radius: 4px 14px 14px 14px; box-shadow: inset 10px 0 18px -12px rgba(0, 0, 0, 0.35); font-size: 14px; }
 .bk__head { display: flex; align-items: center; gap: 14px; padding-bottom: 10px; border-bottom: 1px solid #d9ccb2; }
 .bk__head .icon { color: #8a6a3a; }

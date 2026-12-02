@@ -16,7 +16,6 @@ import { state, resetState } from '../state.js';
 import { showScreen } from '../ui/router.js';
 import { escapeHtml } from '../ui/format.js';
 import { renderWatch, openWatchEvent } from '../ui/watch.js';
-import { setConvoStyle, CONVO_LAYOUTS } from '../ui/watchSide.js';
 import { openApps } from '../ui/watchApps.js';
 
 const h = escapeHtml;
@@ -59,24 +58,13 @@ function sampleConversation() {
   });
 }
 
-const CHOICES = [
-  {
-    id: 'conversations',
-    version: '1.7',
-    title: 'Conversations beside the watch',
-    about: 'Rare events that go on over several choices. The messages open as cards beside the watch; your replies stay on the watch; at the end the watch shows what happened and the fact. (Take the call, then talk about your best project, to see all three steps.)',
-    versions: CONVO_LAYOUTS,
-    tries: [['conversation', 'Conversation']],
-    open(n) {
-      setConvoStyle(n);
-      renderWatch(state.stats, { name: state.character.name, avatar: state.character.avatar }, { quiet: true });
-      return sampleConversation();
-    },
-  },
-];
+// Nothing is waiting for a pick right now. A choice looks like:
+//   { id, version, title, about, versions: { 1: 'Name' }, tries: [['what', 'Label']], open(n, what) }
+const CHOICES = [];
 
 // Decided already (not a choice): shown here so they are easy to look at.
 const DECIDED = [
+  ['conversation', 'Conversation'],
   ['skills', 'Skills app'],
   ['inventory', 'Inventory app'],
   ['dictionary', 'Rulebook app'],
@@ -114,8 +102,8 @@ export const showcaseScreen = {
               </div>
             </section>`).join('') : '<p class="faint">Nothing waiting. Every choice has been picked.</p>'}
           <section class="panel sc-card sc-card--decided">
-            <header><small>Decided in Version 1.7</small><h2>Panels for the watch's apps</h2></header>
-            <p>Skills and Inventory: the watch in the middle, the skill or item on a card beside it. The Rulebook: its index on the watch, one page of the book beside it.</p>
+            <header><small>Decided in Version 1.7</small><h2>Beside the watch</h2></header>
+            <p>A conversation (a rare event with several choices) as a chat beside the watch: take the call, then talk about your best project, to see all three steps. Skills and Inventory: the skill or item on a card. The Rulebook: one page of the book, with its tabs.</p>
             <div class="sc-v">${DECIDED.map(([app, label]) => `<button class="btn btn--sm" data-app-try="${app}">${label}</button>`).join('')}</div>
           </section>
         </div>
@@ -124,6 +112,12 @@ export const showcaseScreen = {
     const onClick = (e) => {
       if (e.target.closest('[data-back]')) return showScreen('title');
       const appTry = e.target.closest('[data-app-try]');
+      if (appTry?.dataset.appTry === 'conversation') {
+        close?.();
+        renderWatch(state.stats, { name: state.character.name, avatar: state.character.avatar }, { quiet: true });
+        close = sampleConversation();
+        return;
+      }
       if (appTry) return openApps({ app: appTry.dataset.appTry, skill: appTry.dataset.appTry === 'skills' ? 'networking' : null });
       const b = e.target.closest('[data-choice]');
       if (!b) return;
