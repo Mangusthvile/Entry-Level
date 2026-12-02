@@ -111,16 +111,20 @@ body[data-screen='ending'] .screen { position: relative; min-height: 0; padding:
 .cy-road { transform: translateZ(1px); }
 .cy-park { transform: translateZ(1px); }
 
-/* A box: a roof and four walls, each shaded a little differently. */
+/* A box: a roof and four walls, each shaded a little differently.
+   Version 1.11 (smoothness): the shading was filter: brightness() on all ~370 faces,
+   which made turning the city slow. It is now a see-through black layer over each
+   wall (--dim), which looks the same (brightness 0.82 = 18% black on top) and costs
+   almost nothing. The roof's 1.12 is a touch of white mixed into its colour. */
 .cy-box { position: absolute; width: var(--w); height: var(--d); transform-style: preserve-3d; }
 .cy-box[data-place] { cursor: pointer; }
-.cy-f { position: absolute; left: 0; top: 0; background-color: var(--c); }
-.cy-top { width: var(--w); height: var(--d); transform: translateZ(var(--h)); filter: brightness(1.12); }
-.cy-n, .cy-s { width: var(--w); height: var(--h); transform-origin: 0 0; transform: rotateX(90deg); filter: brightness(0.82); }
-.cy-s { top: var(--d); filter: brightness(0.66); }
-.cy-w, .cy-e { width: var(--h); height: var(--d); transform-origin: 0 0; transform: rotateY(-90deg); filter: brightness(0.74); }
-.cy-e { left: var(--w); filter: brightness(0.92); }
-.cy-place:hover .cy-top, .cy-place.is-on .cy-top { filter: brightness(1.45); }
+.cy-f { position: absolute; left: 0; top: 0; --dim: 0; --shade-layer: linear-gradient(rgba(0, 0, 0, var(--dim)), rgba(0, 0, 0, var(--dim)));
+  background-color: var(--c); background-image: var(--shade-layer); }
+.cy-top { width: var(--w); height: var(--d); transform: translateZ(var(--h)); background-color: color-mix(in srgb, var(--c), white 7%); }
+.cy-n, .cy-s { width: var(--w); height: var(--h); transform-origin: 0 0; transform: rotateX(90deg); --dim: 0.18; }
+.cy-s { top: var(--d); --dim: 0.34; }
+.cy-w, .cy-e { width: var(--h); height: var(--d); transform-origin: 0 0; transform: rotateY(-90deg); --dim: 0.26; }
+.cy-e { left: var(--w); --dim: 0.08; }
 
 /* Name labels always face you and keep their size when you zoom. */
 .cy-label { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0; font: inherit; color: var(--text); background: none; border: 0; cursor: pointer;
@@ -144,15 +148,15 @@ body[data-screen='ending'] .screen { position: relative; min-height: 0; padding:
 .cy .cy-park { background: #0f2419; }
 .cy .cy-plain .cy-n, .cy .cy-plain .cy-s, .cy .cy-plain .cy-w, .cy .cy-plain .cy-e {
   background-image:
-    repeating-linear-gradient(90deg, transparent 0 6px, rgba(0, 0, 0, 0.0) 6px 12px),
+    var(--shade-layer),
     radial-gradient(circle at 50% 50%, rgba(255, 214, 120, 0.85) 0 2px, transparent 2.5px);
   background-size: auto, 12px 14px; }
-.cy .cy-plain .cy-s, .cy .cy-plain .cy-w { background-image: radial-gradient(circle at 50% 50%, rgba(140, 190, 255, 0.55) 0 2px, transparent 2.5px); background-size: 15px 17px; }
+.cy .cy-plain .cy-s, .cy .cy-plain .cy-w { background-image: var(--shade-layer), radial-gradient(circle at 50% 50%, rgba(140, 190, 255, 0.55) 0 2px, transparent 2.5px); background-size: auto, 15px 17px; }
 .cy .cy-place .cy-f { background-color: #121826; }
 .cy .cy-place .cy-n, .cy .cy-place .cy-s, .cy .cy-place .cy-w, .cy .cy-place .cy-e {
   background-image: linear-gradient(var(--c), var(--c)), radial-gradient(circle, color-mix(in srgb, var(--c) 80%, white) 0 2px, transparent 2.6px);
-  background-size: 100% 3px, 11px 13px; background-repeat: no-repeat, repeat; background-position: 0 0, 0 0; filter: none; }
-.cy .cy-place .cy-top { background-color: #121826; box-shadow: inset 0 0 0 2px var(--c), 0 0 18px var(--c); filter: none; }
+  background-size: 100% 3px, 11px 13px; background-repeat: no-repeat, repeat; background-position: 0 0, 0 0; }
+.cy .cy-place .cy-top { background-color: #121826; box-shadow: inset 0 0 0 2px var(--c), 0 0 18px var(--c); }
 .cy .cy-place:hover .cy-top, .cy .cy-place.is-on .cy-top { background-color: color-mix(in srgb, var(--c) 45%, #121826); }
 .cy-neon { display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 7px; font-family: var(--fredoka, 'Fredoka Variable', var(--font)); font-size: 15px; font-weight: 600; color: color-mix(in srgb, var(--c) 55%, white); white-space: nowrap; background: rgba(5, 7, 11, 0.75); border: 2px solid var(--c); border-radius: 999px; box-shadow: 0 0 10px var(--c), inset 0 0 8px color-mix(in srgb, var(--c) 40%, transparent); text-shadow: 0 0 6px var(--c); }
 .cy-neon .icon { width: 15px; height: 15px; color: var(--c); filter: drop-shadow(0 0 3px var(--c)); }
