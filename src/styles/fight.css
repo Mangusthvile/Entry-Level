@@ -243,10 +243,6 @@ body[data-screen='fight'] .screen { position: relative; min-height: 0; padding: 
    left, 0 to 1), idle (a support action that is ready, waiting for its moment),
    on (Stay on Track is set for the next attack), over. */
 
-.why__versions { display: flex; align-items: center; gap: 3px; font-family: var(--font-mono); font-size: 11px; color: var(--text-faint); text-transform: none; }
-.why__versions span { margin-right: 4px; }
-.why__versions button { width: 24px; height: 24px; font: inherit; color: var(--text-muted); background: var(--panel-raised); border: 1px solid var(--border-strong); border-radius: var(--radius); cursor: pointer; }
-.why__versions button.is-on { color: var(--on-accent, #0d1117); background: var(--accent); border-color: var(--accent); font-weight: 700; }
 
 /* The tray: "List" (picked in review of Version 1.6) */
 .fs-mine--2 { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; }
@@ -379,10 +375,8 @@ body[data-screen='fight'] .screen { position: relative; min-height: 0; padding: 
 .why__buttons .btn { min-width: 180px; }
 
 
-/* ---------- The "why" card, Version 1.6: the skill behind each row, three layouts ---------- */
+/* ---------- The "why" card, Version 1.6: the skill behind each row, Energy kept, hidden conditions, the reward ---------- */
 
-.why__ribbon { display: flex; align-items: center; }
-.why__versions { margin-left: auto; }
 .why__barname > span { display: flex; flex-direction: column; min-width: 0; }
 .why__barname small { font-size: 10.5px; color: var(--text-faint); }
 .why__saved { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: #e3b341; }
@@ -390,54 +384,11 @@ body[data-screen='fight'] .screen { position: relative; min-height: 0; padding: 
 .why__hidden { font-size: 12.5px; line-height: 1.35; color: #c9a7ff; }
 .why__hidden b { color: #d9bfff; }
 
-/* 1 Columns: the reward as one strip under the columns. */
-.why__reward1 { list-style: none; margin: 0; padding: 6px 12px; display: flex; flex-wrap: wrap; gap: 4px 18px; border: 1px solid var(--border); border-left: 3px solid var(--energy); border-radius: var(--radius); font-size: 13px; }
-.why__reward1 li { display: flex; align-items: center; gap: 5px; }
-.why__reward1 .icon { width: 14px; height: 14px; color: var(--energy); }
-.why__reward1-h b { color: var(--energy); font-family: var(--font-mono); font-size: var(--fs-xs); text-transform: lowercase; }
-
-/* 2 Ledger: one table (JetBrains Mono), the reward and hidden conditions on the side. */
-.why2 { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; min-height: 0; }
-.why2__main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.why2__table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 12px; }
-.why2__table td { padding: 2px 6px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-.why2__table td:first-child { width: 18px; color: var(--accent); }
-.why2__table .icon { width: 13px; height: 13px; }
-.why2__table td:nth-child(4) { width: 34%; }
-.why2__from { color: var(--text-faint); }
-.why2__n { text-align: right; }
-.why2__sec td { padding-top: 6px; color: var(--accent); text-transform: lowercase; border-bottom-color: var(--border-strong); }
-.why2__sec.is-boss td, .why2__table .is-boss td:first-child { color: var(--boss); }
-.why2__table .is-boss .why__bar span { background: var(--boss); }
-.why2__table .is-saved td:first-child { color: #e3b341; }
-.why2__table .is-saved .why__bar span { background: #e3b341; }
-.why2__main .why__because { font-size: 12.5px; }
-.why2__side { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel-raised); }
-.why2__side h3 { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--energy); text-transform: lowercase; }
-.why2__side h3.is-boss { color: #c9a7ff; margin-top: 4px; }
-.why2__side h3 .icon { width: 14px; height: 14px; }
-.why2__reward { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 13px; line-height: 1.3; }
-.why2__reward li { display: flex; gap: 6px; }
-.why2__reward .icon { flex: none; width: 15px; height: 15px; margin-top: 1px; color: var(--energy); }
-
-/* 3 Story: three numbered steps, the reward as big tiles. */
-.why3 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; min-height: 0; }
-.why3__step { display: flex; gap: 10px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel-raised); }
-.why3__step h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); }
-.why3__step.is-boss h3 { color: var(--boss); }
-.why3__step.is-win { grid-column: 1 / -1; }
-.why3__step.is-win h3 { color: var(--energy); }
-.why3__n { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent-dim); font-weight: 700; font-size: 15px; }
-.why3__step.is-boss .why3__n { background: var(--boss-dim); }
-.why3__step.is-win .why3__n { background: color-mix(in srgb, var(--energy) 40%, transparent); }
-.why3__chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.why3__chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border: 1px solid var(--border-strong); border-radius: 999px; font-size: 12px; }
-.why3__chip .icon { width: 13px; height: 13px; color: var(--accent); }
-.why3__chip i { font-style: normal; color: var(--text-faint); font-size: 11px; }
-.why3__chip b { font-family: var(--font-mono); font-size: 11px; }
-.why3__tiles { display: flex; gap: 8px; margin-top: 4px; }
-.why3__tile { flex: 1; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--energy) 45%, var(--border)); border-radius: var(--radius); font-size: 13px; line-height: 1.3; }
-.why3__tile .icon { flex: none; color: var(--energy); }
+/* The reward as one strip under the columns. */
+.why__reward { list-style: none; margin: 0; padding: 6px 12px; display: flex; flex-wrap: wrap; gap: 4px 18px; border: 1px solid var(--border); border-left: 3px solid var(--energy); border-radius: var(--radius); font-size: 13px; }
+.why__reward li { display: flex; align-items: center; gap: 5px; }
+.why__reward .icon { width: 14px; height: 14px; color: var(--energy); }
+.why__reward-h b { color: var(--energy); font-family: var(--font-mono); font-size: var(--fs-xs); text-transform: lowercase; }
 
 /* Many helping skills: icons only, three rows. */
 .is-dense b, .t2helpers.is-dense span > :not(.icon) { display: none; }

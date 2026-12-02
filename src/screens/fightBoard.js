@@ -83,9 +83,6 @@ function board(view) {
 
 // ---------------------------------------------------------------- top and tray
 
-// The "why" card layout being compared (Version 1.6). Kept between fights.
-export const pick = { why: 1 };
-
 function topBar(view) {
   const { f, sc } = view;
   const steps = ladderSteps(view.ladder);

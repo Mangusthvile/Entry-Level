@@ -28,8 +28,8 @@ import { createFight } from '../engine/battle.js';
 import { whyFor } from '../engine/why.js';
 import { runFight } from '../ui/fightController.js';
 import { actionViews, helperViews, whoYouAre } from '../ui/fightParts.js';
-import { whyCardHtml, whyInner } from '../ui/whyCard.js';
-import { fightLayout, pick } from './fightBoard.js';
+import { whyCardHtml } from '../ui/whyCard.js';
+import { fightLayout } from './fightBoard.js';
 import { dockWatch, renderWatch, setWatchVisible } from '../ui/watch.js';
 import { play } from '../ui/sound.js';
 
@@ -75,19 +75,10 @@ export const fightScreen = {
         if (!list) return done(null);
         setWatchVisible(false); // the watch floats above everything; the card covers the screen
         const why = whyFor(s, f);
-        root.insertAdjacentHTML('beforeend', whyCardHtml(why, { buttons: list, layout: pick.why }));
+        root.insertAdjacentHTML('beforeend', whyCardHtml(why, { buttons: list }));
         play('open');
         const card = root.querySelector('.why-backdrop');
         card.addEventListener('click', (e) => {
-          // The numbers in the card's corner switch its layout (Version 1.6, to compare).
-          const layout = e.target.closest('[data-why-layout]')?.dataset.whyLayout;
-          if (layout) {
-            pick.why = Number(layout);
-            const box = card.querySelector('.why');
-            box.className = `why why--${why.result} why--l${pick.why}`;
-            box.innerHTML = whyInner(why, { buttons: list, layout: pick.why });
-            return;
-          }
           const act = e.target.closest('[data-why-act]')?.dataset.whyAct;
           if (act) done(act);
         });
