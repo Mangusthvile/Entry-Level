@@ -18,7 +18,7 @@
 import { showScreen } from '../ui/router.js';
 import { renderWatch, dockWatch } from '../ui/watch.js';
 import { youCard } from '../ui/youPanel.js';
-import { typePopup, popSwitcher } from './creatorTypePop.js';
+import { typePopup } from './creatorTypePop.js';
 import { avatarPage, paintAvatar, avatarClick, avatarColourDrag, newAvatarUi } from './creatorAvatar.js';
 import { onPortraitsReady, portraitsReady } from '../ui/portrait.js';
 import { icon } from '../ui/icons.js';
@@ -57,7 +57,6 @@ export const creatorScreen = {
     let step = 0;
     let hover = null; // personality type the mouse is pointing at
     let peek = null; // personality type whose pop-up is open
-    let popVersion = 1; // which pop-up version to show (creatorTypePop.js; a lab until one is picked)
     const av = newAvatarUi(); // what the portrait page remembers (its open tab and layer)
 
     // A screen can be opened once every choice before it is made.
@@ -85,8 +84,7 @@ export const creatorScreen = {
                 ${canOpen(i) ? '' : 'disabled'} aria-label="Screen ${i + 1}"></button>`).join('')}
           </div>
           ${SCREENS[step] === 'ready' ? '' : draftCard(d)}
-          ${peek ? typePopup(peek, popVersion) : ''}
-          ${SCREENS[step] === 'type' ? popSwitcher(popVersion) : ''}
+          ${peek ? typePopup(peek) : ''}
         </div>`;
 
       renderWatch(previewStats(d), { name: cleanName(d.name), avatar: d.avatar }, { quiet: true });
@@ -112,9 +110,7 @@ export const creatorScreen = {
       // The portrait page has its own buttons (src/screens/creatorAvatar.js).
       if (SCREENS[step] === 'avatar' && avatarClick(el, d, av)) return draw();
 
-      if (el.dataset.popVersion) {
-        popVersion = Number(el.dataset.popVersion);
-      } else if (el.dataset.peek) {
+      if (el.dataset.peek) {
         // A personality type: open its pop-up first. "Choose" inside it picks.
         peek = el.dataset.peek;
         hover = null;

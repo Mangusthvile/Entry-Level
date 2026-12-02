@@ -32,6 +32,17 @@ export const RULEBOOK = [
     ],
   },
   {
+    id: 'personality',
+    name: 'Personality',
+    text: [
+      'You pick one of 16 personality types. None is better than another: each starts you somewhere different.',
+      'Your type adds 3 points to your starting attributes (everyone also starts with Knowledge 1, and your interest adds 1 more).',
+      'It gives you two starting skills: habits and ways of thinking, such as Focus or Curiosity. Some help in college, some in the challenges, some in both.',
+      'Every type also comes with a bad habit you are not shown. You can grow out of it by what you do in college, and then it is gone for good.',
+      'Some events happen more often to some types than to others.',
+    ],
+  },
+  {
     id: 'college',
     name: 'College',
     text: [
@@ -47,7 +58,8 @@ export const RULEBOOK = [
     name: 'Dice and results',
     text: [
       'Harder activities roll bigger dice: Easy d6, Moderate d8, Hard d12, Very Hard d20.',
-      'Your roll gets a bonus: half the average of the attributes the activity uses, +1 for each skill that fits it.',
+      'Your roll gets a bonus: a third of the average of the attributes the activity uses (rounded down), +1 for each skill that fits it.',
+      'Some skills let you roll two dice and keep the better one (Curiosity on Projects, Leadership in Clubs...). Pointing at an activity names the skill.',
       'Roll plus bonus, as a share of the die, gives the result: Failure (under a quarter), Poor, Satisfactory (half), Good (three quarters), Excellent (the whole die or more).',
       'A Failure gives nothing. A Poor result gives half. An Excellent one gives +1 extra. Doing something without the Energy for it takes 2 off the roll.',
     ],
@@ -99,7 +111,7 @@ export const RULEBOOK = [
       'Your actions fill the meter. Their actions cost you Energy. Fill the meter to win; reach 0 Energy and you lose.',
       'Each challenge counts one kind of action extra. The other side picks each attack at random.',
       'Stars come from Energy left: 45% or more is 3 stars, 20% or more is 2, otherwise 1.',
-      'After a win you get 40% of your max Energy back and a $300 paycheck.',
+      'After a win you get 40% of your max Energy back (some skills give more) and a $300 paycheck.',
     ],
   },
   {
@@ -109,6 +121,7 @@ export const RULEBOOK = [
       'Skills are good things you earn: capabilities, habits, relationships, accomplishments. They never hurt you.',
       'You are not told how to earn one until you have it. Your watch buzzes when you do.',
       'Passive skills always work. Conditional skills give you an extra choice, usually once per Round.',
+      'Your personality starts you with two skills. Everything else is earned in college and the career.',
       'Skills you learned are yours for good. Skills that stand for a thing or a person can be lost, and earned back.',
     ],
   },
@@ -164,13 +177,14 @@ export const TERMS = [
   { name: 'Technical attack', text: 'An attack that tests what you understand. The Fundamentals skill softens these.' },
   { name: 'Passive skill', text: 'A skill that is always working.' },
   { name: 'Conditional skill', text: 'A skill that gives you an extra choice when the moment is right, usually once per Round.' },
-  { name: 'Hidden Condition', text: 'Something bad that builds up from your choices, such as leaning on AI. You are never shown a list. You find out when it costs you: the "why" card names it.' },
+  { name: 'Hidden Condition', text: 'Something bad that builds up from your choices, such as leaning on AI. You are never shown a list. You find out when it costs you: the "why" card names it. Some go away for good if you change what you do.' },
   { name: 'Project', text: 'Finished work. Each one is an object in your Inventory with a quality (Rough, Solid, Good, Excellent). Together they power the Portfolio skill.' },
   { name: 'GPA', text: 'The average of your class grades, out of 4.0. It decides your standing at graduation.' },
   { name: 'Difficulty', text: 'How big a die an activity rolls: Easy d6, Moderate d8, Hard d12, Very Hard d20.' },
   { name: 'Academic Probation', text: 'A GPA under 2.0. You have until the end of Senior year to bring it up.' },
   { name: 'The "why" card', text: 'Shown after every challenge: what carried you, what hurt you, and what would have helped.' },
   { name: 'Stars', text: '1 to 3 per challenge won, from the Energy you had left. Total stars decide the ending.' },
+  { name: 'Personality', text: 'One of 16 types you pick at the start. It adds 3 points to your attributes, gives you two starting skills, and comes with a habit you can grow out of.' },
   { name: 'Finances', text: 'Your family background. It sets your starting Money, your bills, what family sends, and how often they can cover a bill.' },
 ];
 

@@ -144,14 +144,33 @@ body[data-screen='creator'] .screen { min-height: 0; overflow: hidden; padding: 
 /* Every picture is the same square (440 x 440) with the character the same
    height in it, so all 16 show at the same size. Never cropped. */
 .cr__pop-art img { width: 276px; height: 276px; object-fit: contain; display: block; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.45)); }
-.cr__pop-text { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); padding: var(--sp-5) var(--sp-5) var(--sp-4); text-align: left; }
 .cr__pop-group { font-size: var(--fs-xs); letter-spacing: 0.14em; text-transform: uppercase; color: var(--tint); }
 .cr__pop-title { font-family: var(--fredoka); font-size: 34px; font-weight: 600; line-height: 1.05; margin: 0; }
 .cr__pop-tag { margin: 0; font-size: var(--fs-md); color: var(--tint); }
 .cr__pop-about { margin: var(--sp-2) 0 0; font-size: var(--fs-md); line-height: 1.45; color: var(--text); }
-.cr__pop-bonuses { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-sm); }
-.cr__pop-bonuses li { display: flex; gap: var(--sp-2); align-items: flex-start; }
-.cr__pop-bonuses .icon { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--tint); }
 .cr__pop-buttons { display: flex; align-items: center; gap: var(--sp-3); margin-top: auto; padding-top: var(--sp-4); }
+/* The type pop-up: "Sheet" (Version 1.4, src/screens/creatorTypePop.js). */
+.tp1 { grid-template-columns: 280px 1fr; width: min(860px, calc(100vw - 48px)); }
+.tp1 .cr__pop-art img { width: 250px; height: 250px; }
+.tp1__text { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: var(--sp-4) var(--sp-5); text-align: left; }
+.tp1 .cr__pop-about { margin: 2px 0 4px; font-size: var(--fs-sm); }
+.tp1 .cr__sub { margin: 6px 0 2px; }
+.tp1__attrs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; width: 100%; }
+.tp1__attrs li {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 2px;
+  border: 1px solid var(--border); border-radius: 12px; color: var(--muted); opacity: 0.55;
+}
+.tp1__attrs li.is-on { opacity: 1; color: var(--text); border-color: var(--tint); background: color-mix(in srgb, var(--tint) 12%, transparent); }
+.tp1__attrs .icon { width: 16px; height: 16px; color: var(--tint); }
+.tp1__attrs b { font-size: 22px; line-height: 1; }
+.tp1__attrs span { font-size: 11px; }
+.tp1__skills { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; width: 100%; font-size: var(--fs-sm); }
+.tp1__skills li { display: flex; gap: 10px; align-items: center; line-height: 1.35; min-height: 30px; }
+.tp1__badge {
+  flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  border: 2px solid var(--tint); color: var(--tint);
+}
+.tp1__badge .icon { width: 16px; height: 16px; }
+.tp1 .cr__pop-buttons { padding-top: var(--sp-3); }
 @keyframes cr-fade { from { opacity: 0; } }
 @keyframes cr-pop { from { opacity: 0; transform: scale(0.94) translateY(8px); } }

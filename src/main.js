@@ -14,7 +14,6 @@ import './styles/base.css';
 import './styles/components.css';
 import './styles/layout.css';
 import './styles/creator.css';
-import './styles/typePop.css';
 import './styles/watch.css';
 import './styles/college.css';
 import './styles/fight.css';
