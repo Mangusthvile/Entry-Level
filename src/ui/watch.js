@@ -534,6 +534,8 @@ export function fxHtml(text) {
 
 /*
   The reply buttons. A reply r: { label, ok, why, effectText, ignoredText, ignoredBy,
+  (an event's replies carry no effectText: what you get shows after you choose;
+  a notice or an offer, "Borrow $400", can still say what it does),
   unlockedBy: { name, icon } (a skill or item unlocked it), blocked (a hidden
   condition closes it: `why` says so in its own words, never naming it) }.
   An unlocked reply has a gold edge and its skill's small icon; a closed one is
@@ -545,7 +547,7 @@ function replyButton(r, i) {
   return `
     <button class="${cls}" data-choice="${i}" ${r.ok ? '' : 'disabled'}>
       <b>${mark}${escapeHtml(r.label)}</b>
-      <small>${r.ok ? fxHtml(r.effectText) : escapeHtml(r.why)}</small>
+      ${r.ok ? (r.effectText ? `<small>${fxHtml(r.effectText)}</small>` : '') : `<small>${escapeHtml(r.why)}</small>`}
       ${r.ok && r.ignoredText ? skipNote(r.ignoredBy, r.ignoredText, 'skips') : ''}
     </button>`;
 }

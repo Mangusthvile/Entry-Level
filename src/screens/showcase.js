@@ -22,6 +22,7 @@ const h = escapeHtml;
 const skill = (id) => byId(data.skills, id);
 
 // A made-up conversation in three steps (the real ones are in data/events.js `next`).
+// `effectText` here is what a reply gives; the watch only learns it after you choose.
 const SAMPLE = {
   event: { name: 'The Screening Call', sender: 'A recruiter', type: 'opportunity', lead: 'Your phone rings. "Hi! Do you have fifteen minutes? I have a role that might be a fit."' },
   steps: [
@@ -36,12 +37,15 @@ const SAMPLE = {
   leads: ['', '"Great. Tell me about a project you are proud of."', '"Love it. Last question: what are you hoping to earn?"'],
 };
 
+// The replies as the watch shows them: labels, nothing about what they give.
+const hidden = (list) => list.map((r) => ({ ...r, effectText: '' }));
+
 function sampleConversation() {
   let step = 0;
   let charisma = 0; // the sample's changes, added up
   return openWatchEvent({
     event: SAMPLE.event,
-    replies: SAMPLE.steps[0],
+    replies: hidden(SAMPLE.steps[0]),
     conversation: true,
     closeLabel: 'Back to the Showcase',
     choose(i) {
@@ -50,7 +54,7 @@ function sampleConversation() {
       // The first reply of steps 1 and 2 leads on; anything else ends it.
       if (i === 0 && step < 2) {
         step += 1;
-        return { next: { lead: SAMPLE.leads[step], replies: SAMPLE.steps[step] } };
+        return { next: { lead: SAMPLE.leads[step], replies: hidden(SAMPLE.steps[step]) } };
       }
       return { die: null, effectText: charisma ? `Charisma +${charisma}` : '', fact: 'mearianDemonstrated' };
     },

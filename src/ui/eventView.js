@@ -4,7 +4,7 @@
   (src/screens/prep.js), which used to build these each in their own way.
 
   Use:
-    const { shown, replies } = replyViews(s, ev, act);   // for openWatchEvent
+    const { shown, replies } = replyViews(s, ev, act);   // for openWatchEvent (labels only: no effects)
     const out = college.chooseEvent(...);  return resultView(out);   // from choose()
     recurringText('payday', 'got', { money: 5 })   // "Your paycheck: +$500."
 */
@@ -13,24 +13,6 @@ import { data, byId } from '../data/index.js';
 import { eventChoiceStatus, activityById, gradeLetter } from '../engine/college.js';
 import { isConversation, nextStep } from '../engine/events.js';
 import { formatEffect, moneyText } from './format.js';
-
-// What a reply will do, as shown on its button. A skill or hidden condition is
-// never mentioned; a project, an item, extra Time, a roll bonus and a roll are.
-export function replyText(st) {
-  const c = st.choice;
-  const parts = [];
-  if (c.time) parts.push(`Time -${c.time}`);
-  if (c.rollBonus) parts.push(`Roll +${c.rollBonus}`);
-  const fx = formatEffect(st.effect);
-  if (fx) parts.push(fx);
-  if (c.project) parts.push('a finished project');
-  if (c.item) parts.push(byId(data.items, c.item).name);
-  if (c.gradeBoost) parts.push(`your lowest grade +${c.gradeBoost}`);
-  const text = parts.join(', ');
-  // "roll d6+1 · needs 4 · Charisma +2": the roll is a blue chip, the rest as usual.
-  if (st.roll) return [`roll d${st.roll.sides}${st.roll.bonus ? `+${st.roll.bonus}` : ''}`, `needs ${st.roll.atLeast}`, text].filter(Boolean).join(' · ');
-  return text || 'Nothing changes';
-}
 
 // The replies of an event that you can pick. A reply you can't pick isn't
 // drawn at all (the user, Version 1.7: "if you can't choose an option it
@@ -45,8 +27,11 @@ export function replyViews(s, ev, act = null) {
       label: st.choice.label,
       ok: st.ok,
       why: st.why,
-      effectText: replyText(st),
-      ignoredText: formatEffect(st.ignored),
+      // What a reply gives stays secret until you have chosen it (the user,
+      // Version 1.7: "if you know what you're going to get, that's unrealistic").
+      // A conversation shows it once its last reply is chosen.
+      effectText: '',
+      ignoredText: '',
       ignoredBy: st.ignoredBy?.name,
       unlockedBy: st.unlockedBy,
       blocked: st.blocked,
