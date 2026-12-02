@@ -135,14 +135,6 @@ function factEntries() {
   });
 }
 
-// The facts a skill names, as a block for its page (Version 1.10).
-export function skillFactBlock(k) {
-  const f = k.facts?.length ? data.facts.find((x) => x.id === k.facts[0]) : null;
-  if (!f) return null;
-  const src = data.sources.find((x) => x.id === f.source);
-  return { h: data.factTypes[f.type], lines: [`${f.text} (${src.name})`] };
-}
-
 const BUILDERS = {
   rulebook: () => {
     const rules = data.dictionary.rulebook.map((r) => ({ id: r.id, name: r.name, icon: 'scroll-text', sub: 'Rule', chips: [], blocks: [{ h: '', lines: r.text }] }));

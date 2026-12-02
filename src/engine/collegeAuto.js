@@ -145,17 +145,6 @@ export function autoYear(s, plan, rng = Math.random, opts = {}) {
   return { ...out, ...college.finishYear(s) };
 }
 
-// Play all of college from where it stands. `plans` is one plan per year (a
-// short list repeats its last year). Returns the last year's result.
-export function autoCollege(s, plans, rng = Math.random, opts = {}) {
-  let last = {};
-  while (s.phase === 'college') {
-    const plan = plans[Math.min(s.college.year, plans.length) - 1] ?? [];
-    last = autoYear(s, plan, rng, opts);
-  }
-  return last;
-}
-
 // A plan a careful student might follow (dev mode's jumps, and a baseline for checks).
 export const CAREFUL_PLAN = [
   ['class', 'class', 'personalWebsite', 'club', 'friend', 'rest'],

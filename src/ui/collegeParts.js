@@ -191,11 +191,6 @@ export function timeSlots(s, year = s.college.year) {
   return slots.slice(0, data.college.timePerYear);
 }
 
-// What a year's activities were, for the plan and the graduation summary.
-export function yearActs(s, year) {
-  return s.college.log.filter((e) => e.year === year && e.kind === 'activity');
-}
-
 // The small mark an activity leaves: its grade for a class, else its result.
 export function markOf(e) {
   if (e.grade !== null && e.grade !== undefined) return college.gradeLetter(e.grade);

@@ -122,4 +122,3 @@ body[data-bg='city'] #bg::after { background: rgba(13, 17, 23, 0.18); }
 .row { display: flex; gap: var(--sp-3); align-items: center; }
 .col { display: flex; flex-direction: column; gap: var(--sp-3); }
 .grow { flex: 1; }
-.center { display: grid; place-items: center; }

@@ -35,7 +35,6 @@ export function finance(s) {
 }
 
 export const activityById = (id) => byId(data.activities, id);
-export const categoryOf = (act) => byId(data.categories, act.cat);
 
 // ---------------------------------------------------------------- what skills and conditions change here
 
