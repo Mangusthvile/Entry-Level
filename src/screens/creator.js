@@ -32,6 +32,8 @@ import {
 import { tip } from '../ui/tutorial.js';
 
 const SCREENS = ['name', 'avatar', 'interest', 'finance', 'type', 'ready'];
+// Each page's tutorial lesson (src/data/tutorial.js).
+const LESSONS = { name: 'creatorName', avatar: 'creatorAvatar', interest: 'creatorInterest', finance: 'creatorFinance', type: 'creatorType' };
 
 // The "you" card in the bottom-left corner: who you are so far, with the watch in it.
 function draftCard(d) {
@@ -54,7 +56,6 @@ export const creatorScreen = {
   watch: true,
 
   render(root) {
-    tip('creator'); // Version 1.11: the first-time note beside the watch
     const d = newDraft();
     let step = 0;
     let hover = null; // personality type the mouse is pointing at
@@ -80,7 +81,7 @@ export const creatorScreen = {
           <div class="cr__top">
             <button class="btn btn--ghost btn--sm" data-go="${step - 1}" data-sound="back">← ${step === 0 ? 'Title' : 'Back'}</button>
           </div>
-          <div class="cr__stage ${SCREENS[step] === 'avatar' ? 'cr__stage--avatar' : ''}">${SCREENS[step] === 'avatar' ? avatarPage(d, av) : PAGES[SCREENS[step]](d, hover)}</div>
+          <div class="cr__stage ${SCREENS[step] === 'avatar' ? 'cr__stage--avatar' : ''}" data-page="${SCREENS[step]}">${SCREENS[step] === 'avatar' ? avatarPage(d, av) : PAGES[SCREENS[step]](d, hover)}</div>
           <div class="cr__dots">
             ${SCREENS.map((_, i) => `<button class="cr__dot ${i === step ? 'is-current' : ''}" data-go="${i}"
                 ${canOpen(i) ? '' : 'disabled'} aria-label="Screen ${i + 1}"></button>`).join('')}
@@ -96,6 +97,8 @@ export const creatorScreen = {
       const ready = SCREENS[step] === 'ready';
       dockWatch(root.querySelector('[data-watch-slot]'), { expand: !ready });
       if (SCREENS[step] === 'avatar') paintAvatar(root, d, av);
+      // The tutorial: one short pop-up per page, the first time you see it (data/tutorial.js).
+      if (LESSONS[SCREENS[step]]) tip(LESSONS[SCREENS[step]]);
 
       const input = root.querySelector('[data-name]');
       if (input && (caret !== null || step === 0)) {

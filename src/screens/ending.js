@@ -30,7 +30,6 @@ import { run, restartSameCharacter, restartFresh } from '../ui/careerController.
 import { saveRun } from '../ui/highScores.js';
 import { scoreView, scoreHtml, countUp } from '../ui/scoreReport.js';
 import { pickFact, factView } from '../engine/facts.js';
-import { tip } from '../ui/tutorial.js';
 
 const h = escapeHtml;
 const money = (n) => `$${n.toLocaleString('en-US')}`;
@@ -181,7 +180,6 @@ export const endingScreen = {
       stop = countUp(root, sv, { instant });
     };
     if (!counted) showReport(false);
-    else tip('ending'); // Version 1.11 (with the report up, it waits for it to close)
     countedRuns.add(s.runId);
 
     const onClick = (e) => {
@@ -189,7 +187,6 @@ export const endingScreen = {
         stop();
         root.querySelector('.sr2')?.remove();
         root.querySelector('[data-end]')?.focus();
-        tip('ending');
         return;
       }
       const act = e.target.closest('[data-end]')?.dataset.end;

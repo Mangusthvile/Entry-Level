@@ -130,7 +130,9 @@ body[data-screen='graduation'] .screen { min-height: 0; overflow: hidden; paddin
 /* ================================================================ the college screen
    "Timeline over the campus" (Version 1.3, src/screens/college.js): the year
    as a timeline along the top, the campus picture as a map below it. */
-.cm { flex: 1; min-height: 0; display: grid; grid-template-rows: 150px minmax(0, 1fr); gap: 10px; font-size: 13px; }
+/* The top row is 168px (Version 2.0; it was 150): a block on the timeline needs 64px for
+   its icon, a two-line name and a grade, and at 150 it ran over the numbers under it. */
+.cm { flex: 1; min-height: 0; display: grid; grid-template-rows: 168px minmax(0, 1fr); gap: 10px; font-size: 13px; }
 /* One row exactly as tall as .cm gives it (Version 1.6 fix: the panels used to grow
    to their content and spill onto the campus map in Senior year). */
 .cm-top { display: grid; grid-template-columns: 318px minmax(0, 1fr) 270px; grid-template-rows: minmax(0, 1fr); gap: 10px; min-height: 0; }
@@ -145,8 +147,10 @@ body[data-screen='graduation'] .screen { min-height: 0; overflow: hidden; paddin
 .cm-left { margin-left: auto; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
 .cm-left strong { font-family: var(--font-mono); font-size: 18px; color: var(--accent); }
 .cm-months, .cm-blocks { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+/* The blocks stay inside their row whatever is written in them (never over the numbers below). */
+.cm-blocks { min-height: 0; grid-template-rows: minmax(0, 1fr); }
 .cm-months i { font-style: normal; font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-faint); border-bottom: 1px solid var(--border); }
-.cm-block { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 3px 7px; border: 1px dashed var(--border-strong); border-radius: 4px; font-family: var(--font-mono); font-size: 10px; }
+.cm-block { min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 3px 7px; border: 1px dashed var(--border-strong); border-radius: 4px; font-family: var(--font-mono); font-size: 10px; }
 .cm-block.is-used { border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); border-top: 3px solid var(--c); background: color-mix(in srgb, var(--c) 18%, var(--panel-raised)); color: var(--c); }
 .cm-block .icon { width: 13px; height: 13px; flex: none; }
 .cm-block b { font-family: var(--font); font-size: 11px; font-weight: 600; line-height: 1.15; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

@@ -54,7 +54,7 @@ export const fightScreen = {
     let lastEnergy = f.player.energy;
     renderWatch(watchStats(), { name: s.character.name, avatar: s.character.avatar, line: whoYouAre(s).code });
     requestAnimationFrame(() => dockWatch(root.querySelector('[data-watch-slot]')));
-    tip('battle', { hold: true }); // Version 1.11: the first challenge waits while you read it
+    tip('fight', { hold: true }); // the tutorial: the first fight waits while you read it
 
     // onDone runs once, even if a button is clicked twice while the screen fades.
     let finished = false;

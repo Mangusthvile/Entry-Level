@@ -94,7 +94,7 @@
 }
 
 /* The ring around the edge of the screen. Its picture (--ring) is set by watch.js:
-   this year's time during college (one segment per time), otherwise Energy. */
+   your Energy (inside a place in the city: the round's Time, one segment per Time). */
 .watch__ring {
   position: absolute; inset: calc(6 * var(--u)); border-radius: 50%; pointer-events: none;
   background: var(--ring, none);

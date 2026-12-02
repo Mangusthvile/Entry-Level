@@ -64,7 +64,7 @@ function topBar(v, ui) {
       <div class="pt__time" data-tip="Time for this round. Activities use it; buying things doesn't. What is left when you go to the fight is lost." data-tip-pos="below">
         <span class="pt__pips">${timePips(v)}</span><b>${v.timeLeft}</b><small>of ${v.total} Time</small></div>
       <div class="pt__chip" data-tip="Your money" data-tip-pos="below">${icon('money')}<b>${moneyText(v.money)}</b></div>
-      <div class="pt__chip ${rentCls}" data-tip="${h(rentTip)}" data-tip-pos="below">${icon('house')}Rent <b>${moneyText(v.rent.amount)}</b>${v.rent.paid ? ' paid' : ''}</div>
+      <div class="pt__chip ${rentCls}" data-coach="rent" data-tip="${h(rentTip)}" data-tip-pos="below">${icon('house')}Rent <b>${moneyText(v.rent.amount)}</b>${v.rent.paid ? ' paid' : ''}</div>
       ${v.employed ? `<div class="pt__chip is-paid" data-tip="You have a job: a paycheck arrives at the start of every round." data-tip-pos="below">${icon('briefcase')}Pay <b>${moneyText(v.paycheck)}</b></div>` : `<div class="pt__chip is-dim" data-tip="No job yet: beat ${h(data.bosses.find((b) => b.id === data.prep.employedAfter).name)} and a paycheck arrives every round." data-tip-pos="below">${icon('briefcase')}No job yet</div>`}
       ${ui.view === 'city'
         ? `<button class="btn btn--primary pt__go" data-hq>${icon('swords')} The fight</button>`
@@ -197,7 +197,8 @@ export const prepScreen = {
       const queue = career.drawCareerEvents(s);
       const next = () => {
         const ev = queue.shift();
-        if (!ev) return tip('event');
+        if (!ev) return;
+        tip('event'); // the tutorial: the first event, as it arrives
         const go = eventSession(s, ev, (e, i) => career.chooseCareerEvent(s, e, i));
         message(ev, go.replies, (n) => go.choose(n), next, queue.length ? 'Next' : 'Back to it', go.conversation);
       };
@@ -226,7 +227,6 @@ export const prepScreen = {
             ui.say = sayAfter(did);
             draw();
             maybeEvent();
-            tip('rent'); // after the first thing done in the city, before leaving for the first challenge
           }
         },
       );
@@ -285,7 +285,7 @@ export const prepScreen = {
         ui.say = '';
         play('open');
         draw();
-        if (career.placeById(ui.view).sells?.length) tip('shop');
+        tip('place'); // the tutorial: the first time inside a place
         return showStats();
       }
     }
@@ -345,10 +345,8 @@ export const prepScreen = {
     draw();
     showStats();
     timer = setTimeout(() => roundNews(), 700);
-    // Version 1.11: first-time notes (they wait while the round's messages are on the watch).
+    // The tutorial: the city, the first time (it waits while the round's messages are on the watch).
     tip('prep');
-    if (career.roundNumber(s) >= 2) tip('victory');
-    if ((s.career.round.news ?? []).some((n) => n.kind === 'paycheck')) tip('paycheck');
 
     return () => {
       clearTimeout(timer);

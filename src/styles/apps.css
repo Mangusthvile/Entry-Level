@@ -148,16 +148,49 @@
 .wa__pager { display: flex; align-items: center; justify-content: center; gap: calc(8 * var(--u)); margin-top: calc(5 * var(--u)); font-family: var(--font-mono); font-size: calc(8 * var(--u)); color: var(--text-muted); }
 .wa__pager button:disabled { opacity: 0.3; cursor: default; }
 
-/* Version 1.11: a tutorial note beside the watch (src/ui/tutorial.js). */
-.wtip { position: fixed; z-index: 260; width: 330px; display: flex; gap: 12px; padding: 12px 14px; background: var(--panel-solid); border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border-strong)); border-radius: 14px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55); opacity: 0; transform: translateY(6px); transition: opacity 0.2s ease, transform 0.2s ease; }
-.wtip.is-in { opacity: 1; transform: none; }
-.wtip__ico { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
-.wtip__body { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.wtip__body small { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
-.wtip__body b { font-size: 15px; line-height: 1.2; }
-.wtip__body p { margin: 0; font-size: 13px; line-height: 1.42; color: var(--text); }
-.wtip__btns { display: flex; gap: 8px; margin-top: 6px; }
-.wtip__btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px; font: inherit; font-size: 12.5px; color: var(--text); background: transparent; border: 1px solid var(--border-strong); border-radius: 999px; cursor: pointer; }
-.wtip__btn .icon { width: 13px; height: 13px; }
-.wtip__btn--go { color: var(--on-accent); background: var(--accent); border-color: var(--accent); font-weight: 600; }
-.wtip.is-away { opacity: 0; pointer-events: none; }
+/* The tutorial's pop-ups (Version 2.0, src/ui/tutorial.js): a bubble beside the
+   part of the screen it explains, with a tail pointing at it.
+     .coach        the bubble (data-side: which side of the part it sits on)
+     .coach-spot   the frame around the part (is-dim: the rest of the screen darkens)
+     .coach-block  catches clicks on the rest of the screen while a step holds it */
+.coach { position: fixed; z-index: 262; width: 310px; padding: 13px 15px 11px; font-family: var(--font); color: var(--text); background: #1b2738; border: 2px solid var(--accent); border-radius: 14px; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6); opacity: 0; transition: opacity 0.18s ease, left 0.15s ease, top 0.15s ease; }
+.coach.is-in { opacity: 1; }
+.coach.is-away { opacity: 0; pointer-events: none; }
+.coach p { margin: 0; font-size: 14.5px; line-height: 1.45; }
+.coach__foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 10px; }
+.coach__dots { display: flex; gap: 4px; margin-right: auto; }
+.coach__dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--border-strong); }
+.coach__dots i.is-on { width: 14px; border-radius: 3px; background: var(--accent); }
+.coach__ok { padding: 5px 18px; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--on-accent); background: var(--accent); border: 0; border-radius: 999px; cursor: pointer; }
+.coach__ok:hover { filter: brightness(1.12); }
+.coach__ok:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.coach__skip { padding: 2px 4px; font: inherit; font-size: 12px; color: var(--text-muted); background: none; border: 0; cursor: pointer; text-decoration: underline; }
+/* The tail: a square turned on its corner, half behind the bubble's edge. --tail
+   is how far along that edge it sits (set by tutorial.js, to aim at the part). */
+.coach__tail { position: absolute; width: 16px; height: 16px; background: #1b2738; border: solid var(--accent); border-width: 0 2px 2px 0; }
+.coach[data-side='above'] .coach__tail { left: var(--tail); bottom: -10px; transform: translateX(-50%) rotate(45deg); }
+.coach[data-side='below'] .coach__tail { left: var(--tail); top: -10px; transform: translateX(-50%) rotate(225deg); }
+.coach[data-side='left'] .coach__tail { top: var(--tail); right: -10px; transform: translateY(-50%) rotate(-45deg); }
+.coach[data-side='right'] .coach__tail { top: var(--tail); left: -10px; transform: translateY(-50%) rotate(135deg); }
+.coach[data-side='none'] .coach__tail { display: none; }
+/* It leans toward its part now and then, so the eye finds the tail. */
+.coach.is-in[data-side='above'] { animation: coach-lean-y 1.6s ease-in-out infinite; --lean: 5px; }
+.coach.is-in[data-side='below'] { animation: coach-lean-y 1.6s ease-in-out infinite; --lean: -5px; }
+.coach.is-in[data-side='left'] { animation: coach-lean-x 1.6s ease-in-out infinite; --lean: 5px; }
+.coach.is-in[data-side='right'] { animation: coach-lean-x 1.6s ease-in-out infinite; --lean: -5px; }
+@keyframes coach-lean-y { 50% { transform: translateY(var(--lean)); } }
+@keyframes coach-lean-x { 50% { transform: translateX(var(--lean)); } }
+/* A click somewhere else while a step holds the screen: the bubble shakes. */
+.coach.is-nudged .coach__ok { animation: coach-nudge 0.4s ease; }
+@keyframes coach-nudge { 30% { transform: scale(1.18); } 60% { transform: scale(0.96); } }
+
+.coach-spot { position: fixed; z-index: 261; box-sizing: border-box; pointer-events: none; border: 2px solid var(--accent); border-radius: 10px; opacity: 0; transition: opacity 0.18s ease, left 0.15s ease, top 0.15s ease, width 0.15s ease, height 0.15s ease; }
+.coach-spot.is-in { opacity: 1; }
+.coach-spot.is-away { opacity: 0; }
+.coach-spot.is-round { border-radius: 50%; }
+.coach-spot.is-dim { box-shadow: 0 0 0 4px rgba(88, 166, 255, 0.25), 0 0 0 200vmax rgba(4, 8, 14, 0.55); }
+.coach-spot.is-pulse { animation: coach-pulse 1.2s ease-in-out infinite; }
+@keyframes coach-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(88, 166, 255, 0.55); } 50% { box-shadow: 0 0 0 9px rgba(88, 166, 255, 0); } }
+.coach-block { position: fixed; inset: 0; z-index: 260; }
+.coach-block.is-away { display: none; }
+@media (prefers-reduced-motion: reduce) { .coach, .coach-spot { animation: none !important; } }

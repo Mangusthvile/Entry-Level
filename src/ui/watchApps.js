@@ -57,7 +57,6 @@ import { SETTINGS, getSetting, setSetting } from './settings.js';
 import { setWatchClick, enterWatchApps, leaveWatchApps, refreshWatchBadge } from './watch.js';
 import { showSideCard, showBookPage, closeSide } from './watchSide.js';
 import { setNoteClick, dismissNotes } from './skillNotes.js';
-import { setTipRulebook } from './tutorial.js';
 import { tagsOf, sections, entries } from './dictionaryModel.js';
 import { showScreen, currentScreen } from './router.js';
 import { holdGame, releaseGame } from './pause.js';
@@ -88,8 +87,6 @@ const canOpen = () => ['college', 'graduation', 'prep', 'fight'].includes(curren
 export function initWatchApps() {
   setWatchClick(() => openApps());
   setNoteClick((skillId) => openApps({ app: 'skills', skill: skillId }));
-  // Version 1.11: a tutorial note's "Rulebook" button opens its page in the Dictionary app.
-  setTipRulebook({ can: canOpen, open: (page) => openApps({ app: 'dictionary', entry: page }) });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !ui) return;
     // Escape closes the search box first, then the apps.

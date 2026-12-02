@@ -4,8 +4,8 @@
   Every screen that shows it gives it a home: a round slot in a "you" panel
   (src/ui/youPanel.js), where it sits like a gauge (dockWatch).
     - At rest it shows your portrait in its round frame (src/ui/portrait.js;
-      a person icon if the portrait parts aren't installed). The ring around its screen is this year's
-      time during college (one segment per time), otherwise Energy.
+      a person icon if the portrait parts aren't installed). The ring around its screen is your
+      Energy, in green (inside a place in the city: the round's Time, one segment per Time).
     - Point at it (or tab to it) and it grows and shows your stats, laid out as in
       the Version 1.1 sketch (src/ui/watchStats.js): an Energy arc with Energy now
       and max Energy at its two ends, Money, then the six attributes in two

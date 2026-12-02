@@ -26,10 +26,10 @@ export const SETTINGS = [
     fallback: 1,
   },
   {
-    // Version 1.11: the first-time notes on the watch (src/ui/tutorial.js).
+    // The tutorial's pop-ups (src/ui/tutorial.js).
     key: 'tips',
-    label: 'Tutorial notes',
-    about: 'Short notes the first time something new comes up. Turning them on again shows every one again.',
+    label: 'Tutorial',
+    about: 'Short pop-ups the first time something new comes up. Turning it on again shows every one again.',
     options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }],
     fallback: 'on',
   },

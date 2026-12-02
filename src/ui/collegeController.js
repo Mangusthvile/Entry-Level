@@ -21,7 +21,6 @@
 */
 
 import { state } from '../state.js';
-import { data } from '../data/index.js';
 import * as college from '../engine/college.js';
 import { renderWatch, openWatchEvent, dockWatch } from './watch.js';
 import { borrowOffer } from './borrowOffer.js';
@@ -42,13 +41,10 @@ export function mountCollege(root, { render, onGraduate, onFailed }) {
   let closeEvent = null;
   let busy = false; // an event is on the watch: clicks on the screen wait
 
-  // The watch's ring shows this year's Time: used, and left.
+  // The watch's ring is your Energy, in green, as everywhere else (Version 2.0;
+  // it used to be the year's Time in blue, which the timeline shows already).
   const showStats = () => {
-    renderWatch(
-      s.stats,
-      { name: s.character.name, avatar: s.character.avatar, line: `${s.college.timeLeft} Time left` },
-      { ring: { total: data.college.timePerYear, left: s.college.timeLeft, locked: 0 } },
-    );
+    renderWatch(s.stats, { name: s.character.name, avatar: s.character.avatar, line: `${s.college.timeLeft} Time left` });
     showSkillNotes(s); // a skill earned or lost buzzes the watch with a note
   };
 
@@ -70,6 +66,7 @@ export function mountCollege(root, { render, onGraduate, onFailed }) {
   // Calls done(the engine's answer to the last reply) when it is closed.
   function showEvent(ev, { act = null, choose, closeLabel, done }) {
     busy = true;
+    tip('event'); // the tutorial: the first event, as it arrives
     const go = eventSession(s, ev, choose, act);
     closeEvent = openWatchEvent({
       event: ev,
@@ -84,7 +81,6 @@ export function mountCollege(root, { render, onGraduate, onFailed }) {
       onClose() {
         closeEvent = null;
         busy = false;
-        tip('event'); // Version 1.11: after the first event
         done(go.last);
       },
     });
@@ -97,11 +93,12 @@ export function mountCollege(root, { render, onGraduate, onFailed }) {
     ui.confirmEnd = false;
     ui.news = [];
     draw();
-    // Version 1.11: first-time notes once the dice have landed.
+    // The tutorial, once the dice have landed: the GPA after your first class,
+    // and End year the first time all the year's Time is used.
     const last = ui.last;
     setTimeout(() => {
-      if (last.dice.length) tip('dice');
-      if (last.act.cat === 'classes') tip('class');
+      if (last.act.cat === 'classes') tip('gpa');
+      if (s.college.timeLeft === 0) tip('endYear');
     }, 1300);
   }
 
@@ -210,14 +207,14 @@ export function mountCollege(root, { render, onGraduate, onFailed }) {
     ui.cat = 'classes';
     ui.news = [...billNews, ...res.news];
     draw();
-    if (s.college.year >= 3) tip('junior');
+    if (s.college.year === 2) tip('internships');
   }
 
   root.addEventListener('click', onClick);
   draw();
+  // The tutorial (src/data/tutorial.js): the campus the first time, internships a year ahead.
   tip('college');
-  tip('activity');
-  if (s.college.year >= 3) tip('junior');
+  if (s.college.year === 2) tip('internships');
 
   return () => {
     stopDice?.();

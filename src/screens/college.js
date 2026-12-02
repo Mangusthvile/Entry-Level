@@ -130,8 +130,8 @@ function timeline(s, y) {
       <div class="cm-months">${data.college.months.map((m) => `<i>${m}</i>`).join('')}</div>
       <div class="cm-blocks">${blocks.join('')}</div>
       <div class="cm-nums">
-        <span data-tip-pos="below" data-tip="${h(y.standing ? `${y.standing.name}. ${y.standing.result}` : 'The average of your class grades.')}"><small>GPA</small><b class="${y.probation ? 'text-boss' : ''}">${y.gpa}</b></span>
-        <span data-tip-pos="below" data-tip="Paid when the year ends."><small>Bills due</small><b class="${bills.canPay ? '' : 'text-boss'}">${moneyText(bills.bill)}</b></span>
+        <span data-coach="gpa" data-tip-pos="below" data-tip="${h(y.standing ? `${y.standing.name}. ${y.standing.result}` : 'The average of your class grades.')}"><small>GPA</small><b class="${y.probation ? 'text-boss' : ''}">${y.gpa}</b></span>
+        <span data-coach="bills" data-tip-pos="below" data-tip="Paid when the year ends."><small>Bills due</small><b class="${bills.canPay ? '' : 'text-boss'}">${moneyText(bills.bill)}</b></span>
         <span><small>Money</small><b>${moneyText(y.money)}</b></span>
         <span><small>Energy</small><b class="${y.energy <= 0 ? 'text-boss' : ''}">${y.energy}/${y.maxEnergy}</b></span>
       </div>
