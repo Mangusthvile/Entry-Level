@@ -264,6 +264,9 @@ body:not(.has-event) #app { transition: filter var(--med); }
 .wev__result .wev__fact { width: auto; margin-top: calc(1 * var(--u)); padding: calc(5 * var(--u)) 0 0; background: none; border: 0; border-top: 1px solid rgba(255, 255, 255, 0.12); border-radius: 0; }
 .wev__result .wev__fact { font-size: calc(7.9 * var(--u)); line-height: 1.35; }
 .wev__result .wev__fact p { font-size: inherit; }
+/* Version 1.11: the longest facts (over 190 characters) a little smaller, so a result
+   with a roll line still sits inside the round dial. */
+.wev__result .wev__fact--long { font-size: calc(7.4 * var(--u)); line-height: 1.3; }
 
 /* ---------- replies a skill unlocked, and replies a hidden condition closes (Version 1.7) ---------- */
 .wev__reply.is-unlocked { border-color: rgba(227, 179, 65, 0.7); background: rgba(227, 179, 65, 0.08); }

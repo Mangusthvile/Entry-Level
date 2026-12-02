@@ -324,7 +324,7 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
           ${rolled ? '<div class="wev__line"><small>The roll</small><span class="wev__rolltext"></span></div>' : ''}
           <div class="wev__line"><small>${heading}</small><span class="wev__fx ${pieces.length ? '' : 'wev__fx--none'}">${pieces.length ? fxHtml(out.effectText) : 'Nothing changes.'}</span>
             ${out.ignoredText ? skipNote(said.ignoredBy, out.ignoredText, 'shrugged off') : ''}</div>
-          ${fact ? `<div class="wev__fact"><span class="wev__factlabel">${icon(fact.quote ? 'quote' : 'info')} ${escapeHtml(fact.label)}</span><p>${escapeHtml(fact.text)}</p><small>${escapeHtml(fact.source)}</small></div>` : ''}
+          ${fact ? `<div class="wev__fact ${fact.text.length > 190 ? 'wev__fact--long' : ''}"><span class="wev__factlabel">${icon(fact.quote ? 'quote' : 'info')} ${escapeHtml(fact.label)}</span><p>${escapeHtml(fact.text)}</p><small>${escapeHtml(fact.source)}</small></div>` : ''}
         </div>
         <button class="wev__reply wev__reply--go" data-close data-sound="close" ${rolled ? 'hidden' : ''}>${closeLabel}</button>
       </div>`;

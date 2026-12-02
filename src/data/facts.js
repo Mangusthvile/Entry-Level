@@ -166,7 +166,7 @@ export const FACTS = [
   {
     id: 'EDU04', topic: 'college', type: 'tip', source: 'ryan',
     title: 'Join a club in your first year',
-    text: 'Asked what a first-year computer science student should do to become a stronger internship applicant, Ryan Aljaari recommended joining organizations such as the AI Club and Imagine Software while continuing to build projects.',
+    text: 'For first-year computer science students who want to be stronger internship applicants, Ryan Aljaari recommended joining organizations such as the AI Club and Imagine Software while continuing to build projects.',
     where: 'Club recruitment',
   },
   {
