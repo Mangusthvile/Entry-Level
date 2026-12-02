@@ -96,3 +96,7 @@ body.side-card .watch.is-event { --ex: 50vw; }
 .wev--side .wev__from { font-size: calc(9.4 * var(--u)); font-weight: 600; color: var(--text); }
 .wev--side .wev__from .icon { width: calc(11 * var(--u)); height: calc(11 * var(--u)); }
 .wev__replies.is-waiting { opacity: 0.35; pointer-events: none; transition: opacity 200ms; }
+
+/* Version 1.10: the skill's fact, to point at (src/ui/factPop.js). */
+.sd-card__fact { align-self: flex-start; flex-direction: row; gap: 6px; padding: 3px 10px; }
+.sd-card__fact small { font-size: 12px; }

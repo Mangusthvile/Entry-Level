@@ -189,13 +189,13 @@ export const PREP_ACTIVITIES = [
     lead: 'Two people at the corner table are arguing about tabs and spaces. Join in?', go: 'Pull up a chair' }),
   cafe({ id: 'newFriend', name: 'Coffee with someone new', icon: 'user-plus', time: 1, energy: -2, money: -1, difficulty: 'easy', attrs: ['charisma', 'adaptability'], gain: { charisma: 1, friends: 1 }, cat: 'socialize',
     lead: "Someone from your old building is in line. You never really talked. Buy them a coffee?", go: 'Buy two coffees' }),
-  cafe({ id: 'coffeeChat', name: 'Coffee chat with a developer', icon: 'coffee', time: 2, energy: -4, money: -1, difficulty: 'moderate', attrs: ['charisma', 'experience'], skills: ['networking'], gain: { charisma: 1, experience: 1 }, cat: 'socialize', tags: ['outreach'],
+  cafe({ id: 'coffeeChat', facts: ['INT06'], name: 'Coffee chat with a developer', icon: 'coffee', time: 2, energy: -4, money: -1, difficulty: 'moderate', attrs: ['charisma', 'experience'], skills: ['networking'], gain: { charisma: 1, experience: 1 }, cat: 'socialize', tags: ['outreach'],
     lead: 'A developer from a studio downtown said yes to a coffee. You have 30 minutes.',
     choices: [
       { label: 'Ask how they got hired' },
       { label: 'Ask them to look at your portfolio', rollBonus: 1, needs: { projects: 1 }, energy: -3 },
     ] }),
-  cafe({ id: 'meetup', name: 'Networking meetup', icon: 'users', time: 2, energy: -6, difficulty: 'moderate', attrs: ['charisma', 'adaptability'], skills: ['networking'], gain: { charisma: 2 }, cat: 'socialize', tags: ['outreach'],
+  cafe({ id: 'meetup', facts: ['TEAM02'], name: 'Networking meetup', icon: 'users', time: 2, energy: -6, difficulty: 'moderate', attrs: ['charisma', 'adaptability'], skills: ['networking'], gain: { charisma: 2 }, cat: 'socialize', tags: ['outreach'],
     lead: 'Forty name tags, one long table, and a speaker who is running late.',
     choices: [
       { label: 'Work the room', rollBonus: 1, energy: -3 },
@@ -203,34 +203,34 @@ export const PREP_ACTIVITIES = [
     ] }),
 
   // ------------------------------------------------ Library: Knowledge
-  library({ id: 'readDocs', name: 'Read technical documentation', icon: 'book-open', time: 1, energy: -3, difficulty: 'easy', attrs: ['knowledge'], gain: { knowledge: 1 },
+  library({ id: 'readDocs', facts: ['PRO04'], name: 'Read technical documentation', icon: 'book-open', time: 1, energy: -3, difficulty: 'easy', attrs: ['knowledge'], gain: { knowledge: 1 },
     lead: 'The docs for the tool everyone uses. Nobody has read them. You could be the one.', go: 'Start reading' }),
-  library({ id: 'studyFundamentals', name: 'Study the fundamentals', icon: 'code-xml', time: 2, energy: -6, difficulty: 'moderate', attrs: ['knowledge', 'discipline'], skills: ['fundamentals'], gain: { knowledge: 2 },
+  library({ id: 'studyFundamentals', facts: ['EDU02'], name: 'Study the fundamentals', icon: 'code-xml', time: 2, energy: -6, difficulty: 'moderate', attrs: ['knowledge', 'discipline'], skills: ['fundamentals'], gain: { knowledge: 2 },
     lead: 'Data structures, algorithms, the stuff interviews love. A quiet table is free.',
     choices: [
       { label: 'Work through it yourself' },
       { label: 'Have an AI tutor explain it', rollBonus: 1, effect: { aiLessons: 1 } },
     ] }),
-  library({ id: 'learnLanguage', name: 'Learn a new language', icon: 'languages', time: 2, energy: -7, difficulty: 'hard', attrs: ['knowledge', 'adaptability'], gain: { knowledge: 2, adaptability: 1 },
+  library({ id: 'learnLanguage', facts: ['PRO04', 'JOB05'], name: 'Learn a new language', icon: 'languages', time: 2, energy: -7, difficulty: 'hard', attrs: ['knowledge', 'adaptability'], gain: { knowledge: 2, adaptability: 1 },
     lead: 'A thick book on a language you have never used. Two days with it?', go: 'Open chapter one' }),
 
   // ------------------------------------------------ Coworking Space: Experience, projects
-  coworking({ id: 'debugTogether', name: 'Test and debug with others', icon: 'bug', time: 1, energy: -3, difficulty: 'easy', attrs: ['experience', 'knowledge'], gain: { experience: 1 },
+  coworking({ id: 'debugTogether', facts: ['DEV03', 'TEAM01'], name: 'Test and debug with others', icon: 'bug', time: 1, energy: -3, difficulty: 'easy', attrs: ['experience', 'knowledge'], gain: { experience: 1 },
     lead: "The table next to you can't find a bug. Four eyes beat two.", go: 'Pull up their code' }),
-  coworking({ id: 'polishPortfolio', name: 'Polish your portfolio', icon: 'presentation', time: 1, energy: -3, difficulty: 'easy', attrs: ['creativity', 'experience'], gain: { projects: 1 }, needs: { projects: 1 },
+  coworking({ id: 'polishPortfolio', facts: ['JOB04'], name: 'Polish your portfolio', icon: 'presentation', time: 1, energy: -3, difficulty: 'easy', attrs: ['creativity', 'experience'], gain: { projects: 1 }, needs: { projects: 1 },
     lead: 'Screenshots, a short write-up, a link that works. Make your projects look finished.', go: 'Clean it up' }),
-  coworking({ id: 'sideProject', name: 'Build a side project', icon: 'hammer', time: 3, energy: -8, difficulty: 'moderate', attrs: ['experience', 'creativity'], gain: { experience: 1 }, cat: 'projects', makes: 'sideProject',
+  coworking({ id: 'sideProject', facts: ['EDU05', 'PRO02'], name: 'Build a side project', icon: 'hammer', time: 3, energy: -8, difficulty: 'moderate', attrs: ['experience', 'creativity'], gain: { experience: 1 }, cat: 'projects', makes: 'sideProject',
     lead: 'A desk, a free afternoon, and an idea you keep coming back to.',
     choices: [
       { label: 'Write it yourself' },
       { label: 'Let an AI write most of it', rollBonus: 2, effect: { aiShortcuts: 1 } },
     ] }),
-  coworking({ id: 'openSource', name: 'Contribute to open source', icon: 'git-pull-request', time: 2, energy: -6, difficulty: 'hard', attrs: ['knowledge', 'experience'], gain: { experience: 2 }, cat: 'projects', makes: 'openSource',
+  coworking({ id: 'openSource', facts: ['DEV02'], name: 'Contribute to open source', icon: 'git-pull-request', time: 2, energy: -6, difficulty: 'hard', attrs: ['knowledge', 'experience'], gain: { experience: 2 }, cat: 'projects', makes: 'openSource',
     lead: 'A project you use has an issue labelled "good first issue". It has been open for a year.', go: 'Fork it' }),
   // Version 1.9: the Workplace Initiative skill's own activity (once you have a job).
   coworking({ id: 'extraTicket', name: 'Take on an extra ticket', icon: 'hand-helping', time: 1, money: 1, energy: -3, difficulty: 'easy', attrs: ['experience', 'discipline'], gain: { experience: 1 }, cat: 'employment', tags: ['work'], employed: true, needsSkill: 'workplaceInitiative', oncePerRound: true,
     lead: 'Your lead mentions a ticket nobody has picked up. "Only if you have time." You have an hour.', go: 'Pick it up' }),
-  coworking({ id: 'userFeedback', name: 'Gather feedback from users', icon: 'message-square-heart', time: 1, energy: -2, difficulty: 'easy', attrs: ['charisma', 'adaptability'], gain: { users: 1 }, needs: { projects: 2 },
+  coworking({ id: 'userFeedback', facts: ['PRO02'], name: 'Gather feedback from users', icon: 'message-square-heart', time: 1, energy: -2, difficulty: 'easy', attrs: ['charisma', 'adaptability'], gain: { users: 1 }, needs: { projects: 2 },
     lead: 'Put your project in front of five strangers and watch them use it. Painful. Useful.', go: 'Hand them the laptop' }),
 
   // ------------------------------------------------ Gym: Discipline
@@ -246,13 +246,13 @@ export const PREP_ACTIVITIES = [
   // ------------------------------------------------ Creative Studio: Creativity
   studio({ id: 'brainstorm', name: 'Brainstorm ideas', icon: 'lightbulb', time: 1, energy: -2, difficulty: 'easy', attrs: ['creativity'], gain: { creativity: 1 },
     lead: 'A wall of sticky notes and a rule: no idea is too dumb today.', go: 'Grab a marker' }),
-  studio({ id: 'designWorkshop', name: 'Design workshop', icon: 'pen-tool', time: 2, money: -1, energy: -5, difficulty: 'moderate', attrs: ['creativity', 'adaptability'], skills: ['gameDesign'], gain: { creativity: 2 },
+  studio({ id: 'designWorkshop', facts: ['GAME01'], name: 'Design workshop', icon: 'pen-tool', time: 2, money: -1, energy: -5, difficulty: 'moderate', attrs: ['creativity', 'adaptability'], skills: ['gameDesign'], gain: { creativity: 2 },
     lead: 'Today: design a game mechanic in an hour, with paper and dice. Then swap and play.',
     choices: [
       { label: 'Go for something strange', rollBonus: -1, effect: { adaptability: 1 } },
       { label: 'Keep it simple and polish it', rollBonus: 1 },
     ] }),
-  studio({ id: 'prototype', name: 'Build a prototype', icon: 'shapes', time: 3, energy: -8, difficulty: 'moderate', attrs: ['creativity', 'knowledge'], gain: { creativity: 1 }, cat: 'projects', makes: 'prototype',
+  studio({ id: 'prototype', facts: ['GAME02'], name: 'Build a prototype', icon: 'shapes', time: 3, energy: -8, difficulty: 'moderate', attrs: ['creativity', 'knowledge'], gain: { creativity: 1 }, cat: 'projects', makes: 'prototype',
     lead: 'Grey boxes, placeholder sounds, and the first time it is actually fun.', go: 'Start building' }),
 
   // ------------------------------------------------ Community Center: Adaptability
@@ -270,11 +270,11 @@ export const PREP_ACTIVITIES = [
   // ------------------------------------------------ Your Apartment: Energy (always free)
   apartment({ id: 'sleep', name: 'Sleep in', icon: 'bed', time: 2, energyPct: 35, cat: 'rest',
     lead: 'No alarm. Blackout curtains. You earned this.', go: 'Sleep' }),
-  apartment({ id: 'relax', name: 'Play video games', icon: 'gamepad-2', time: 1, energyPct: 15, cat: 'rest',
+  apartment({ id: 'relax', facts: ['WELL04', 'WELL02'], name: 'Play video games', icon: 'gamepad-2', time: 1, energyPct: 15, cat: 'rest',
     lead: 'Theo set up the co-op game you both like. One level. Maybe two.', go: 'Pick up a controller' }),
   apartment({ id: 'cook', name: 'Cook a real meal', icon: 'cooking-pot', time: 1, energyPct: 10, difficulty: 'easy', attrs: ['discipline'], gain: { maxEnergy: 2 }, cat: 'rest',
     lead: 'Something with vegetables in it, for once.', go: 'Start chopping' }),
-  apartment({ id: 'practiceAtHome', name: 'Practice at home', icon: 'code-xml', time: 2, energy: -4, difficulty: 'easy', attrs: ['knowledge', 'discipline'], gain: { knowledge: 1 },
+  apartment({ id: 'practiceAtHome', facts: ['EDU02'], name: 'Practice at home', icon: 'code-xml', time: 2, energy: -4, difficulty: 'easy', attrs: ['knowledge', 'discipline'], gain: { knowledge: 1 },
     lead: 'Your desk, your old practice problems, nobody watching.', go: 'Open the editor' }),
 
   // ------------------------------------------------ Electronics Store
@@ -284,32 +284,32 @@ export const PREP_ACTIVITIES = [
     lead: 'Your old laptop drive might still have your projects on it. Priya can try.', go: 'Pay for recovery' }),
 
   // ------------------------------------------------ Career Center
-  careerCenter({ id: 'resume', award: { skill: 'resumeBuilding', atLeast: 'good' }, name: 'Improve your résumé', icon: 'file-text', time: 1, energy: -2, difficulty: 'easy', attrs: ['creativity', 'charisma'], gain: { charisma: 1 }, employed: false,
+  careerCenter({ id: 'resume', facts: ['JOB05'], award: { skill: 'resumeBuilding', atLeast: 'good' }, name: 'Improve your résumé', icon: 'file-text', time: 1, energy: -2, difficulty: 'easy', attrs: ['creativity', 'charisma'], gain: { charisma: 1 }, employed: false,
     lead: 'Ms. Alvarez reads it twice and asks what "various tasks" means.', go: 'Rewrite it together' }),
-  careerCenter({ id: 'mockInterview', award: { skill: 'interviewPreparation', atLeast: 'good' }, name: 'Practice an interview', icon: 'mic', time: 2, energy: -5, difficulty: 'moderate', attrs: ['knowledge', 'charisma'], gain: { knowledge: 1, charisma: 1 },
+  careerCenter({ id: 'mockInterview', facts: ['AI03', 'JOB05'], award: { skill: 'interviewPreparation', atLeast: 'good' }, name: 'Practice an interview', icon: 'mic', time: 2, energy: -5, difficulty: 'moderate', attrs: ['knowledge', 'charisma'], gain: { knowledge: 1, charisma: 1 },
     lead: 'A practice interview with a whiteboard question at the end. Just like the real thing.',
     choices: [
       { label: 'Answer as you would for real' },
       { label: 'Record it and watch it back', time: 1, rollBonus: 2 },
     ] }),
-  careerCenter({ id: 'mentorship', name: 'Book a mentor', icon: 'phone-call', time: 1, gives: 'mentorCall', needs: { charisma: 2 },
+  careerCenter({ id: 'mentorship', facts: ['INT06'], name: 'Book a mentor', icon: 'phone-call', time: 1, gives: 'mentorCall', needs: { charisma: 2 },
     lead: 'A senior developer will take one call from you, whenever you need it.', go: 'Book the call' }),
   // Version 1.9: the Entrepreneurship skill's own activity.
-  careerCenter({ id: 'pitchFunding', name: 'Pitch for funding', icon: 'briefcase-business', time: 1, energy: -3, difficulty: 'moderate', attrs: ['charisma', 'creativity'], pay: { failure: 0, poor: 1, satisfactory: 2, good: 4, excellent: 5 }, gain: {}, needs: { projects: 1 }, needsSkill: 'entrepreneurship', oncePerRound: true,
+  careerCenter({ id: 'pitchFunding', facts: ['PRO03', 'GAME03'], name: 'Pitch for funding', icon: 'briefcase-business', time: 1, energy: -3, difficulty: 'moderate', attrs: ['charisma', 'creativity'], pay: { failure: 0, poor: 1, satisfactory: 2, good: 4, excellent: 5 }, gain: {}, needs: { projects: 1 }, needsSkill: 'entrepreneurship', oncePerRound: true,
     lead: 'A small fund for local makers meets on Thursdays. Five minutes, one project, one ask.', go: 'Make the pitch' }),
-  careerCenter({ id: 'presentation', name: 'Practice a presentation', icon: 'presentation', time: 1, energy: -3, difficulty: 'moderate', attrs: ['charisma', 'creativity'], gain: { charisma: 1, creativity: 1 }, employed: true,
+  careerCenter({ id: 'presentation', facts: ['GAME04'], name: 'Practice a presentation', icon: 'presentation', time: 1, energy: -3, difficulty: 'moderate', attrs: ['charisma', 'creativity'], gain: { charisma: 1, creativity: 1 }, employed: true,
     lead: 'Your team demo is next week. Run it here first, in front of strangers.', go: 'Start the slides' }),
 
   // ------------------------------------------------ Restaurant
   restaurant({ id: 'lunchFriend', name: 'Lunch with a friend', icon: 'utensils', time: 1, money: -1, energy: 8, difficulty: 'easy', attrs: ['charisma'], gain: { charisma: 1 }, cat: 'socialize', needs: { friends: 1 },
     lead: 'Your friend picked the place. They always pick the good place.', go: 'Order the special' }),
-  restaurant({ id: 'teamDinner', name: 'Professional dinner', icon: 'wine', time: 2, money: -3, difficulty: 'moderate', attrs: ['charisma', 'experience'], gain: { charisma: 1, experience: 1 }, cat: 'socialize', employed: true,
+  restaurant({ id: 'teamDinner', facts: ['TEAM02'], name: 'Professional dinner', icon: 'wine', time: 2, money: -3, difficulty: 'moderate', attrs: ['charisma', 'experience'], gain: { charisma: 1, experience: 1 }, cat: 'socialize', employed: true,
     lead: "Your manager's table, with two people from another team. Which fork is it?", go: 'Sit down' }),
 
   // ------------------------------------------------ Employment Agency: Money
   agency({ id: 'delivery', name: 'Deliveries', icon: 'bike', time: 1, money: 1, energy: -4, cat: 'employment', tags: ['work'],
     lead: 'Six orders across town. The app says 40 minutes. The app is lying.', go: 'Take the bag' }),
-  agency({ id: 'tempJob', name: 'Temp office work', icon: 'briefcase', time: 2, energy: -6, difficulty: 'easy', attrs: ['discipline'], pay: { failure: 1, poor: 2, satisfactory: 3, good: 3, excellent: 4 }, gain: {}, cat: 'employment', tags: ['work'],
+  agency({ id: 'tempJob', facts: ['TEAM03'], name: 'Temp office work', icon: 'briefcase', time: 2, energy: -6, difficulty: 'easy', attrs: ['discipline'], pay: { failure: 1, poor: 2, satisfactory: 3, good: 3, excellent: 4 }, gain: {}, cat: 'employment', tags: ['work'],
     lead: 'Two days of data entry for a company that still uses fax machines.',
     choices: [
       { label: 'Do the hours' },
@@ -320,7 +320,7 @@ export const PREP_ACTIVITIES = [
   // Version 1.9: Side Hustle's gig is an activity like the others (it was its own row and rule).
   agency({ id: 'sideHustle', name: 'Pick up a gig', icon: 'badge-dollar-sign', time: 2, needsSkill: 'sideHustle', oncePerRound: true, skillPay: 'sideHustle', cat: 'employment', tags: ['work'],
     lead: 'The gig app has three jobs near you tonight. They pay better if you show up on time.', go: 'Take the gigs' }),
-  agency({ id: 'freelance', name: 'Freelance development', icon: 'laptop', time: 3, energy: -8, difficulty: 'hard', attrs: ['knowledge', 'experience'], pay: { failure: 0, poor: 2, satisfactory: 4, good: 6, excellent: 7 }, gain: { experience: 1 }, cat: 'employment', tags: ['work'], needs: { knowledge: 6 },
+  agency({ id: 'freelance', facts: ['DEV02'], name: 'Freelance development', icon: 'laptop', time: 3, energy: -8, difficulty: 'hard', attrs: ['knowledge', 'experience'], pay: { failure: 0, poor: 2, satisfactory: 4, good: 6, excellent: 7 }, gain: { experience: 1 }, cat: 'employment', tags: ['work'], needs: { knowledge: 6 },
     lead: 'A small business wants a booking page by Friday. They found you online.',
     choices: [
       { label: 'Take the job' },

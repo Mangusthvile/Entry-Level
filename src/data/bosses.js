@@ -39,6 +39,7 @@ export const SHARED_LADDER = ['jobHunt', 'techInterview', 'legacyCodebase', 'dea
 export const BOSSES = [
   {
     id: 'jobHunt',
+    facts: ['JOB04', 'INT06', 'PRO01', 'PRO02'],
     number: 1,
     name: 'The Job Hunt',
     bg: 'boss1',
@@ -59,10 +60,10 @@ export const BOSSES = [
     ],
     fits: { presentation: 1.5, practical: 0, creative: 0, team: 0 }, // alone, showing what you have done
     reward: { effect: { money: 3 }, text: 'A signing bonus' }, // DRAFT
-    facts: ['mearianDemonstrated', 'ryanReachOut'],
   },
   {
     id: 'techInterview',
+    facts: ['AI03', 'AI05', 'JOB05', 'EDU02'],
     number: 2,
     name: 'The Technical Interview',
     bg: 'boss2',
@@ -79,10 +80,10 @@ export const BOSSES = [
     ],
     fits: { technical: 1.25, presentation: 1.25, creative: 0.75, team: 0 }, // alone in the room
     reward: { effect: { knowledge: 1 }, text: 'You learned from the questions you missed' }, // DRAFT
-    facts: ['ryanAi', 'mockRusso'],
   },
   {
     id: 'legacyCodebase',
+    facts: ['DEV03', 'DEV02', 'DEV05'],
     number: 3,
     name: 'The Legacy Codebase',
     bg: 'boss3',
@@ -93,10 +94,10 @@ export const BOSSES = [
     ],
     fits: { practical: 1.5, technical: 1.25, creative: 0.75, presentation: 0 },
     reward: { effect: { experience: 1 }, text: 'You know this codebase now' }, // DRAFT
-    facts: ['onetTasks'],
   },
   {
     id: 'deadline',
+    facts: ['TEAM04', 'GAME05', 'TEAM03'],
     number: 4,
     name: 'The Deadline',
     bg: 'boss4',
@@ -113,10 +114,10 @@ export const BOSSES = [
     ],
     fits: { team: 1.5, practical: 1.25, creative: 0.75, presentation: 0 },
     reward: { effect: { discipline: 1, money: 2 }, text: 'Overtime pay, and a lesson in pacing' }, // DRAFT
-    facts: ['onetTimePressure', 'onet40Hours', 'ghagHours'],
   },
   {
     id: 'pitchMeeting',
+    facts: ['GAME03', 'GAME02', 'GAME04'],
     number: 5,
     name: 'The Pitch Meeting',
     interest: 'games',
@@ -127,10 +128,10 @@ export const BOSSES = [
       { id: 'willItSell', name: '"Will It Sell?"', damage: 12, halvedIf: { min: { charisma: 6 } } },
     ],
     fits: { presentation: 1.5, creative: 1.5, technical: 0.75, practical: 0 },
-    facts: ['ghagProducts', 'ghagJob'],
   },
   {
     id: 'productionOutage',
+    facts: ['DEV04', 'DEV01', 'PRO05'],
     number: 5,
     name: 'The Production Outage',
     interest: 'software',
@@ -152,6 +153,5 @@ export const BOSSES = [
       },
     ],
     fits: { practical: 1.5, technical: 1.25, creative: 0.75, presentation: 0 },
-    facts: ['ryan200Apps', 'blsDuties'],
   },
 ];

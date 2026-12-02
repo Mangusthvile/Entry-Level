@@ -62,7 +62,7 @@ function sampleConversation() {
         step += 1;
         return { next: { lead: SAMPLE.leads[step], replies: hidden(SAMPLE.steps[step]) } };
       }
-      return { die: null, effectText: charisma ? `Charisma +${charisma}` : '', fact: 'mearianDemonstrated' };
+      return { die: null, effectText: charisma ? `Charisma +${charisma}` : '', fact: 'JOB04' };
     },
     onClose() {},
   });
@@ -144,6 +144,13 @@ function lendSkills(what) {
 // open() shows version n; it returns a close function, or nothing when it opens a screen.
 const CHOICES = [];
 
+// Version 1.10 (decided by Claude overnight, change freely): where the facts are.
+const DECIDED_110 = [
+  ['dictionary', 'Dictionary: Facts'],
+  ['sources', 'Credits: Sources'],
+  ['conversation', 'A fact on the watch'],
+];
+
 // Decided in Version 1.9: the Skills app stays a List (Groups and Grid were removed).
 const DECIDED_19 = [
   ['many', 'Skills: 28 skills'],
@@ -211,6 +218,11 @@ export const showcaseScreen = {
             <p>With 84 skills, a strong run holds 20 to 30. The Skills app stays one list, newest first, that scrolls (picked over Groups and Grid). The skill you pick opens on the card beside the watch.</p>
             <div class="sc-v">${DECIDED_19.map(([what, label]) => `<button class="btn btn--sm" data-try19="${what}">${label}</button>`).join('')}</div>
           </section>
+          <section class="panel sc-card sc-card--decided">
+            <header><small>Version 1.10</small><h2>Facts and sources</h2></header>
+            <p>Built overnight without a pick. The Dictionary's new Facts bookmark holds all 47 with full sources; Credits has a Sources page. On the watch a fact is labelled by its kind (Statistic, Direct quote...). After a college activity, and on a skill's card, point at the small fact button to read it.</p>
+            <div class="sc-v">${DECIDED_110.map(([what, label]) => `<button class="btn btn--sm" data-try110="${what}">${label}</button>`).join('')}</div>
+          </section>
         </div>
       </div>`;
 
@@ -224,6 +236,15 @@ export const showcaseScreen = {
         return;
       }
       if (appTry) return openApps({ app: appTry.dataset.appTry, skill: appTry.dataset.appTry === 'skills' ? 'networking' : null });
+      const t110 = e.target.closest('[data-try110]')?.dataset.try110;
+      if (t110 === 'dictionary') return showScreen('dictionary', { back: 'showcase', section: 'facts' });
+      if (t110 === 'sources') return showScreen('credits', { back: 'showcase', page: 'sources' });
+      if (t110 === 'conversation') {
+        close?.();
+        renderWatch(state.stats, { name: state.character.name, avatar: state.character.avatar }, { quiet: true });
+        close = sampleConversation();
+        return;
+      }
       const t19 = e.target.closest('[data-try19]')?.dataset.try19;
       if (t19) {
         lendSkills(t19);

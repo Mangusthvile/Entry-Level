@@ -44,8 +44,8 @@ import { play } from './sound.js';
 import { statsHtml } from './watchStats.js';
 import { diceHtml, rollDice } from './collegeParts.js';
 import { openConversation, conversationSay, conversationMore, closeSide } from './watchSide.js';
-import { data } from '../data/index.js';
 import { state, unreadCount } from '../state.js';
+import { factView } from '../engine/facts.js';
 
 // How long the watch stays open by itself after a stat changes (milliseconds).
 const POP_MS = 2600;
@@ -305,7 +305,7 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
       return;
     }
     // The end (or an ordinary event): what happened and the fact, on the watch.
-    const fact = out.fact ? factOf(out.fact) : null;
+    const fact = factView(out.fact);
     // Version 1.6: a city activity's roll is a numbered die of its own size (d6 to d20).
     const big = out.roll?.sides ? out.roll : null;
     const rolled = big || (out.die !== null && out.die !== undefined);
@@ -324,7 +324,7 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
           ${rolled ? '<div class="wev__line"><small>The roll</small><span class="wev__rolltext"></span></div>' : ''}
           <div class="wev__line"><small>${heading}</small><span class="wev__fx ${pieces.length ? '' : 'wev__fx--none'}">${pieces.length ? fxHtml(out.effectText) : 'Nothing changes.'}</span>
             ${out.ignoredText ? skipNote(said.ignoredBy, out.ignoredText, 'shrugged off') : ''}</div>
-          ${fact ? `<div class="wev__fact"><span class="wev__factlabel">${icon('info')} Did you know?</span><p>${fact.text}</p><small>${fact.source}</small></div>` : ''}
+          ${fact ? `<div class="wev__fact"><span class="wev__factlabel">${icon(fact.quote ? 'quote' : 'info')} ${escapeHtml(fact.label)}</span><p>${escapeHtml(fact.text)}</p><small>${escapeHtml(fact.source)}</small></div>` : ''}
         </div>
         <button class="wev__reply wev__reply--go" data-close data-sound="close" ${rolled ? 'hidden' : ''}>${closeLabel}</button>
       </div>`;
@@ -565,12 +565,6 @@ const repliesHtml = (replies) => replies.map((r, i) => replyButton(r, i)).join('
 
 function skipNote(skillName, effectText, verb) {
   return `<span class="wev__skip">${icon('shield-check')} ${skillName ?? 'You'} ${verb} ${effectText}</span>`;
-}
-
-function factOf(id) {
-  const f = data.facts.find((x) => x.id === id);
-  if (!f) return null;
-  return { text: f.text, source: data.sources.find((x) => x.id === f.source)?.name ?? '' };
 }
 
 // A die (same markup as the college dice, styled in college.css).

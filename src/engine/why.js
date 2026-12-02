@@ -15,7 +15,7 @@
       reward:  { lines: [text] } | null   what the win gives you
       hurt:    { name, amount, times, line, helps: [text] } | null
       taken:   [{ id, name, amount, share }]
-      fact:    { text, source }
+      fact:    { text, source, label, quote }   one of the boss's facts (engine/facts.js)
       advice:  the boss's defeat line (only after a loss)
     }
 
@@ -32,6 +32,7 @@ import { summary, fitOf, rewardFor } from './battle.js';
 import { fightStars } from './score.js';
 import { valueOf } from './college.js';
 import { moneyText } from '../ui/format.js';
+import { pickFact, factView } from './facts.js';
 
 const LABELS = Object.fromEntries(
   [...data.stats, data.maxEnergy, ...data.counters].map((x) => [x.key, x.short ?? x.label]),
@@ -252,9 +253,10 @@ export function whyFor(s, fight, { rng = Math.random } = {}) {
   // What a win gives you (applied by career.finishFight).
   const reward = rewardLines(s, fight);
 
-  const factId = pick(boss.facts, rng);
-  const fact = byId(data.facts, factId);
-  const source = byId(data.sources, fact.source).name;
+  // Version 1.10: the first of the boss's facts this run hasn't shown (any, if all were).
+  // Kept on the fight, so the card and the ending (two calls) show the same one.
+  fight.factId ??= pickFact(s, boss.facts, { repeat: true }) ?? pick(boss.facts, rng);
+  const fact = factView(fight.factId);
 
   // The meter fills instead of a health bar draining (data/scenes.js).
   const progress = Math.round((100 * (fight.foe.maxHealth - fight.foe.health)) / fight.foe.maxHealth);
@@ -282,7 +284,7 @@ export function whyFor(s, fight, { rng = Math.random } = {}) {
     saved,
     hidden,
     reward,
-    fact: { text: fact.text, source },
+    fact,
     advice:
       sum.result === 'won' ? '' : data.defeatEndings.find((e) => e.boss === boss.id)?.advice ?? '',
   };

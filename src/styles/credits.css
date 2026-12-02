@@ -24,3 +24,15 @@ body[data-screen='credits'] .screen { position: relative; min-height: 0; padding
 .crc__table td:first-child { width: 92px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
 .crc__table td:nth-child(2) { white-space: normal; }
 .crc__table td small { font-size: 11.5px; }
+
+/* Version 1.10: the Sources page, and the two tabs above the document. */
+.crd-tabs { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--border-strong); border-radius: 999px; }
+.crd-tabs button { padding: 4px 14px; font: inherit; font-size: 13px; color: var(--text-muted); background: transparent; border: 0; border-radius: 999px; cursor: pointer; }
+.crd-tabs button.is-on { color: var(--text); background: var(--panel-2, rgba(255, 255, 255, 0.08)); }
+.crs__cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; min-height: 0; }
+.crs__col h2 { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+.crs__col ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; }
+.crs__col li { padding-left: 12px; border-left: 2px solid var(--border-strong); }
+.crs__col li p { margin: 0; font-size: 12.5px; line-height: 1.3; }
+.crs__col li small { display: block; font-size: 11.5px; color: var(--text-muted); overflow-wrap: anywhere; }
+.crs__col li em { font-style: normal; font-size: 11px; color: var(--accent); white-space: nowrap; }

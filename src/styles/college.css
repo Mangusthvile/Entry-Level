@@ -296,3 +296,8 @@ body[data-screen='graduation'] .screen { min-height: 0; overflow: hidden; paddin
 .grad__foot .row { flex: none; gap: var(--sp-2); }
 .grad__ladder .boss-list { flex-direction: row; gap: 10px; font-size: 12px; }
 .grad__ladder .boss-list__item { padding: 0; align-items: center; }
+
+/* Version 1.10: a fact after an activity, in the result box (src/ui/factPop.js). */
+.cl-res__fact { margin-left: auto; flex-direction: row; gap: 4px; padding: 1px 7px; }
+.cl-res__fact .icon { width: 13px; height: 13px; }
+.cl-res__fact small { font-size: 10.5px; }

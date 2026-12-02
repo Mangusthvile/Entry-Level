@@ -31,6 +31,7 @@ import {
   periodStart, skillEffects, requiredLess, useRequiredLess,
 } from './skills.js';
 import { summary, rewardFor } from './battle.js';
+import { pickFact } from './facts.js';
 import { cityEvents } from './events.js';
 import { hasHidden, endPeriod, afterPayment } from './hidden.js';
 import { payRequired, familyHelpLeft } from './resources.js';
@@ -256,6 +257,8 @@ export function doPrepActivity(s, id, choiceIndex = null, rng = Math.random) {
     kind: 'prep', id: act.id, act, choice: st.choice, round: roundNumber(s), time: st.time,
     dice, kept: dice.length ? Math.max(...dice) : null, sides: st.sides, bonus: st.bonus.total, bonusParts: st.bonus.parts,
     final, outcome, effect: applied, project, item, regained, awarded,
+    // A fact after it, if one fits and this run hasn't shown it yet (Version 1.10).
+    fact: pickFact(s, act),
   };
   s.career.log.push(done);
   syncSkills(s);

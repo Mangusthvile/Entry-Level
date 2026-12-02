@@ -23,6 +23,7 @@ import { syncSkills, gainSkill, loseSkill, hasSkill, skillById, periodStart, req
 import { valueOf, missing, gpa, gpaOrNull, COMPUTED } from './values.js';
 import { payRequired, familyHelpLeft, mustRest } from './resources.js';
 import * as events from './events.js';
+import { pickFact } from './facts.js';
 import { hiddenRolls, hiddenCloses, hasHidden, addHidden, clearHidden, bump, endPeriod, afterPayment } from './hidden.js';
 
 export { valueOf, missing, gpa, gpaOrNull };
@@ -574,7 +575,7 @@ export function doActivity(s, activityId, rng = Math.random, mods = {}) {
     effect: applied,
     project,
     awarded,
-    facts: act.facts ?? [],
+    fact: pickFact(s, act), // Version 1.10: one fact, the first this run has not shown
   };
   c.log.push(done);
   syncSkills(s); // skills earned by doing an activity a number of times
@@ -712,7 +713,9 @@ export function resolveEvent(s, ev, index, rng = Math.random, apply = applyEffec
   if (!success) for (const [key, n] of Object.entries(st.choice.failTally ?? {})) bump(s, key, n);
   record(s, 'eventAnswered', ev.name);
   recordAttributeGains(s, applied, ev.name);
-  return { id: ev.id, event: ev, choice: st.choice, index, die, bonus: st.roll?.bonus ?? 0, success, effect: applied, ignored: st.ignored, fact: ev.fact, ...extras };
+  // A fact after the last reply (not a step that leads on), the first this run hasn't shown (Version 1.10).
+  const fact = success && st.choice.next ? null : pickFact(s, ev);
+  return { id: ev.id, event: ev, choice: st.choice, index, die, bonus: st.roll?.bonus ?? 0, success, effect: applied, ignored: st.ignored, fact, ...extras };
 }
 
 // The player replies to an end-of-year event.

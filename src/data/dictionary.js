@@ -1,7 +1,7 @@
 /*
   The Game Dictionary's own text (Version 1.2; design document, Idea 2).
 
-  The Dictionary has five sections. Two are written here (Rulebook and
+  The Dictionary has six sections (Facts since Version 1.10, built from facts.js). Two are written here (Rulebook and
   Terminology) and so are the tag definitions. The other two are built from the
   data the game really uses, so they can never disagree with it:
     Statistics  from stats.js (ATTRIBUTES, RESOURCES)
@@ -19,6 +19,7 @@ export const SECTIONS = [
   { id: 'skills', name: 'Skills', icon: 'sparkles', about: 'Every skill, with exact effects.' },
   { id: 'tags', name: 'Tags', icon: 'tag', about: 'The labels on skills.' },
   { id: 'terms', name: 'Terminology', icon: 'book-a', about: 'Words the game uses.' },
+  { id: 'facts', name: 'Facts', icon: 'book-open-text', about: 'What the research found, with its sources.' }, // Version 1.10
 ];
 
 export const RULEBOOK = [

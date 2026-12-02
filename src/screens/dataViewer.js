@@ -209,7 +209,7 @@ const SECTIONS = {
           (c) =>
             `${esc(c.label)}<br><span class="muted">${c.roll ? `roll ${c.roll.atLeast}+: ` : ''}${esc(effectText(c.effect))}</span>`,
         ),
-        factList(e.fact ? [e.fact] : []),
+        factList(e.facts),
       ]);
     return (
       panel('college events', table(['Event', 'Choice A', 'Choice B', 'Fact'], rows(data.collegeEvents))) +
@@ -229,12 +229,12 @@ const SECTIONS = {
         data.finalEndings.map((e) => [`<strong>${esc(e.name)}</strong>`, e.minScore.toLocaleString('en-US'), esc(e.text.games), esc(e.text.software)]),
       ),
     ) +
-    panel('ending screen', `<p>Facts: ${factList(data.endingFacts)}</p><p class="muted">${esc(data.salaryJoke)}</p>`),
+    panel('ending screen', `<p>Facts: ${factList(data.endingFacts)}. After a win: games ${factList(data.winFacts.games)}, software ${factList(data.winFacts.software)}.</p><p class="muted">${esc(data.salaryJoke)}</p>`),
 
   facts: () =>
     panel(
-      `facts (${data.facts.length}, only from PLAN.md section 11)`,
-      table(['Id', 'Fact', 'Source'], data.facts.map((f) => [`<code>${esc(f.id)}</code>`, esc(f.text), esc(sourceName(f.source))])),
+      `facts (${data.facts.length}, Version 1.10: the design's table, checked against the papers)`,
+      table(['Id', 'Type', 'Fact', 'Source', 'Where'], data.facts.map((f) => [`<code>${esc(f.id)}</code>`, esc(data.factTypes[f.type]), esc(f.text), esc(sourceName(f.source)), esc(f.where)])),
     ),
 };
 

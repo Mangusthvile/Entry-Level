@@ -124,6 +124,7 @@ export function createState(choices = {}) {
     },
 
     eventsSeen: [], // event ids already drawn, so they don't repeat
+    factsSeen: [], // fact ids already shown this run, so they don't repeat (engine/facts.js)
   };
   // The personality's hidden condition (Version 1.4) and the finance tier's
   // (Version 1.7: Financial Instability). Never shown, cleared by doing something.

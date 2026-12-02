@@ -10,5 +10,10 @@ import { mountDictionary } from '../ui/dictionaryView.js';
 export const dictionaryScreen = {
   bg: 'title',
   watch: false,
-  render: (root) => mountDictionary(root, { onClose: () => showScreen('title'), closeLabel: 'Title screen' }),
+  // params: { back: 'showcase', section: 'facts' } (Version 1.10: the Showcase opens the Facts)
+  render: (root, params = {}) => mountDictionary(root, {
+    onClose: () => showScreen(params.back ?? 'title'),
+    closeLabel: params.back === 'showcase' ? 'Showcase' : 'Title screen',
+    start: params.section ? { section: params.section } : {},
+  }),
 };

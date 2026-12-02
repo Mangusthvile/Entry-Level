@@ -53,6 +53,8 @@ import messagesSquare from 'lucide-static/icons/messages-square.svg?url';
 import bookOpen from 'lucide-static/icons/book-open.svg?url';
 import lock from 'lucide-static/icons/lock.svg?url';
 import info from 'lucide-static/icons/info.svg?url';
+import quote from 'lucide-static/icons/quote.svg?url'; // Version 1.10: a direct quote's label
+import bookOpenText from 'lucide-static/icons/book-open-text.svg?url'; // Version 1.10: the Dictionary's Facts section
 import alert from 'lucide-static/icons/triangle-alert.svg?url';
 import arrowRight from 'lucide-static/icons/arrow-right.svg?url';
 import play from 'lucide-static/icons/play.svg?url';
@@ -247,7 +249,7 @@ const ICONS = {
   briefcase: workingClass,
   'code-xml': codeXml, presentation, users, handshake, 'messages-square': messagesSquare,
   'book-open': bookOpen, 'graduation-cap': grades,
-  lock, info, alert, 'arrow-right': arrowRight, play, dices, 'shield-check': shieldCheck,
+  lock, info, quote, 'book-open-text': bookOpenText, alert, 'arrow-right': arrowRight, play, dices, 'shield-check': shieldCheck,
   coffee, bird, 'phone-call': phoneCall, 'fast-forward': fastForward,
   'skip-forward': skipForward, star, skull, trophy, hourglass, heart,
   'circle-check': circleCheck, circle, 'message-square': messageSquare,

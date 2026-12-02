@@ -55,7 +55,7 @@ function foot(w, buttons) {
       <footer class="why__foot">
         <div class="why__fact">
           <span class="why__factico">${ficon('info', 'icon--lg')}</span>
-          <div><b>Did you know?</b><p>${h(w.fact.text)}</p><small>${h(w.fact.source)}</small></div>
+          <div><b>${h(w.fact.label)}</b><p>${h(w.fact.text)}</p><small>${h(w.fact.source)}</small></div>
         </div>
         <div class="why__buttons">
           ${buttons.map((b) => `<button class="btn ${b.primary ? 'btn--primary' : ''}" data-why-act="${b.act}">${h(b.label)}</button>`).join('')}

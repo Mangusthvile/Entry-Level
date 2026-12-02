@@ -8,6 +8,10 @@
   code editor, cards with samples, and this): one document with a table, like
   the ending's report card, so the game opens and closes with the same kind
   of page. Styles: src/styles/credits.css (it borrows .rc from career.css).
+
+  Version 1.10: a second page, Sources: every source the game's facts come
+  from, as the two papers cite them, with its address and how many facts use it
+  (src/data/facts.js). Two tabs above the document switch between them.
 */
 
 import { data } from '../data/index.js';
@@ -23,6 +27,34 @@ const byGroup = (g) => data.credits.filter((c) => c.group === g);
 function txt(s) {
   if (!s) return '';
   return s.startsWith('DRAFT:') ? `<mark class="crd-draft">${h(s.slice(6).trim())}</mark>` : h(s);
+}
+
+// The Sources page (Version 1.10): one column per paper.
+function sources() {
+  const col = (paper) => {
+    const list = data.sources.filter((src) => src.paper === paper.id);
+    return `
+      <section class="crs__col">
+        <h2>${h(paper.name)}</h2>
+        <ol>
+          ${list.map((src) => {
+            const n = data.facts.filter((f) => f.source === src.id).length;
+            return `<li><p>${h(src.cite)}</p><small>${src.link ? `${h(src.link)} · ` : ''}<em>${n} fact${n === 1 ? '' : 's'} in the game</em></small></li>`;
+          }).join('')}
+        </ol>
+      </section>`;
+  };
+  return `
+    <article class="rc crc crs">
+      <header class="rc__head">
+        <div>
+          <small>Sources</small>
+          <h1>Where the facts come from</h1>
+          <span>${data.facts.length} facts and quotes, each checked against the two papers. Every one is in the Dictionary under Facts.</span>
+        </div>
+      </header>
+      <div class="crs__cols">${data.papers.map(col).join('')}</div>
+    </article>`;
 }
 
 function report() {
@@ -61,16 +93,29 @@ export const creditsScreen = {
 
   render(root, params = {}) {
     const back = params.back ?? 'title';
+    let page = params.page ?? 'credits';
+    const draw = () => {
     root.innerHTML = `
       <div class="crd">
         <div class="crd-top">
-          <button class="btn btn--ghost btn--sm" data-back data-sound="back" data-autofocus>← ${back === 'ending' ? 'Back to your review' : 'Title'}</button>
+          <button class="btn btn--ghost btn--sm" data-back data-sound="back" data-autofocus>← ${back === 'ending' ? 'Back to your review' : back === 'showcase' ? 'Showcase' : 'Title'}</button>
+          <nav class="crd-tabs">
+            <button class="${page === 'credits' ? 'is-on' : ''}" data-page="credits">Credits</button>
+            <button class="${page === 'sources' ? 'is-on' : ''}" data-page="sources">Sources</button>
+          </nav>
         </div>
-        <div class="crd-body">${report()}</div>
+        <div class="crd-body">${page === 'sources' ? sources() : report()}</div>
       </div>`;
+    };
+    draw();
 
     const onClick = (e) => {
-      if (e.target.closest('[data-back]')) showScreen(back);
+      if (e.target.closest('[data-back]')) return showScreen(back);
+      const tab = e.target.closest('[data-page]');
+      if (tab && tab.dataset.page !== page) {
+        page = tab.dataset.page;
+        draw();
+      }
     };
     root.addEventListener('click', onClick);
     return () => root.removeEventListener('click', onClick);

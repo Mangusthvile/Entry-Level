@@ -6,6 +6,7 @@
 */
 
 import { data, byId } from '../data/index.js';
+import { factView } from '../engine/facts.js';
 import * as college from '../engine/college.js';
 import { heldSkills } from '../engine/skills.js';
 import { signedFor, signedMoney, moneyText, signed, escapeHtml, skillNewsText } from './format.js';
@@ -257,6 +258,7 @@ export function resultInfo(r) {
     gains: gainList(r.effect),
     lines,
     short,
+    fact: factView(r.fact), // Version 1.10: a fact this run hasn't shown, if one fits
   };
 }
 

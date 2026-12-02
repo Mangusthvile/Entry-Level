@@ -114,6 +114,35 @@ function tagEntries() {
   });
 }
 
+// Version 1.10: every fact and quote from the two papers, with its full source.
+const TOPIC_ICONS = {
+  college: 'graduation-cap', internships: 'briefcase', jobs: 'badge-dollar-sign', projects: 'hammer', development: 'code-xml',
+  teamwork: 'users', ai: 'bot', games: 'gamepad-2', wellbeing: 'heart', vr: 'glasses',
+};
+function factEntries() {
+  return data.facts.map((f) => {
+    const src = data.sources.find((x) => x.id === f.source);
+    const topic = data.factTopics.find((x) => x.id === f.topic);
+    const paper = data.papers.find((x) => x.id === src.paper);
+    return {
+      id: f.id, name: f.title, icon: TOPIC_ICONS[f.topic], sub: data.factTypes[f.type], chips: [topic.name, f.id],
+      blocks: [
+        { h: data.factTypes[f.type], lines: [f.text] },
+        { h: 'Source', lines: [`${src.cite}${src.link ? ` ${src.link}` : ''}`] },
+        { h: 'Where it comes up', lines: [`${f.where}. From the ${paper.name}.`] },
+      ],
+    };
+  });
+}
+
+// The facts a skill names, as a block for its page (Version 1.10).
+export function skillFactBlock(k) {
+  const f = k.facts?.length ? data.facts.find((x) => x.id === k.facts[0]) : null;
+  if (!f) return null;
+  const src = data.sources.find((x) => x.id === f.source);
+  return { h: data.factTypes[f.type], lines: [`${f.text} (${src.name})`] };
+}
+
 const BUILDERS = {
   rulebook: () => {
     const rules = data.dictionary.rulebook.map((r) => ({ id: r.id, name: r.name, icon: 'scroll-text', sub: 'Rule', chips: [], blocks: [{ h: '', lines: r.text }] }));
@@ -123,6 +152,7 @@ const BUILDERS = {
   statistics: statEntries,
   skills: skillEntries,
   tags: tagEntries,
+  facts: factEntries,
   terms: () => data.dictionary.terms.map((t) => ({ id: t.name, name: t.name, icon: 'book-a', sub: 'Term', chips: [], blocks: [{ h: '', lines: [t.text] }] })),
 };
 

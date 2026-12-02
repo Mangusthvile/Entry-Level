@@ -29,9 +29,17 @@ import { starText } from '../ui/prepParts.js';
 import { run, restartSameCharacter, restartFresh } from '../ui/careerController.js';
 import { saveRun } from '../ui/highScores.js';
 import { scoreView, scoreHtml, countUp } from '../ui/scoreReport.js';
+import { pickFact, factView } from '../engine/facts.js';
 
 const h = escapeHtml;
 const money = (n) => `$${n.toLocaleString('en-US')}`;
+
+// A fact after the ending's text (Version 1.10): the first of its facts this run
+// hasn't shown, kept on the run so a second visit (back from Credits) shows the same.
+function endingFact(s, ids) {
+  s.endingFact ??= pickFact(s, ids ?? [], { repeat: true });
+  return factView(s.endingFact);
+}
 
 // What this ending says: the stamp, the title and the text.
 function endingView(s, whys) {
@@ -41,17 +49,15 @@ function endingView(s, whys) {
   // College ended the run: a GPA under 2.0, or a bill nobody could pay.
   if (s.college.failed) {
     const e = data.collegeEndings[s.college.failed];
-    const f = data.facts.find((x) => x.id === e.fact);
-    const fact = f ? ` Did you know? ${f.text} (${byId(data.sources, f.source).name})` : '';
+    const fact = endingFact(s, e.facts);
     const where = `${data.college.yearNames[s.college.year - 1]} year, GPA ${gpaOrNull(s) === null ? 'none yet' : gpa(s).toFixed(2)}.`;
-    return { ...base, whys: [], kind: 'defeat', stamp: e.stamp, title: e.title, text: `${e.text} ${where}${fact}` };
+    return { ...base, whys: [], kind: 'defeat', stamp: e.stamp, title: e.title, text: `${e.text} ${where}`, fact };
   }
   // The rent came due in the city and nobody could cover it (Version 1.5).
   if (s.career.failed) {
     const e = data.careerEndings[s.career.failed];
-    const f = data.facts.find((x) => x.id === e.fact);
-    const fact = f ? ` Did you know? ${f.text} (${byId(data.sources, f.source).name})` : '';
-    return { ...base, kind: 'defeat', stamp: e.stamp, title: e.title, text: `${e.text} Round ${s.career.bossIndex + 1}.${fact}` };
+    const fact = endingFact(s, e.facts);
+    return { ...base, kind: 'defeat', stamp: e.stamp, title: e.title, text: `${e.text} Round ${s.career.bossIndex + 1}.`, fact };
   }
   if (s.career.lostTo) {
     const boss = byId(data.bosses, s.career.lostTo);
@@ -59,7 +65,7 @@ function endingView(s, whys) {
     return { ...base, kind: 'defeat', stamp: `Ended at boss ${boss.number}`, title: d.title, text: d.advice };
   }
   const e = career.finalEnding(s) ?? data.finalEndings.at(-1);
-  return { ...base, kind: 'final', stamp: `Score ${finalScore(s).toLocaleString('en-US')}`, title: e.title, text: e.text[s.character.interest] };
+  return { ...base, kind: 'final', stamp: `Score ${finalScore(s).toLocaleString('en-US')}`, title: e.title, text: e.text[s.character.interest], fact: endingFact(s, data.winFacts[s.character.interest]) };
 }
 
 const carriedText = (w) => (w.carried ? `${w.carried.name} · ${w.carried.share}%` : 'Nothing');
@@ -157,6 +163,7 @@ export const endingScreen = {
             <div class="rc__stamp">${h(v.stamp)}</div>
           </header>
           <p class="rc__verdict"><b>${h(v.title)}.</b> ${h(v.text)}</p>
+          ${v.fact ? `<p class="rc-fact"><b>${icon(v.fact.quote ? 'quote' : 'info')} ${h(v.fact.label)}</b> ${h(v.fact.text)} <small>${h(v.fact.source)}</small></p>` : ''}
           <table class="rc__table">
             <thead><tr><th>#</th><th>Boss</th><th>Result</th><th>Time</th><th>What carried you</th><th>What hurt you</th></tr></thead>
             <tbody>${rows(v)}</tbody>

@@ -218,7 +218,7 @@ export const prepScreen = {
           if (r.index === 'no') return { die: null, effectText: 'Maybe later.', fact: null };
           did = career.doPrepActivity(s, id, r.index);
           // The die rolls on the watch first, then the result (Version 1.6).
-          return { die: null, roll: did.sides ? did : null, rollText: rollLine(did), effectText: resultText(did), fact: null };
+          return { die: null, roll: did.sides ? did : null, rollText: rollLine(did), effectText: resultText(did), fact: did.fact };
         },
         () => {
           if (did) {

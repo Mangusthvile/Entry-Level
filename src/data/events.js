@@ -17,7 +17,8 @@
     tags           what it is about, for the odds (EVENT_TAGS): hidden conditions,
                    finance tiers and skills make tagged events more or less likely
     when           the rule for when it can happen (engine/events.js). Missing = any time.
-    fact           a fact id shown after the reply (facts.js). PICK = my choice, change freely.
+    facts          fact ids that fit it (facts.js), best first. After the reply the
+                   first one not seen yet this run is shown (engine/facts.js); [] = none fits.
 
   Choice fields:
     effect      what happens (stat and counter names; `energy` is your Energy now,
@@ -75,7 +76,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Run it like a real team', needsSkill: 'leadership', effect: { charisma: 1, discipline: 1 } },
       { label: 'Let it fail and blame them', effect: { energy: 4 }, tally: { broke: 1 } },
     ],
-    fact: 'onetTeamwork', // PICK
+    facts: ['TEAM01', 'TEAM02'],
   },
   {
     id: 'exposureGig',
@@ -88,7 +89,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Talk them into paying something', needsSkill: 'persuasion', effect: { money: 2, energy: -4 }, project: { type: 'friendsApp', quality: 'satisfactory' } },
       { label: 'Say yes, then never start', effect: {}, tally: { broke: 1, delays: 1 } },
     ],
-    fact: 'grayCurrentJobs', // PICK
+    facts: ['INT03'],
   },
   {
     id: 'aiHomework',
@@ -102,7 +103,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Submit it', effect: { aiShortcuts: 1, energy: 6 } },
       { label: 'Use it to learn, then write it yourself', effect: { knowledge: 1, aiLessons: 1, energy: -3 }, skill: 'aiLiteracy' },
     ],
-    fact: 'mockRusso', // PICK
+    facts: ['AI02', 'AI01'],
   },
   {
     id: 'clubFair',
@@ -116,7 +117,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Run for an officer spot', needsSkill: 'leadership', roll: { atLeast: 4, attrs: ['charisma'], win: 'Elected!', lose: 'You lost by three votes.' }, effect: { charisma: 2, clubs: 1 } },
       { label: 'Walk past and go play games', effect: { energy: 6 } },
     ],
-    fact: 'ryanAdvice', // PICK
+    facts: ['EDU04', 'EDU03'],
   },
   {
     id: 'annoyingProblem',
@@ -127,7 +128,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Automate it', effect: { creativity: 1, energy: -5 }, project: { type: 'weeklyScript', quality: 'satisfactory' }, skill: 'automation' },
       { label: 'Live with it', effect: {} },
     ],
-    fact: 'ryanAdvice', // PICK
+    facts: ['EDU05'],
   },
   {
     id: 'midtermMeltdown',
@@ -140,7 +141,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Make a schedule and stick to it', needsSkill: 'timeManagement', effect: { discipline: 1 }, gradeBoost: 0.5 },
       { label: 'Sleep and take the B', effect: { maxEnergy: 2 }, tally: { rested: 1 } },
     ],
-    fact: 'grayCourseLoad', // PICK
+    facts: ['INT01'],
   },
   {
     id: 'coldEmail',
@@ -153,7 +154,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Ask a contact to introduce you', needsSkill: 'networking', effect: { charisma: 2, experience: 1 } },
       { label: "Don't bother", effect: {} },
     ],
-    fact: 'ryanReachOut', // PICK
+    facts: ['INT06', 'PRO01'],
   },
   {
     id: 'appHasUser',
@@ -166,7 +167,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Fix their bug and ask for feedback', effect: { users: 1 } },
       { label: 'Polish your portfolio instead', effect: { projects: 1 } },
     ],
-    fact: 'ryanUserBase', // PICK
+    facts: ['PRO02', 'PRO03'],
   },
   {
     id: 'laptopDies',
@@ -182,7 +183,7 @@ export const COLLEGE_EVENTS = [
       // Your project files die with the laptop: the Portfolio skill is lost until you finish another project.
       { label: 'Use the lab computers', effect: { maxEnergy: -3 }, loseSkill: 'portfolio' },
     ],
-    fact: null, // PICK: no fact fits well. Add one or leave it without.
+    facts: [], // no fact fits (the design: "If an appropriate educational fact cannot be found, the event should not contain one.")
   },
   {
     id: 'laptopFan',
@@ -195,7 +196,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Open it up and clean it yourself', needsSkill: 'computerRepair', effect: { experience: 1 }, tally: { repairs: 1 } },
       { label: 'Ignore it. It still turns on.', effect: {}, tally: { ignoredRepairs: 1 } },
     ],
-    fact: null,
+    facts: [], // no fact fits (the design: "If an appropriate educational fact cannot be found, the event should not contain one.")
   },
   {
     id: 'hackathonWeekend',
@@ -207,7 +208,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Bring your team and go for the prize', needsSkill: 'teamwork', roll: { atLeast: 4, attrs: ['experience', 'creativity'], win: 'Second place!', lose: 'No prize, but it runs.' }, effect: { money: 2, adaptability: 1, energy: -6 }, project: { type: 'hackathonProject', quality: 'good' } },
       { label: 'Sleep in', effect: { energy: 8 } },
     ],
-    fact: 'onetTimePressure', // PICK
+    facts: ['TEAM04', 'PRO04'],
   },
   {
     id: 'familyCall',
@@ -219,7 +220,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Go home for the weekend', effect: { money: -1, energy: 12 }, tally: { rested: 1 } },
       { label: 'Stay and catch up on work', effect: { discipline: 1 } },
     ],
-    fact: 'iacovidesRelief', // PICK
+    facts: [], // no fact fits (the design: "If an appropriate educational fact cannot be found, the event should not contain one.")
   },
   {
     id: 'textbookPrices',
@@ -232,7 +233,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Talk them down to a used copy', needsSkill: 'negotiation', effect: { money: -1, knowledge: 1 } },
       { label: "Share a classmate's copy", effect: { charisma: 1 } },
     ],
-    fact: 'grayCurrentJobs', // PICK
+    facts: ['INT02'],
   },
   {
     id: 'carRepair',
@@ -245,7 +246,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Find a cheaper way for each one', needsSkill: 'resourcefulness', effect: { money: -1, adaptability: 1 } },
       { label: 'Put it off until next month', effect: { energy: -5 }, tally: { delays: 1 } },
     ],
-    fact: null,
+    facts: [], // no fact fits (the design: "If an appropriate educational fact cannot be found, the event should not contain one.")
   },
   {
     id: 'makingFriends',
@@ -257,7 +258,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Go', effect: { friends: 1, charisma: 1, energy: -2 } },
       { label: 'Too much to do', effect: {} },
     ],
-    fact: 'onetContact', // PICK
+    facts: ['TEAM02'],
   },
   {
     id: 'projectCollab',
@@ -271,7 +272,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Build it together', effect: { friends: 1, charisma: 1, creativity: 1, energy: -5 }, project: { type: 'prototype', quality: 'satisfactory' } },
       { label: 'Say no for now', effect: {} },
     ],
-    fact: 'ryanUserBase', // PICK
+    facts: ['EDU03', 'TEAM01'],
   },
   {
     id: 'conflictingShift',
@@ -285,7 +286,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Take the shift', effect: { money: 2, energy: -4 }, tally: { kept: 1 } },
       { label: 'Skip both and sleep', effect: { energy: 8 }, tally: { broke: 1 } },
     ],
-    fact: 'grayCourseLoad', // PICK
+    facts: ['INT02', 'INT01'],
   },
   {
     id: 'internshipOffer',
@@ -299,7 +300,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Apply', roll: { atLeast: 4, attrs: ['knowledge', 'experience'], win: 'You got it!', lose: 'They went with someone else.' }, effect: { experience: 2, money: 2 }, blockedBy: ['damagedReputation', 'academicProbation'], blockedText: 'Your application would not get far right now.' },
       { label: 'Spend the summer resting', effect: { energy: 10 }, tally: { rested: 1 } },
     ],
-    fact: 'mearianDemonstrated', // PICK
+    facts: ['INT04', 'INT05', 'JOB04'],
   },
   {
     id: 'unpaidInternship',
@@ -313,7 +314,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Take it', effect: { experience: 2, charisma: 1, money: -2, energy: -6 } },
       { label: 'You need a paid job', effect: { money: 2 } },
     ],
-    fact: 'grayUnpaid', // PICK
+    facts: ['INT03'],
   },
   {
     id: 'needGrant',
@@ -327,7 +328,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Fill in all eleven pages', roll: { atLeast: 3, attrs: ['discipline'], win: 'Approved!', lose: 'Missing a signature. Denied.' }, effect: { money: 4 } },
       { label: 'Later', effect: {}, tally: { delays: 1 } },
     ],
-    fact: 'blsDegree', // PICK
+    facts: ['EDU01'],
   },
 
   // ------------------------------------------------ conversations (Version 1.7, after review)
@@ -363,7 +364,7 @@ export const COLLEGE_EVENTS = [
         },
       },
     ],
-    fact: 'onetTeamwork', // PICK
+    facts: ['TEAM02', 'TEAM01'],
   },
   {
     id: 'advisorMeeting',
@@ -395,7 +396,7 @@ export const COLLEGE_EVENTS = [
         },
       },
     ],
-    fact: 'mearianDemonstrated', // PICK
+    facts: ['EDU03', 'JOB04', 'EDU01'],
   },
   {
     id: 'dormStartup',
@@ -419,7 +420,7 @@ export const COLLEGE_EVENTS = [
       },
       { label: 'Not interested', effect: {} },
     ],
-    fact: 'ghagProducts', // PICK
+    facts: ['PRO03', 'GAME03'],
   },
 
   // ------------------------------------------------ consequences: these arrive because of what you did
@@ -435,7 +436,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Sign up for tutoring', effect: { knowledge: 1, energy: -6 }, gradeBoost: 1 },
       { label: 'Promise to do better', effect: { discipline: 1 } },
     ],
-    fact: 'grayCourseLoad', // PICK
+    facts: ['EDU01', 'INT01'],
   },
   {
     id: 'academicWarning',
@@ -449,7 +450,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Go to office hours and catch up', effect: { knowledge: 1, energy: -4 }, clearsHidden: 'academicNeglect' },
       { label: '"Everything is fine."', effect: {}, tally: { delays: 1 } },
     ],
-    fact: 'grayCourseLoad', // PICK
+    facts: ['INT01'],
   },
   {
     id: 'burnout',
@@ -464,7 +465,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Use what you know about stress', needsSkill: 'stressManagement', effect: { energy: 12, discipline: 1 }, tally: { rested: 1 } },
       { label: 'Push through', effect: { discipline: 1, maxEnergy: -4 }, blockedBy: 'overworking', blockedText: 'You already are. That is the problem.' },
     ],
-    fact: 'ghagHours', // PICK
+    facts: ['GAME05'],
   },
   {
     id: 'burnoutWarningCollege',
@@ -478,7 +479,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Take a real break', effect: { energy: 12 }, tally: { rested: 1 } },
       { label: '"Next month."', effect: { discipline: 1, maxEnergy: -3 } },
     ],
-    fact: 'ghagHours', // PICK
+    facts: ['GAME05'],
   },
   {
     id: 'explainThisLine',
@@ -493,7 +494,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Admit the AI wrote it and redo it yourself', effect: { knowledge: 1, energy: -6 }, tally: { aiRedone: 1 } },
       { label: '"I\'ll explain next week."', effect: {}, tally: { delays: 1 } },
     ],
-    fact: 'ryanAi', // PICK
+    facts: ['AI03', 'AI01'],
   },
   {
     id: 'eatingAlone',
@@ -507,7 +508,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Ask if you can sit there', roll: { atLeast: 3, attrs: ['charisma'], win: 'They make room.', lose: 'It is saved. Awkward.' }, effect: { friends: 1, charisma: 1 } },
       { label: 'Headphones in, eat fast', effect: {} },
     ],
-    fact: 'onetContact', // PICK
+    facts: ['TEAM02'],
   },
   {
     id: 'nightBefore',
@@ -522,7 +523,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Ask for an extension', roll: { atLeast: 4, attrs: ['charisma'], win: 'Two more days.', lose: '"No."' }, effect: { energy: 4 }, tally: { delays: 1 } },
       { label: 'Start the next one the day it is assigned', blockedBy: 'procrastination', effect: { discipline: 2 } },
     ],
-    fact: 'onetTimePressure', // PICK
+    facts: ['TEAM04'],
   },
   {
     id: 'wordGetsAroundCollege',
@@ -536,7 +537,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Own it and promise to deliver', effect: { charisma: 1, energy: -4 }, tally: { kept: 1 } },
       { label: '"That wasn\'t my fault."', effect: { charisma: -1 } },
     ],
-    fact: 'onetTeamwork', // PICK
+    facts: ['TEAM01'],
   },
   {
     id: 'scholarship',
@@ -550,7 +551,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Apply', roll: { atLeast: 3, win: 'You got it!', lose: 'Not this year.' }, effect: { money: 4 } },
       { label: 'No time for forms', effect: { energy: 4 } },
     ],
-    fact: 'blsDegree', // PICK
+    facts: ['EDU01'],
   },
   {
     id: 'professorOffer',
@@ -564,7 +565,7 @@ export const COLLEGE_EVENTS = [
       { label: 'Ask for a recommendation', effect: { charisma: 2 }, blockedBy: 'damagedReputation' },
       { label: 'Ask to help with their research', effect: { knowledge: 1, experience: 1, energy: -4 } },
     ],
-    fact: 'blsDegree', // PICK
+    facts: ['EDU03', 'EDU02'],
   },
 ];
 
@@ -584,7 +585,7 @@ export const ACTIVITY_EVENTS = [
       { label: 'Continue without extra studying', effect: {} },
       { label: 'Form a study group', needsSkill: 'teamwork', rollBonus: 1, effect: { friends: 1 } },
     ],
-    fact: 'mearianSkills', // PICK
+    facts: ['EDU02', 'JOB05'],
   },
   {
     id: 'aiAssignment',
@@ -598,7 +599,7 @@ export const ACTIVITY_EVENTS = [
       { label: 'Let AI do it', rollBonus: 2, effect: { aiShortcuts: 1 } },
       { label: 'Do it yourself', effect: {} },
     ],
-    fact: 'ryanAi', // PICK
+    facts: ['AI01', 'AI02'],
   },
   {
     id: 'popQuiz',
@@ -614,7 +615,7 @@ export const ACTIVITY_EVENTS = [
       { label: 'Check it twice', needsSkill: 'attentionToDetail', rollBonus: 1, effect: {} },
       { label: 'Answer what you can, bluff the rest with style', needsSkill: 'improvisation', rollBonus: 1, effect: { adaptability: 1 } },
     ],
-    fact: 'grayCourseLoad', // PICK
+    facts: ['EDU02'],
   },
   {
     id: 'clubNeedsYou',
@@ -628,7 +629,7 @@ export const ACTIVITY_EVENTS = [
       { label: 'Raise your hand', rollBonus: 2, effect: { energy: -3 }, tally: { kept: 1 } },
       { label: 'Study your shoes', effect: {} },
     ],
-    fact: 'onetTeamwork', // PICK
+    facts: ['TEAM01', 'EDU03'],
   },
   {
     id: 'oneMoreFeature',
@@ -642,7 +643,7 @@ export const ACTIVITY_EVENTS = [
       { label: 'Stay up and polish it', rollBonus: 2, effect: { energy: -6 } },
       { label: 'Ship what you have', effect: {} },
     ],
-    fact: 'ryanUserBase', // PICK
+    facts: ['PRO02'],
   },
   {
     id: 'firstDay',
@@ -656,7 +657,7 @@ export const ACTIVITY_EVENTS = [
       { label: 'Ask a lot of questions', rollBonus: 1, effect: {} },
       { label: 'Figure it out alone', effect: { adaptability: 1, energy: -4 } },
     ],
-    fact: 'onetTasks', // PICK
+    facts: ['DEV05', 'DEV03'],
   },
   {
     id: 'codeReview',
@@ -670,7 +671,7 @@ export const ACTIVITY_EVENTS = [
       { label: 'Walk them through it', rollBonus: 2, effect: {}, blockedBy: 'aiDependency' },
       { label: 'Take the notes and fix it', effect: { knowledge: 1 }, skill: 'codeReview' },
     ],
-    fact: 'onetTasks', // PICK
+    facts: ['DEV03', 'TEAM01'],
   },
   {
     id: 'shiftSwap',
@@ -684,7 +685,7 @@ export const ACTIVITY_EVENTS = [
       { label: 'Cover the shift', effect: { money: 1, energy: -4, friends: 1 }, tally: { kept: 1 } },
       { label: 'Sorry, you can\'t', effect: {} },
     ],
-    fact: null,
+    facts: [], // no fact fits (the design: "If an appropriate educational fact cannot be found, the event should not contain one.")
   },
   {
     id: 'partyInvite',
@@ -698,7 +699,7 @@ export const ACTIVITY_EVENTS = [
       { label: 'Stay', rollBonus: 1, effect: { energy: -4 } },
       { label: 'Go home and sleep', effect: { energy: 3 } },
     ],
-    fact: 'iacovidesRelief', // PICK
+    facts: [], // no fact fits (the design: "If an appropriate educational fact cannot be found, the event should not contain one.")
   },
 ];
 
@@ -718,7 +719,7 @@ export const CAREER_EVENTS = [
       { label: 'Ask for an informational call', needsSkill: 'networking', effect: { charisma: 1, knowledge: 1 } },
       { label: 'Ignore it', effect: { energy: 5 } },
     ],
-    fact: 'mearianDemonstrated', // PICK
+    facts: ['JOB04', 'JOB05'],
   },
   {
     id: 'vibeCodedHotfix',
@@ -731,7 +732,7 @@ export const CAREER_EVENTS = [
       { label: 'Ship the AI patch untested', effect: { energy: 8, aiShortcuts: 1 } },
       { label: 'Write tests first', effect: { knowledge: 1, aiLessons: 1, energy: -5 }, skill: 'aiLiteracy' },
     ],
-    fact: 'mockRusso', // PICK
+    facts: ['AI05', 'AI04'],
   },
   {
     id: 'standupRunsLong',
@@ -745,7 +746,7 @@ export const CAREER_EVENTS = [
       { label: 'Turn it into a joke that ends the meeting', needsSkill: 'improvisation', effect: { charisma: 1, energy: 5 } },
       { label: 'Zone out', effect: { energy: 5 } },
     ],
-    fact: 'onetContact', // PICK
+    facts: ['DEV05', 'TEAM02'],
   },
   {
     id: 'learnTheStack',
@@ -758,7 +759,7 @@ export const CAREER_EVENTS = [
       { label: 'Learn it fast, it is what you do', needsSkill: 'quickLearner', effect: { adaptability: 1, knowledge: 1, energy: -3 } },
       { label: 'Rest', effect: { energy: 10 }, tally: { rested: 1 } },
     ],
-    fact: 'ryanTools', // PICK
+    facts: ['PRO04', 'PRO05'],
   },
   {
     id: 'spreadsheet',
@@ -770,7 +771,7 @@ export const CAREER_EVENTS = [
       { label: 'Help balance the numbers', effect: { experience: 1 }, tally: { kept: 1 } },
       { label: '"Not my job"', effect: { charisma: -1 } },
     ],
-    fact: 'ghagJob', // PICK
+    facts: ['GAME04'],
   },
   {
     id: 'layoffRumors',
@@ -783,7 +784,7 @@ export const CAREER_EVENTS = [
       { label: 'Volunteer to help with whatever comes next', needsSkill: 'improvisation', effect: { adaptability: 1, experience: 1 } },
       { label: 'Doomscroll', effect: { energy: -5 } },
     ],
-    fact: 'blsGrowth', // PICK
+    facts: ['JOB03'],
   },
   {
     id: 'raiseOrVisible',
@@ -798,7 +799,7 @@ export const CAREER_EVENTS = [
       { label: 'Argue for both, and get both', needsSkill: 'persuasion', effect: { money: 2, charisma: 1 } },
       { label: 'Take the high-profile project', effect: { charisma: 1 } },
     ],
-    fact: 'blsWages', // PICK
+    facts: ['JOB01', 'JOB02'],
   },
   {
     id: 'driveFails',
@@ -813,7 +814,7 @@ export const CAREER_EVENTS = [
       { label: 'Pay for an emergency repair', effect: { money: -3 }, tally: { repairs: 1 } },
       { label: 'Let it go and start over', effect: { energy: -5 }, loseSkill: 'portfolio' },
     ],
-    fact: null, // PICK: no fact fits well.
+    facts: [], // no fact fits (the design: "If an appropriate educational fact cannot be found, the event should not contain one.")
   },
   {
     id: 'laptopHot',
@@ -826,7 +827,7 @@ export const CAREER_EVENTS = [
       { label: 'Open it up and replace the thermal paste', needsSkill: 'computerRepair', effect: { experience: 1 }, tally: { repairs: 1 } },
       { label: 'Put it on a cold drink can and carry on', effect: {}, tally: { ignoredRepairs: 1 } },
     ],
-    fact: null,
+    facts: [], // no fact fits (the design: "If an appropriate educational fact cannot be found, the event should not contain one.")
   },
   {
     id: 'friendInNeed',
@@ -840,7 +841,7 @@ export const CAREER_EVENTS = [
       { label: 'Help them find a gig instead', needsSkill: 'emotionalIntelligence', effect: { charisma: 1 } },
       { label: "You can't right now", effect: {} },
     ],
-    fact: null,
+    facts: [], // no fact fits (the design: "If an appropriate educational fact cannot be found, the event should not contain one.")
   },
   {
     id: 'recommendation',
@@ -854,7 +855,7 @@ export const CAREER_EVENTS = [
       { label: 'Yes, please', effect: { charisma: 1, experience: 1 }, blockedBy: 'damagedReputation' },
       { label: 'Not right now', effect: {} },
     ],
-    fact: 'ryanReachOut', // PICK
+    facts: ['INT06'],
   },
   {
     id: 'interviewInvite',
@@ -869,7 +870,7 @@ export const CAREER_EVENTS = [
       { label: 'Walk through your own projects out loud', needs: { projects: 2 }, blockedBy: 'aiDependency', effect: { experience: 1, charisma: 1 } },
       { label: 'Wing it', effect: { energy: 5 } },
     ],
-    fact: 'mearianSkills', // PICK
+    facts: ['JOB05', 'EDU02'],
   },
   {
     id: 'freelanceGig',
@@ -883,7 +884,7 @@ export const CAREER_EVENTS = [
       { label: 'Take the job', roll: { atLeast: 4, attrs: ['knowledge', 'experience'], win: 'They love it.', lose: 'It broke on their phones. They didn\'t pay.' }, effect: { money: 3, energy: -6 }, tally: { kept: 1 }, failTally: { broke: 1 } },
       { label: 'You need the weekend', effect: { energy: 6 } },
     ],
-    fact: 'grayCurrentJobs', // PICK
+    facts: ['DEV02'],
   },
   {
     id: 'overtime',
@@ -897,7 +898,7 @@ export const CAREER_EVENTS = [
       { label: 'Stay two nights, then go home', effect: { money: 1, energy: -4 } },
       { label: 'Go home on time', effect: {}, blockedBy: 'overworking' },
     ],
-    fact: 'ghagHours', // PICK
+    facts: ['GAME05', 'TEAM03'],
   },
   {
     id: 'disagreement',
@@ -912,7 +913,7 @@ export const CAREER_EVENTS = [
       { label: 'Show them why both changes can live together', needsSkill: 'persuasion', effect: { charisma: 1, experience: 1 }, tally: { kept: 1 } },
       { label: 'Take it to the manager', effect: { experience: 1, charisma: -1 } },
     ],
-    fact: 'onetTeamwork', // PICK
+    facts: ['TEAM01', 'DEV01'],
   },
   {
     id: 'userComplaints',
@@ -926,7 +927,7 @@ export const CAREER_EVENTS = [
       { label: 'Reply and ask for details', effect: { charisma: 1 } },
       { label: 'Ignore them', effect: { users: -1 } },
     ],
-    fact: 'ryanUserBase', // PICK
+    facts: ['PRO02', 'DEV03'],
   },
   {
     id: 'scopeCreepEvent',
@@ -940,7 +941,7 @@ export const CAREER_EVENTS = [
       { label: 'Say yes to everything', effect: { experience: 1, energy: -7 } },
       { label: 'Say yes and hope', effect: {}, tally: { delays: 1, broke: 1 } },
     ],
-    fact: 'onetTimePressure', // PICK
+    facts: ['TEAM04', 'DEV01'],
   },
   {
     id: 'recognition',
@@ -954,7 +955,7 @@ export const CAREER_EVENTS = [
       { label: 'Present it', effect: { charisma: 2, energy: -3 } },
       { label: 'Let the work speak for itself', effect: { experience: 1 } },
     ],
-    fact: 'blsWages', // PICK
+    facts: ['JOB01', 'JOB02'],
   },
   {
     id: 'projectFunding',
@@ -968,7 +969,7 @@ export const CAREER_EVENTS = [
       { label: 'Pitch it', roll: { atLeast: 4, attrs: ['creativity', 'charisma'], win: 'Funded!', lose: '"Not a fit for us right now."' }, effect: { money: 4, creativity: 1 }, blockedBy: 'damagedReputation', skill: 'entrepreneurship' },
       { label: 'Keep it a side project', effect: { creativity: 1 } },
     ],
-    fact: 'ghagProducts', // PICK
+    facts: ['PRO03', 'GAME03'],
   },
   {
     id: 'networkingOpp',
@@ -983,7 +984,7 @@ export const CAREER_EVENTS = [
       { label: 'Work the room', needsSkill: 'networking', effect: { charisma: 2, friends: 1, energy: -4 } },
       { label: 'Stay in', effect: { energy: 5 } },
     ],
-    fact: 'onetContact', // PICK
+    facts: ['INT06', 'TEAM02'],
   },
   {
     id: 'workMentor',
@@ -997,7 +998,7 @@ export const CAREER_EVENTS = [
       { label: 'Yes', effect: { knowledge: 1 }, item: 'mentorCall', skill: 'professionalMentor' },
       { label: 'You are fine on your own', effect: {} },
     ],
-    fact: 'ryanAdvice', // PICK
+    facts: ['INT06', 'DEV05'],
   },
   {
     id: 'surpriseBill',
@@ -1010,7 +1011,7 @@ export const CAREER_EVENTS = [
       { label: 'Set up a payment plan and seal the windows', needsSkill: 'resourcefulness', effect: { money: -1, adaptability: 1 } },
       { label: 'Call and dispute it', roll: { atLeast: 4, attrs: ['charisma'], win: 'They fixed the meter reading.', lose: 'On hold for an hour, then the same bill.' }, effect: { charisma: 1 } },
     ],
-    fact: null,
+    facts: [], // no fact fits (the design: "If an appropriate educational fact cannot be found, the event should not contain one.")
   },
   {
     id: 'communityFund',
@@ -1024,7 +1025,7 @@ export const CAREER_EVENTS = [
       { label: 'Fill it in', effect: { money: 3 } },
       { label: 'Someone else needs it more', effect: { charisma: 1 } },
     ],
-    fact: null,
+    facts: [], // no fact fits (the design: "If an appropriate educational fact cannot be found, the event should not contain one.")
   },
 
   // ------------------------------------------------ the city's places (likelier right after you were there)
@@ -1040,7 +1041,7 @@ export const CAREER_EVENTS = [
       { label: 'Introduce yourself', roll: { atLeast: 4, attrs: ['charisma'], win: 'They take your number.', lose: 'They are polite. Very polite.' }, effect: { charisma: 1, experience: 1 } },
       { label: 'Finish your coffee', effect: { energy: 3 } },
     ],
-    fact: 'ryanReachOut', // PICK
+    facts: ['INT06', 'PRO01'],
   },
   {
     id: 'quietHours',
@@ -1053,7 +1054,7 @@ export const CAREER_EVENTS = [
       { label: 'Take the book and work it out yourself', effect: { knowledge: 1, energy: -5 }, tally: { aiRedone: 1 } },
       { label: '"The chatbot is faster."', effect: { aiShortcuts: 1 } },
     ],
-    fact: 'ryanAi', // PICK
+    facts: ['AI01', 'AI03'],
   },
   {
     id: 'gymSpotter',
@@ -1067,7 +1068,7 @@ export const CAREER_EVENTS = [
       { label: 'Follow the plan', effect: { discipline: 1, maxEnergy: 2 } },
       { label: 'Guessing works fine', effect: {} },
     ],
-    fact: null,
+    facts: [], // no fact fits (the design: "If an appropriate educational fact cannot be found, the event should not contain one.")
   },
   {
     id: 'openCritique',
@@ -1080,7 +1081,7 @@ export const CAREER_EVENTS = [
       { label: 'Put yours up', roll: { atLeast: 3, attrs: ['creativity'], win: 'Hard notes, good notes.', lose: 'Ouch.' }, effect: { creativity: 2 } },
       { label: 'Just watch', effect: { creativity: 1 } },
     ],
-    fact: 'ghagProducts', // PICK
+    facts: ['GAME04', 'GAME02'],
   },
   {
     id: 'volunteerShortage',
@@ -1093,7 +1094,7 @@ export const CAREER_EVENTS = [
       { label: 'Run it', effect: { charisma: 1, adaptability: 1, energy: -4 }, tally: { kept: 1 } },
       { label: 'You have plans', effect: {} },
     ],
-    fact: null,
+    facts: [], // no fact fits (the design: "If an appropriate educational fact cannot be found, the event should not contain one.")
   },
   {
     id: 'clearanceSale',
@@ -1108,7 +1109,7 @@ export const CAREER_EVENTS = [
       { label: 'Haggle it down', needsSkill: 'bargaining', effect: { money: -2 }, item: 'mechanicalKeyboard' },
       { label: 'Not today', effect: {} },
     ],
-    fact: null,
+    facts: [], // no fact fits (the design: "If an appropriate educational fact cannot be found, the event should not contain one.")
   },
   {
     id: 'tuneUp',
@@ -1122,7 +1123,7 @@ export const CAREER_EVENTS = [
       { label: 'Leave it with her', effect: { money: -1 }, tally: { repairs: 1 } },
       { label: 'It\'s fine', effect: {}, tally: { ignoredRepairs: 1 } },
     ],
-    fact: null,
+    facts: [], // no fact fits (the design: "If an appropriate educational fact cannot be found, the event should not contain one.")
   },
   {
     id: 'jobFair',
@@ -1136,7 +1137,7 @@ export const CAREER_EVENTS = [
       { label: 'Work the hall', effect: { charisma: 1, energy: -4 } },
       { label: 'Lead with your best project', needs: { projects: 3 }, effect: { charisma: 1, experience: 1, energy: -4 } },
     ],
-    fact: 'mearianDemonstrated', // PICK
+    facts: ['JOB03', 'JOB04'],
   },
   {
     id: 'dinnerRush',
@@ -1149,7 +1150,7 @@ export const CAREER_EVENTS = [
       { label: 'Grab a tray', effect: { energy: 6, adaptability: 1 } },
       { label: 'Wave and leave', effect: {} },
     ],
-    fact: null,
+    facts: [], // no fact fits (the design: "If an appropriate educational fact cannot be found, the event should not contain one.")
   },
   {
     id: 'noShowShift',
@@ -1162,7 +1163,7 @@ export const CAREER_EVENTS = [
       { label: 'Finish the week', effect: { money: 2, energy: -6 }, tally: { kept: 1 } },
       { label: 'One day only', effect: { money: 1, energy: -2 } },
     ],
-    fact: null,
+    facts: [], // no fact fits (the design: "If an appropriate educational fact cannot be found, the event should not contain one.")
   },
   {
     id: 'gigPlatform',
@@ -1175,7 +1176,7 @@ export const CAREER_EVENTS = [
       { label: 'Find your own clients', roll: { atLeast: 4, attrs: ['charisma', 'discipline'], win: 'Two regulars already.', lose: 'Nobody bit.' }, effect: { money: 2, charisma: 1 } },
       { label: 'Put up with it', effect: {} },
     ],
-    fact: 'grayCurrentJobs', // PICK
+    facts: [], // no fact fits (the design: "If an appropriate educational fact cannot be found, the event should not contain one.")
   },
   {
     id: 'pairProgramming',
@@ -1188,7 +1189,7 @@ export const CAREER_EVENTS = [
       { label: 'Pair up', effect: { experience: 1, charisma: 1, energy: -3 } },
       { label: 'Send them a link to the docs', effect: {} },
     ],
-    fact: 'onetTeamwork', // PICK
+    facts: ['TEAM01', 'DEV03'],
   },
 
   // ------------------------------------------------ conversations (Version 1.7, after review)
@@ -1223,7 +1224,7 @@ export const CAREER_EVENTS = [
       },
       { label: 'Ask them to email instead', effect: {} },
     ],
-    fact: 'mearianDemonstrated', // PICK
+    facts: ['JOB04', 'PRO01'],
   },
   {
     id: 'clientCall',
@@ -1246,7 +1247,7 @@ export const CAREER_EVENTS = [
       },
       { label: 'Say yes and figure it out', effect: { experience: 1, energy: -8 }, tally: { kept: 1 } },
     ],
-    fact: 'onetTimePressure', // PICK
+    facts: ['TEAM04', 'DEV01'],
   },
   {
     id: 'gameJam',
@@ -1277,7 +1278,7 @@ export const CAREER_EVENTS = [
       },
       { label: '"Not this time."', effect: {} },
     ],
-    fact: 'ghagJob', // PICK
+    facts: ['GAME01', 'GAME05'],
   },
 
   // ------------------------------------------------ consequences and emergencies
@@ -1293,7 +1294,7 @@ export const CAREER_EVENTS = [
       { label: 'Send it with a link to your best projects', needs: { projects: 3 }, effect: { charisma: 1 } },
       { label: 'Send it and hope', effect: {} },
     ],
-    fact: 'mearianDemonstrated', // PICK
+    facts: ['JOB04', 'EDU01'],
   },
   {
     id: 'explainThisPr',
@@ -1308,7 +1309,7 @@ export const CAREER_EVENTS = [
       { label: 'Admit you don\'t know, and rewrite it yourself', effect: { knowledge: 1, energy: -6 }, tally: { aiRedone: 1 } },
       { label: 'Ask the AI to explain it', effect: { aiShortcuts: 1, energy: 3 } },
     ],
-    fact: 'ryanAi', // PICK
+    facts: ['AI03', 'AI05'],
   },
   {
     id: 'burnoutWarning',
@@ -1322,7 +1323,7 @@ export const CAREER_EVENTS = [
       { label: 'Take the weekend completely off', effect: { energy: 15 }, tally: { rested: 1 } },
       { label: '"After this launch."', effect: { maxEnergy: -3 } },
     ],
-    fact: 'ghagHours', // PICK
+    facts: ['TEAM03'],
   },
   {
     id: 'exhausted',
@@ -1337,7 +1338,7 @@ export const CAREER_EVENTS = [
       { label: 'Cut today down to the one thing that matters', roll: { atLeast: 4, attrs: ['adaptability', 'discipline'], win: 'One thing, done. You go home on time.', lose: 'You tried. Everything still feels urgent.' }, effect: { energy: 8 }, skill: 'crisisManagement' },
       { label: 'Another coffee', effect: { energy: 4, maxEnergy: -2 } },
     ],
-    fact: 'ghagHours', // PICK
+    facts: ['TEAM03', 'GAME05'],
   },
   {
     id: 'wordGetsAround',
@@ -1351,7 +1352,7 @@ export const CAREER_EVENTS = [
       { label: 'Own it and explain what you learned', roll: { atLeast: 4, attrs: ['charisma'], win: '"Fair enough."', lose: '"We\'ll be in touch."' }, effect: { charisma: 1 }, tally: { kept: 1 } },
       { label: 'Blame the client', effect: { charisma: -1 } },
     ],
-    fact: 'onetTeamwork', // PICK
+    facts: ['TEAM01'],
   },
   {
     id: 'laptopDiesCity',
@@ -1369,7 +1370,7 @@ export const CAREER_EVENTS = [
       { label: 'Pay for the repair', effect: { money: -3 }, tally: { repairs: 1 } },
       { label: 'Borrow an old one and lose your files', effect: { energy: -5 }, loseSkill: 'portfolio', tally: { repairs: 1 } },
     ],
-    fact: null,
+    facts: [], // no fact fits (the design: "If an appropriate educational fact cannot be found, the event should not contain one.")
   },
   {
     id: 'lunchAlone',
@@ -1383,7 +1384,7 @@ export const CAREER_EVENTS = [
       { label: '"Me!"', effect: { friends: 1, charisma: 1, money: -1 } },
       { label: 'Keep eating at your desk', effect: { energy: 3 } },
     ],
-    fact: 'onetContact', // PICK
+    facts: ['TEAM02'],
   },
   {
     id: 'lastMinute',
@@ -1398,7 +1399,7 @@ export const CAREER_EVENTS = [
       { label: 'Ask for another day', effect: {}, tally: { delays: 1, broke: 1 } },
       { label: 'Start the next one today', blockedBy: 'procrastination', effect: { discipline: 2 } },
     ],
-    fact: 'onetTimePressure', // PICK
+    facts: ['TEAM04'],
   },
 ];
 

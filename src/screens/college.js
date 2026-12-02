@@ -26,6 +26,7 @@ import { mountCollege } from '../ui/collegeController.js';
 import { data } from '../data/index.js';
 import { icon } from '../ui/icons.js';
 import { youPanel } from '../ui/youPanel.js';
+import { factButton } from '../ui/factPop.js';
 import { moneyText } from '../ui/format.js';
 import {
   categoryList, activitiesIn, diceHtml, gainChips, resultInfo, yearInfo, timeSlots, markOf, endWarnings,
@@ -157,7 +158,7 @@ function result(ui, y) {
         </span>
       </div>
       ${info.short.length ? `<p class="cl-res__note after-roll" data-tip="${h(info.lines.join(' '))}">${h(info.short.join(' · '))}</p>` : ''}
-      <div class="cl-res__gains after-roll ${info.gains.length > 2 ? 'is-many' : ''}">${gainChips(info.gains) || '<span class="faint">Nothing gained.</span>'}</div>
+      <div class="cl-res__gains after-roll ${info.gains.length > 2 ? 'is-many' : ''}">${gainChips(info.gains) || '<span class="faint">Nothing gained.</span>'}${factButton(info.fact, 'cl-res__fact', 'Fact')}</div>
     </div>`;
 }
 

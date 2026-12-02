@@ -63,6 +63,8 @@ import { holdGame, releaseGame } from './pause.js';
 import { projectStacks } from './collegeParts.js';
 import { projectKey } from '../engine/college.js';
 import { usePrepItemStatus, usePrepItem } from '../engine/career.js';
+import { factView } from '../engine/facts.js';
+import { factButton } from './factPop.js';
 
 const h = escapeHtml;
 
@@ -300,7 +302,8 @@ function syncSide() {
         kind: 'skill', title: k.name, iconName: k.icon, sub: `${k.type === 'passive' ? 'Passive' : 'Conditional'} skill`,
         body: `<p class="sd-card__about">${h(k.description)}</p>
           <div class="sd-card__tags">${tagsOf(k).map((x) => `<span>${h(x)}</span>`).join('')}</div>
-          <ul class="sd-card__points">${k.general.map((g) => `<li>${h(g)}</li>`).join('')}</ul>`,
+          <ul class="sd-card__points">${k.general.map((g) => `<li>${h(g)}</li>`).join('')}</ul>
+          ${factButton(factView(k.facts?.[0]), 'sd-card__fact')}`,
       });
     }
   }

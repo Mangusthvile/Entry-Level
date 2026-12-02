@@ -21,6 +21,7 @@ import * as career from '../src/engine/career.js';
 import * as eventsEngine from '../src/engine/events.js';
 import { makeRng } from '../src/engine/rng.js';
 import { whyFor } from '../src/engine/why.js';
+import * as factsEngine from '../src/engine/facts.js';
 import * as score from '../src/engine/score.js';
 import * as resources from '../src/engine/resources.js';
 import * as skills from '../src/engine/skills.js';
@@ -812,6 +813,7 @@ check('Every id is unique within its list', [
   }
   for (const a of data.prepActivities) {
     const at = `activity ${a.id}`;
+    useFacts(a.facts, `city activity: ${a.name}`, p);
     if (!placeIds.has(a.place)) p.push(`${at}: unknown place "${a.place}"`);
     if (!(a.time >= 1)) p.push(`${at}: needs at least 1 Time`);
     if (!a.lead) p.push(`${at}: no lead message for the watch`);
@@ -924,7 +926,7 @@ check('Every id is unique within its list', [
   ];
   // Every part a `when` rule can have (src/engine/events.js), and the rest of an event.
   const WHEN_KEYS = new Set(['needs', 'below', 'years', 'rounds', 'employed', 'finance', 'hasSkill', 'lacksSkill', 'hasHidden', 'lacksHidden', 'hasItem', 'lacksItem', 'lostSkill', 'didThisYear', 'didThisRound', 'category', 'activities', 'weight', 'weightPer', 'places']);
-  const EVENT_KEYS = new Set(['id', 'name', 'sender', 'lead', 'type', 'tags', 'when', 'choices', 'fact']);
+  const EVENT_KEYS = new Set(['id', 'name', 'sender', 'lead', 'type', 'tags', 'when', 'choices', 'facts']);
   const CHOICE_KEYS = new Set(['label', 'effect', 'roll', 'skill', 'loseSkill', 'project', 'item', 'gradeBoost', 'needsSkill', 'needsItem', 'needs', 'blockedBy', 'blockedText', 'addsHidden', 'clearsHidden', 'tally', 'failTally', 'time', 'rollBonus', 'next']);
   const list = (x) => (x === undefined ? [] : Array.isArray(x) ? x : [x]);
   const QUALITIES = ['poor', 'satisfactory', 'good', 'excellent'];
@@ -1030,7 +1032,8 @@ check('Every id is unique within its list', [
     // A player with no money, no Time left and no special skill must still be able to answer.
     const alwaysOpen = (c) => !(c.effect?.money < 0) && !c.time && !c.needsSkill && !c.needsItem && !c.blockedBy && !c.needs;
     for (const st of steps) if (!st.choices.some(alwaysOpen)) p.push(`${e.id}${st.depth > 1 ? ` (step ${st.depth})` : ''}: every reply costs money or Time, or can be locked. One reply must always be open.`);
-    useFacts(e.fact ? [e.fact] : [], `${kind} event: ${e.name}`, p);
+    if (!Array.isArray(e.facts)) p.push(`${e.id}: needs a facts list (Version 1.10; [] when no fact fits)`);
+    useFacts(e.facts, `${kind} event: ${e.name}`, p);
   }
 
   // Every hidden condition shows somewhere in events: an event that only comes
@@ -1063,8 +1066,8 @@ check('Every id is unique within its list', [
     data.categories.filter((cat) => !data.activityEvents.some((e) => e.when?.category === cat.id || e.when?.activities?.some((id) => byId(data.activities, id).cat === cat.id))).map((cat) => cat.name),
   );
   warn(
-    'Events with no fact yet',
-    all.filter(([, e]) => !e.fact).map(([, e]) => e.name),
+    'Events with no fact (none of the 47 fits them; the design: no fact rather than an unrelated one)',
+    all.filter(([, e]) => !e.facts?.length).map(([, e]) => e.name),
   );
 }
 
@@ -1083,17 +1086,41 @@ check('Every id is unique within its list', [
     for (const i of interestIds) if (!e.text[i]) p.push(`final ending ${e.id}: no text for ${i}`);
   }
   useFacts(data.endingFacts, 'ending screen', p);
+  for (const e of Object.values(data.collegeEndings)) useFacts(e.facts, `college ending: ${e.title}`, p);
+  for (const e of Object.values(data.careerEndings)) useFacts(e.facts, `career ending: ${e.title}`, p);
+  for (const i of interestIds) {
+    if (!data.winFacts[i]?.length) p.push(`no win facts for ${i}`);
+    useFacts(data.winFacts[i], `win ending (${i})`, p);
+  }
   check('Endings: a defeat per boss, final endings cover every Score', p);
 }
 
 // ---------------------------------------------------------------- facts
 {
   const p = [];
+  const topicIds = new Set(data.factTopics.map((x) => x.id));
   for (const f of data.facts) {
     if (!sourceIds.has(f.source)) p.push(`${f.id}: source "${f.source}" doesn't exist`);
     if (!f.text) p.push(`${f.id}: no text`);
+    if (!(f.type in data.factTypes)) p.push(`${f.id}: type "${f.type}" isn't in FACT_TYPES`);
+    if (!topicIds.has(f.topic)) p.push(`${f.id}: topic "${f.topic}" isn't in TOPICS`);
+    if (!f.title || !f.where) p.push(`${f.id}: needs a title and a where`);
+    // Version 1.10: the design's accuracy rules, the ones a program can check.
+    const quoted = /"[^"]+"/.test(f.text);
+    if (f.type === 'quote' && !quoted) p.push(`${f.id}: a direct quote needs its words in quotation marks`);
+    if (f.type !== 'quote' && quoted) p.push(`${f.id}: quotation marks, but not typed as a direct quote (a summary must not read as a quote)`);
+    if (f.source === 'ryan' && quoted) p.push(`${f.id}: the report has summaries of Ryan's answers, not his words: no quotes`);
+    if (f.source === 'gray' && !/surveyed students who experienced barriers to internships/.test(f.text)) p.push(`${f.id}: an internship statistic must say it is about surveyed students who experienced barriers`);
+    if (f.source === 'bls' && /$d/.test(f.text) && !/May 2025/.test(f.text)) p.push(`${f.id}: a salary must keep its date (May 2025)`);
+    if (f.source === 'bls' && /growth/.test(f.text) && !/2025 to 2035/.test(f.text)) p.push(`${f.id}: a projection must keep its period (2025 to 2035)`);
+    if (/full dive/i.test(f.text) && !/hypothetical/.test(f.text)) p.push(`${f.id}: full dive VR must be called hypothetical`);
+    if (f.text.length > 260) p.push(`${f.id}: ${f.text.length} characters; 260 at most, so it fits the watch`);
   }
-  check(`Facts: ${data.facts.length} facts, each with a source`, p);
+  for (const src of data.sources) {
+    if (!src.cite || !src.paper) p.push(`source ${src.id}: needs a cite and a paper`);
+    if (!data.facts.some((f) => f.source === src.id)) p.push(`source ${src.id}: no fact uses it`);
+  }
+  check(`Facts: ${data.facts.length} facts, each with a source, a type and a topic, and the design's accuracy rules`, p);
   warn(
     'Facts not shown anywhere yet (fine, but they could be used)',
     data.facts.filter((f) => factUses[f.id].length === 0).map((f) => f.id),
@@ -2836,6 +2863,42 @@ check('Every id is unique within its list', [
     expect('Perseverance: Adaptability +1 after the win', battle.rewardFor(s, f)?.effect.adaptability, 1);
   });
   check('Skills (Version 1.9): the new effects, with exact numbers', p);
+}
+
+// ---------------------------------------------------------------- facts in a run (Version 1.10)
+{
+  const p = [];
+  const expect = (what, got, want) => {
+    if (got !== want) p.push(`${what}: got ${got}, expected ${want}`);
+  };
+  const s = createState({ type: 'INTJ' });
+  expect('The first fact not seen yet', factsEngine.pickFact(s, ['EDU01', 'EDU02']), 'EDU01');
+  expect('...then the next one', factsEngine.pickFact(s, ['EDU01', 'EDU02']), 'EDU02');
+  expect('...then none (no repeats)', factsEngine.pickFact(s, ['EDU01', 'EDU02']), null);
+  expect('...unless a repeat is allowed', factsEngine.pickFact(s, ['EDU01', 'EDU02'], { repeat: true }), 'EDU01');
+  expect('An event with no facts shows none', factsEngine.pickFact(s, { facts: [] }), null);
+  expect('A direct quote is labelled as one', factsEngine.factView('GAME03').label, 'Direct quote');
+  // A whole careful college: no fact shown twice by events and activities (their log keeps each one's fact).
+  let run = null;
+  for (let seed = 7; seed < 20; seed++) {
+    run = createState({ type: 'ENFP', interest: 'games' });
+    run.phase = 'college';
+    const rng = makeRng(seed);
+    while (run.phase === 'college' && !run.college.failed) autoYear(run, CAREFUL_PLAN[run.college.year - 1], rng);
+    if (!run.college.failed) break;
+  }
+  const shown = run.college.log.map((x) => x.fact).filter(Boolean);
+  expect('A college shows some facts', shown.length > 3, true);
+  expect('...never the same one twice', new Set(shown).size, shown.length);
+  expect('...and remembers them', shown.every((id) => run.factsSeen.includes(id)), true);
+  // The "why" card: the same fact on both calls for one fight.
+  const g = createState({ type: 'INTJ' });
+  career.startCareer(g);
+  const fight = battle.createFight(g, career.currentBoss(g));
+  battle.runToEnd(fight);
+  expect('The "why" card keeps its fact', whyFor(g, fight).fact.id, whyFor(g, fight).fact.id);
+  expect('...one of the boss facts', byId(data.bosses, career.currentBoss(g)).facts.includes(whyFor(g, fight).fact.id), true);
+  check('Facts in a run (Version 1.10): each shown once where it can be, the "why" card stable', p);
 }
 
 // ---------------------------------------------------------------- where facts go

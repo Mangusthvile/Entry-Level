@@ -344,3 +344,14 @@
   height: 1px;
   background: var(--border-strong);
 }
+
+/* ---------- A fact you point at (Version 1.10, src/ui/factPop.js) ---------- */
+.factbtn { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 6px; font: inherit; color: var(--accent); background: transparent; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 8px; cursor: help; animation: factbtn-in 1.6s ease 0.9s 2; }
+.factbtn small { font-size: 9.5px; line-height: 1; white-space: nowrap; color: var(--text-muted); }
+.factbtn.is-seen { animation: none; border-color: var(--border-strong); }
+.factbtn:hover, .factbtn:focus-visible { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+@keyframes factbtn-in { 50% { background: color-mix(in srgb, var(--accent) 22%, transparent); } }
+.factpop { position: fixed; z-index: 400; padding: 10px 12px; background: var(--panel-solid); border: 1px solid var(--border-strong); border-top: 2px solid var(--accent); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); pointer-events: none; }
+.factpop b { display: block; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.factpop p { margin: 4px 0; font-size: 13px; line-height: 1.4; color: var(--text); }
+.factpop small { font-size: 11.5px; color: var(--text-muted); }

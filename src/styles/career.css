@@ -296,3 +296,12 @@ body[data-screen='ending'] .screen { position: relative; min-height: 0; padding:
 .rc-hid__name { display: inline-block; padding: 1px 8px; border-radius: 999px; background: rgba(163, 113, 247, 0.14); border: 1px solid rgba(163, 113, 247, 0.4); color: #d2c4ff; cursor: help; }
 .rc-hid__grew .rc-hid__name { background: transparent; border-style: dashed; color: var(--text-muted); }
 .rc-hid small { font-size: 12px; color: var(--text-faint); }
+
+/* Version 1.10: the ending's fact, under its text (src/screens/ending.js). */
+.rc-fact { margin: -4px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--text-muted); }
+.rc-fact b { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-weight: 600; }
+.rc-fact b .icon { width: 13px; height: 13px; }
+.rc-fact small { font-size: 11.5px; color: var(--text-faint); }
+/* Version 1.10: the fact line takes about 40px; the review's gaps and padding give it back. */
+body[data-screen='ending'] .rc { gap: 8px; padding-top: 16px; padding-bottom: 12px; }
+body[data-screen='ending'] .end { padding-top: 6px; padding-bottom: 6px; }

@@ -99,6 +99,7 @@ const LIST = [
   // ------------------------------------------------ the 8 old abilities, rebuilt
   {
     id: 'programming',
+    facts: ['EDU02', 'PRO04'],
     group: 'code',
     name: 'Programming',
     icon: 'code-xml',
@@ -118,6 +119,7 @@ const LIST = [
   },
   {
     id: 'portfolio',
+    facts: ['JOB04'],
     group: 'making',
     name: 'Portfolio',
     icon: 'presentation',
@@ -139,6 +141,7 @@ const LIST = [
   },
   {
     id: 'teamwork',
+    facts: ['TEAM01'],
     group: 'people',
     eventOdds: { team: 1.5 }, // Version 1.7: events with these tags are likelier (data/events.js)
     name: 'Teamwork',
@@ -160,10 +163,10 @@ const LIST = [
       actions: ['teammate'],
       text: 'Teammate: an ally acts on their own timer. 2 + 0.8 x Charisma.',
     },
-    facts: ['onetTeamwork'],
   },
   {
     id: 'professionalReferral',
+    facts: ['INT06'],
     group: 'career',
     eventOdds: { recruiter: 1.5 }, // Version 1.7: events with these tags are likelier (data/events.js)
     name: 'Professional Referral',
@@ -185,6 +188,7 @@ const LIST = [
   },
   {
     id: 'realExperience',
+    facts: ['INT04'],
     group: 'career',
     name: 'Real Experience',
     icon: 'briefcase',
@@ -208,6 +212,7 @@ const LIST = [
   },
   {
     id: 'userFeedback',
+    facts: ['PRO02'],
     group: 'making',
     name: 'User Feedback',
     icon: 'messages-square',
@@ -224,10 +229,10 @@ const LIST = [
       effect: { kind: 'passive', damagePerAction: 1, cap: 8 },
       text: 'Each of your actions adds +1 to the next ones (up to +8).',
     },
-    facts: ['ryanUserBase'],
   },
   {
     id: 'fundamentals',
+    facts: ['EDU02'],
     group: 'study',
     name: 'Fundamentals',
     icon: 'book-open',
@@ -247,6 +252,7 @@ const LIST = [
   },
   {
     id: 'aiLiteracy',
+    facts: ['AI01', 'AI02'],
     group: 'code',
     name: 'AI Literacy',
     icon: 'bot',
@@ -270,7 +276,6 @@ const LIST = [
       effect: { kind: 'passive', damagePerUse: 2, cap: 8 },
       text: '+2 on every action for each time you have used AI (up to +8).',
     },
-    facts: ['ryanAi'],
   },
 
   // ------------------------------------------------ money
@@ -351,6 +356,7 @@ const LIST = [
   // ------------------------------------------------ people, habits, accomplishments
   {
     id: 'networking',
+    facts: ['INT06'],
     group: 'people',
     eventOdds: { professional: 1.5, recruiter: 1.5 }, // Version 1.7: events with these tags are likelier (data/events.js)
     name: 'Networking',
@@ -365,7 +371,6 @@ const LIST = [
     loss: null,
     limits: 'Rolls that meet people about work.',
     battle: null,
-    facts: ['ryanReachOut'],
   },
   {
     id: 'healthyRoutine',
@@ -385,10 +390,10 @@ const LIST = [
     limits: 'None.',
     battle: null,
     effect: { afterWinRestorePct: 5 },
-    facts: ['iacovidesRelief'],
   },
   {
     id: 'academicHonors',
+    facts: ['EDU01'],
     group: 'study',
     name: 'Academic Honors',
     icon: 'award',
@@ -405,7 +410,6 @@ const LIST = [
       effect: { kind: 'bossHealth', bossHealthPct: -10, bosses: ['jobHunt'] },
       text: 'The Job Hunt starts with a meter 10% shorter.',
     },
-    facts: ['blsDegree'],
   },
   {
     id: 'employerRecognition',
@@ -428,6 +432,7 @@ const LIST = [
   // ------------------------------------------------ earned by doing a class well (Version 1.3)
   {
     id: 'publicSpeaking',
+    facts: ['GAME04'],
     group: 'people',
     name: 'Public Speaking',
     icon: 'mic',
@@ -447,6 +452,7 @@ const LIST = [
   },
   {
     id: 'gameDesign',
+    facts: ['GAME01', 'GAME03'],
     group: 'making',
     name: 'Game Design',
     icon: 'dices',
@@ -463,7 +469,6 @@ const LIST = [
       effect: { kind: 'passive', actionBonusPct: 30, action: 'pitchIdea' },
       text: 'Pitch an Idea adds 30% more.',
     },
-    facts: ['ghagProducts'],
   },
 
   // ------------------------------------------------ personality (Version 1.4)
@@ -480,6 +485,7 @@ const LIST = [
   // effect.ignoreEventDownsides: the bad side of an event's reply does nothing.
   {
     id: 'analyticalMind',
+    facts: ['EDU02'],
     group: 'character',
     name: 'Analytical Mind',
     icon: 'brain-circuit',
@@ -619,7 +625,6 @@ const LIST = [
     limits: "Activities that give Energy back.",
     battle: null,
     effect: { activities: { restBonus: 4, restMore: { on: ['hangOut', 'gamingNight'], amount: 4 } } },
-    facts: ["iacovidesRelief"],
   },
   {
     id: 'negotiation',
@@ -676,6 +681,7 @@ const LIST = [
   },
   {
     id: 'timeManagement',
+    facts: ['TEAM04', 'JOB05'],
     group: 'character',
     name: 'Time Management',
     icon: 'calendar-clock',
@@ -810,6 +816,7 @@ const LIST = [
   },
   {
     id: 'entrepreneurship',
+    facts: ['PRO03'],
     group: 'money',
     name: 'Entrepreneurship',
     icon: 'briefcase-business',
@@ -858,6 +865,7 @@ const LIST = [
   },
   {
     id: 'technicalWriting',
+    facts: ['DEV03'],
     group: 'study',
     name: 'Technical Writing',
     icon: 'file-pen-line',
@@ -937,6 +945,7 @@ const LIST = [
   // ------------------------------------------------ code
   {
     id: 'debugging',
+    facts: ['DEV03'],
     group: 'code',
     name: 'Debugging',
     icon: 'bug-off',
@@ -968,6 +977,7 @@ const LIST = [
   },
   {
     id: 'systemDesign',
+    facts: ['DEV01'],
     group: 'code',
     name: 'System Design',
     icon: 'network',
@@ -984,6 +994,7 @@ const LIST = [
   },
   {
     id: 'softwareTesting',
+    facts: ['AI04'],
     group: 'code',
     name: 'Software Testing',
     icon: 'flask-conical',
@@ -1000,6 +1011,7 @@ const LIST = [
   },
   {
     id: 'codeReview',
+    facts: ['DEV03'],
     group: 'code',
     name: 'Code Review',
     icon: 'git-compare',
@@ -1030,6 +1042,7 @@ const LIST = [
   },
   {
     id: 'webDevelopment',
+    facts: ['PRO04'],
     group: 'code',
     name: 'Web Development',
     icon: 'globe',
@@ -1046,6 +1059,7 @@ const LIST = [
   },
   {
     id: 'mobileDevelopment',
+    facts: ['PRO04'],
     group: 'code',
     name: 'Mobile Development',
     icon: 'tablet-smartphone',
@@ -1062,6 +1076,7 @@ const LIST = [
   },
   {
     id: 'databaseManagement',
+    facts: ['JOB05'],
     group: 'code',
     name: 'Database Management',
     icon: 'database',
@@ -1078,6 +1093,7 @@ const LIST = [
   },
   {
     id: 'automation',
+    facts: ['EDU05'],
     group: 'code',
     name: 'Automation',
     icon: 'workflow',
@@ -1090,7 +1106,6 @@ const LIST = [
     acquisition: { manual: true, text: 'Finish a Simple Automation Tool (Satisfactory or better), or automate "An Annoying Problem".', hint: 'automating something in your own life' },
     limits: 'Work only.',
     effect: { activities: { energySaved: { on: ['tag:work'], amount: 2 } } },
-    facts: ['ryanAdvice'],
   },
   {
     id: 'cybersecurity',
@@ -1110,6 +1125,7 @@ const LIST = [
   },
   {
     id: 'cloudComputing',
+    facts: ['PRO05', 'DEV04'],
     group: 'code',
     name: 'Cloud Computing',
     icon: 'cloud',
@@ -1122,7 +1138,6 @@ const LIST = [
     acquisition: { manual: true, or: [{ did: { cloudIntern: 1 } }], text: 'A Cloud Engineering internship, or a Good result in Computer Networks.', hint: 'cloud work' },
     limits: 'The Production Outage.',
     battle: { effect: { kind: 'passive', damageBonusPct: 12, bosses: ['productionOutage'] }, text: '+12% in The Production Outage.' },
-    facts: ['ryan200Apps'],
   },
   {
     id: 'reverseEngineering',
@@ -1188,6 +1203,7 @@ const LIST = [
   },
   {
     id: 'uxDesign',
+    facts: ['PRO02'],
     group: 'making',
     name: 'User Experience Design',
     icon: 'mouse-pointer-click',
@@ -1201,10 +1217,10 @@ const LIST = [
     limits: 'Projects, and "Is It Fun?".',
     battle: { effect: { kind: 'passive', damageTakenPct: -25, attacks: ['isItFun'] }, text: '"Is It Fun?" costs 25% less Energy.' },
     effect: { activities: { usersFrom: 'satisfactory' } },
-    facts: ['ryanUserBase'],
   },
   {
     id: 'productLaunch',
+    facts: ['PRO03'],
     group: 'making',
     name: 'Product Launch',
     icon: 'rocket',
@@ -1217,10 +1233,10 @@ const LIST = [
     acquisition: { requires: { users: 3 }, text: 'Have three projects that found real users.', hint: 'projects people actually use' },
     limits: 'Show Portfolio.',
     battle: { effect: { kind: 'passive', actionAdd: { action: 'showPortfolio', per: 'users', amount: 2, cap: 8 } }, text: 'Show Portfolio +2 per project with users (up to +8).' },
-    facts: ['ryanUserBase'],
   },
   {
     id: 'marketResearch',
+    facts: ['GAME02'],
     group: 'making',
     name: 'Market Research',
     icon: 'chart-pie',
@@ -1234,10 +1250,10 @@ const LIST = [
     limits: 'The Pitch Meeting, and business ideas.',
     battle: { effect: { kind: 'passive', damageTakenPct: -30, attacks: ['willItSell'] }, text: '"Will It Sell?" costs 30% less Energy.' },
     effect: { activities: { plus: 1, on: ['entrepreneurship', 'startup'] } },
-    facts: ['ghagProducts'],
   },
   {
     id: 'vrDevelopment',
+    facts: ['VR01', 'VR02'],
     group: 'making',
     name: 'Virtual Reality Development',
     icon: 'glasses',
@@ -1287,6 +1303,7 @@ const LIST = [
   // ------------------------------------------------ career
   {
     id: 'interviewPreparation',
+    facts: ['JOB05'],
     group: 'career',
     name: 'Interview Preparation',
     icon: 'clipboard-check',
@@ -1333,6 +1350,7 @@ const LIST = [
   },
   {
     id: 'industryKnowledge',
+    facts: ['JOB03'],
     group: 'career',
     name: 'Industry Knowledge',
     icon: 'building-2',
@@ -1365,6 +1383,7 @@ const LIST = [
   // ------------------------------------------------ work habits
   {
     id: 'projectManagement',
+    facts: ['TEAM04'],
     group: 'work',
     name: 'Project Management',
     icon: 'square-kanban',
@@ -1377,7 +1396,6 @@ const LIST = [
     acquisition: { manual: true, or: [{ did: { hackathonClub: 2 } }], text: 'A Good result in the Senior Capstone, or the Hackathon Club twice.', hint: 'running a project' },
     limits: 'The Deadline.',
     battle: { effect: { kind: 'attackGrows', attack: 'crunch', extraPerUse: -0.5 }, text: 'Crunch grows half as fast.' },
-    facts: ['onetTimePressure'],
   },
   {
     id: 'prioritization',

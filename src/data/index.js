@@ -26,8 +26,8 @@ import { PREP, PLACES, PREP_ACTIVITIES, PREP_DAYS, ITEMS, FIGHT } from './career
 import { SHARED_LADDER, BOSSES } from './bosses.js';
 import { SCENES } from './scenes.js';
 import { EVENT_TYPES, EVENT_TAGS, COLLEGE_EVENTS, ACTIVITY_EVENTS, CAREER_EVENTS, RECURRING_EVENTS } from './events.js';
-import { DEFEAT_ENDINGS, COLLEGE_ENDINGS, CAREER_ENDINGS, FINAL_ENDINGS, ENDING_FACTS, SALARY_JOKE, SALARY } from './endings.js';
-import { SOURCES, FACTS } from './facts.js';
+import { DEFEAT_ENDINGS, COLLEGE_ENDINGS, CAREER_ENDINGS, FINAL_ENDINGS, ENDING_FACTS, WIN_FACTS, SALARY_JOKE, SALARY } from './endings.js';
+import { SOURCES, FACTS, FACT_TYPES, TOPICS, PAPERS } from './facts.js';
 import { CREDITS } from './credits.js';
 
 export const data = {
@@ -100,11 +100,15 @@ export const data = {
   careerEndings: CAREER_ENDINGS, // rent nobody could pay (Version 1.5)
   finalEndings: FINAL_ENDINGS,
   endingFacts: ENDING_FACTS,
+  winFacts: WIN_FACTS,
   salaryJoke: SALARY_JOKE,
   salary: SALARY,
 
   sources: SOURCES,
   facts: FACTS,
+  factTypes: FACT_TYPES,
+  factTopics: TOPICS,
+  papers: PAPERS,
 
   credits: CREDITS, // the Credits screen (Stage 8)
 };

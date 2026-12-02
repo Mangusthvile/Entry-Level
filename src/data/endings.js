@@ -43,20 +43,20 @@ export const DEFEAT_ENDINGS = [
   Endings inside college (Version 1.3): the run stops before the career starts.
     gpa    a GPA under 2.0 after Senior year (data/college.js GRADES.probationBelow)
     money  a year's bills you could not pay, with no help left (engine/resources.js)
-  `fact` is shown under the text, with its source (facts.js).
+  `facts`: shown under the text, with its source (facts.js); the first one not seen yet this run.
 */
 export const COLLEGE_ENDINGS = {
   gpa: {
     stamp: 'Did not graduate',
     title: 'Academic Dismissal', // DRAFT
     text: 'Four years, and no degree at the end of them. Everything else you did still happened, but the door you were walking toward needs the paper too.', // DRAFT
-    fact: 'blsDegree',
+    facts: ['EDU01'],
   },
   money: {
     stamp: 'Left college',
     title: 'The Bill Came Due', // DRAFT
     text: 'The bills were due and there was nobody to cover them. You leave to work full time. Plenty of people do, and it has nothing to do with how good they would have been.', // DRAFT
-    fact: 'grayCurrentJobs',
+    facts: ['INT02'],
   },
 };
 
@@ -69,7 +69,7 @@ export const CAREER_ENDINGS = {
     stamp: 'Moved back home',
     title: 'The Rent Came Due', // DRAFT
     text: 'The rent was due and there was nobody left to cover it. You pack up and move back home to work and save. It is a setback, not a verdict on how good you are.', // DRAFT
-    fact: 'grayCurrentJobs',
+    facts: [], // no fact fits paying rent (the design: no fact rather than an unrelated one)
   },
 };
 
@@ -112,10 +112,16 @@ export const FINAL_ENDINGS = [
 ];
 
 // The ending screen shows the real salary range and growth (facts.js).
-export const ENDING_FACTS = ['blsWages', 'blsGrowth'];
+export const ENDING_FACTS = ['JOB01', 'JOB02', 'JOB03'];
+// Under a win's text (Version 1.10), by interest: games end on the narrative's
+// full-dive VR dream (said to be fiction), software on the report's main point.
+export const WIN_FACTS = {
+  games: ['VR03', 'GAME01'],
+  software: ['JOB04', 'DEV01'],
+};
 export const SALARY_JOKE = 'Nobody starts at the median.'; // DRAFT
 
-// The same Bureau of Labor Statistics numbers as the blsWages and blsGrowth
+// The same Bureau of Labor Statistics numbers as the JOB01, JOB02 and JOB03
 // facts (PLAN.md section 11), as numbers, so the ending screen can draw the
 // salary range as a bar. Do not add numbers from anywhere else.
 export const SALARY = {
