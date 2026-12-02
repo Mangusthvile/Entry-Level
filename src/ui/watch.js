@@ -43,6 +43,7 @@ import { escapeHtml } from './format.js';
 import { play } from './sound.js';
 import { statsHtml } from './watchStats.js';
 import { diceHtml, rollDice } from './collegeParts.js';
+import { sideOn, openSide, sideAfter, closeSide } from './watchSide.js';
 import { data } from '../data/index.js';
 import { state, unreadCount } from '../state.js';
 
@@ -66,17 +67,6 @@ let slotEl = null; // the element the watch is docked on, if any
 let still = false; // true = never grows (the screen already lists the stats)
 let onClickWatch = null; // what a click on the watch does (src/ui/watchApps.js sets it)
 let inApps = false; // its apps are open on its own screen (the "On the wrist" version)
-// How replies unlocked by a skill and replies blocked by a hidden condition look
-// (Version 1.7, three numbered versions to compare; "Replies 1 2 3" above an event):
-//   1 Note line   a small pill under the reply names the skill ("Your Networking")
-//   2 Badge       the skill's icon in a round badge on the left of the reply; a lock for a blocked one
-//   3 Grouped     unlocked replies under "Because of your skills", blocked ones last and compact
-let replyLayout = 1;
-export const REPLY_LAYOUTS = { 1: 'Note line', 2: 'Badge', 3: 'Grouped' };
-// The Showcase on the title screen (src/screens/showcase.js) opens a version directly.
-export function setReplyLayout(n) {
-  replyLayout = n;
-}
 
 function build() {
   if (el) return el;
@@ -258,17 +248,28 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
   clearTimeout(popTimer);
   el.classList.remove('is-open');
 
-  app.innerHTML = `
-    <div class="wev ${replies.length >= 4 ? 'wev--many' : ''}">
-      <div class="wev__from"><span class="wev__avatar">${icon('user')}</span>${escapeHtml(event.sender)}</div>
-      <h3 class="wev__title">${escapeHtml(event.name)}</h3>
-      <p class="wev__lead">${escapeHtml(event.lead)}</p>
-      <div class="wev__replies wev__replies--v${replyLayout}">${repliesHtml(replies)}</div>
-    </div>`;
-  // The three ways to show unlocked and blocked replies, to compare (Version 1.7).
-  // Only when this event has such a reply.
-  const special = replies.some((r) => r.unlockedBy || r.blocked);
-  const picker = special ? layoutPicker(app, replies) : null;
+  // Version 1.7 (after review): a conversation with a real choice opens beside
+  // the watch (src/ui/watchSide.js); the watch keeps only your replies.
+  // A one-line notice ("Got it") stays on the watch as before.
+  const side = sideOn() && replies.length >= 2;
+  if (side) {
+    app.innerHTML = `
+      <div class="wev wev--side ${replies.length >= 4 ? 'wev--many' : ''}">
+        <div class="wev__from">${icon('message-circle')} Your reply</div>
+        <div class="wev__replies is-waiting">${repliesHtml(replies)}</div>
+      </div>`;
+    const kind = event.kind ?? [event.type ?? 'random'].flat()[0];
+    openSide({ who: event.sender, title: event.name, kind, tags: event.tags, portrait: event.portrait, icon: event.icon, lead: event.lead })
+      .then(() => app.querySelector('.wev__replies')?.classList.remove('is-waiting'));
+  } else {
+    app.innerHTML = `
+      <div class="wev ${replies.length >= 4 ? 'wev--many' : ''}">
+        <div class="wev__from"><span class="wev__avatar">${icon('user')}</span>${escapeHtml(event.sender)}</div>
+        <h3 class="wev__title">${escapeHtml(event.name)}</h3>
+        <p class="wev__lead">${escapeHtml(event.lead)}</p>
+        <div class="wev__replies">${repliesHtml(replies)}</div>
+      </div>`;
+  }
 
   // Buzz in the corner, then come to the middle of the screen.
   play('open');
@@ -290,12 +291,12 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
     if (Number.isNaN(i)) return;
 
     const out = choose(i);
-    picker?.remove();
     if (out.close) return close(); // a plain message ("Got it"): nothing to show after
     const fact = out.fact ? factOf(out.fact) : null;
     // Version 1.6: a city activity's roll is a numbered die of its own size (d6 to d20).
     const big = out.roll?.sides ? out.roll : null;
     const rolled = big || (out.die !== null && out.die !== undefined);
+    if (side) return afterSide(i, out);
     app.innerHTML = `
       <div class="wev wev--after">
         <div class="wev__you">${escapeHtml(replies[i].label)}</div>
@@ -318,12 +319,41 @@ export function openWatchEvent({ event, replies, choose, onClose, closeLabel = '
     }
     app.querySelector('[data-close]')?.focus();
   }
+  // Beside the watch: your reply, the result and the fact go in the panel; the
+  // watch shows the roll (when there is one) and the button back.
+  async function afterSide(i, out) {
+    const fact = out.fact ? factOf(out.fact) : null;
+    const big = out.roll?.sides ? out.roll : null;
+    const rolled = big || (out.die !== null && out.die !== undefined);
+    app.innerHTML = `
+      <div class="wev wev--after wev--side">
+        ${big ? `<div class="wev__roll wev__roll--big"><span class="wev__dice">${diceHtml(big, 'md')}</span></div>` : rolled ? `<div class="wev__roll">${dieHtml(out.die)}</div>` : ''}
+        <button class="wev__reply wev__reply--go" data-close data-sound="close" ${rolled ? 'hidden' : ''}>${closeLabel}</button>
+      </div>`;
+    const rollText = rolled ? (out.rollText || (out.success ? `Rolled a ${out.die}.` : `Rolled a ${out.die}. No luck.`)) : '';
+    if (rolled) {
+      const roll = app.querySelector('.wev__roll');
+      if (big) await new Promise((done) => rollDice(roll.querySelector('.wev__dice'), done, 900));
+      else await spin(roll.querySelector('.die'), out.die);
+      if (closed) return;
+      app.querySelector('[data-close]').hidden = false;
+    }
+    sideAfter({
+      you: replies[i].label,
+      rollText,
+      fxHtml: out.effectText ? fxHtml(out.effectText) : '',
+      skipHtml: out.ignoredText ? skipNote(replies[i].ignoredBy, out.ignoredText, 'shrugged off') : '',
+      fact,
+    });
+    app.querySelector('[data-close]')?.focus();
+  }
+
   app.addEventListener('click', onClick);
 
   function finish() {
     closed = true;
     inEvent = false;
-    picker?.remove();
+    if (side) closeSide();
     app.removeEventListener('click', onClick);
     el.classList.remove('is-event', 'is-buzzing');
     document.body.classList.remove('has-event');
@@ -522,64 +552,20 @@ export function fxHtml(text) {
   The reply buttons. A reply r: { label, ok, why, effectText, ignoredText, ignoredBy,
   unlockedBy: { name, icon } (a skill or item unlocked it), blocked (a hidden
   condition closes it: `why` says so in its own words, never naming it) }.
+  An unlocked reply has a gold edge and its skill's small icon; a closed one is
+  greyed with its reason in italics. (Three richer versions were tried in 1.7 and turned down.)
 */
-function replyButton(r, i, { badge = false, note = true } = {}) {
-  const cls = ['wev__reply', r.unlockedBy ? 'is-unlocked' : '', r.blocked ? 'is-blocked' : '', badge ? 'wev__reply--badge' : ''].join(' ');
-  const mark = badge && (r.unlockedBy || r.blocked)
-    ? `<span class="wev__mark" ${r.unlockedBy ? `data-tip="Because of your ${escapeHtml(r.unlockedBy.name)}"` : ''}>${icon(r.unlockedBy ? r.unlockedBy.icon : 'lock')}</span>`
-    : '';
+function replyButton(r, i) {
+  const cls = ['wev__reply', r.unlockedBy ? 'is-unlocked' : '', r.blocked ? 'is-blocked' : ''].join(' ');
+  const mark = r.unlockedBy ? `<span class="wev__mark" data-tip="Because of your ${escapeHtml(r.unlockedBy.name)}">${icon(r.unlockedBy.icon)}</span>` : '';
   return `
     <button class="${cls}" data-choice="${i}" ${r.ok ? '' : 'disabled'}>
-      ${mark}<span class="wev__txt">
-        <b>${escapeHtml(r.label)}</b>
-        <small>${r.ok ? fxHtml(r.effectText) : escapeHtml(r.why)}</small>
-        ${r.ok && r.ignoredText ? skipNote(r.ignoredBy, r.ignoredText, 'skips') : ''}
-        ${note && r.unlockedBy ? `<span class="wev__why">${icon(r.unlockedBy.icon)} Your ${escapeHtml(r.unlockedBy.name)}</span>` : ''}
-      </span>
+      <b>${mark}${escapeHtml(r.label)}</b>
+      <small>${r.ok ? fxHtml(r.effectText) : escapeHtml(r.why)}</small>
+      ${r.ok && r.ignoredText ? skipNote(r.ignoredBy, r.ignoredText, 'skips') : ''}
     </button>`;
 }
-
-function repliesHtml(replies) {
-  const all = replies.map((r, i) => ({ r, i }));
-  if (replyLayout === 2) return all.map(({ r, i }) => replyButton(r, i, { badge: true, note: false })).join('');
-  if (replyLayout === 3) {
-    const plain = all.filter(({ r }) => !r.unlockedBy && !r.blocked);
-    const unlocked = all.filter(({ r }) => r.unlockedBy);
-    const blocked = all.filter(({ r }) => r.blocked && !r.unlockedBy);
-    return [
-      ...plain.map(({ r, i }) => replyButton(r, i, { note: false })),
-      unlocked.length ? `<span class="wev__group">Because of your skills</span>` : '',
-      ...unlocked.map(({ r, i }) => replyButton(r, i, { note: false })),
-      ...blocked.map(({ r, i }) => `<button class="wev__reply wev__reply--closed" data-choice="${i}" disabled>${icon('lock')} <b>${escapeHtml(r.label)}</b> <small>${escapeHtml(r.why)}</small></button>`),
-    ].join('');
-  }
-  return all.map(({ r, i }) => replyButton(r, i)).join('');
-}
-
-// "Replies 1 2 3": switch how this event's replies look (compare, then pick).
-function layoutPicker(app, replies) {
-  const box = document.createElement('div');
-  box.className = 'wev-pick';
-  const draw = () => {
-    box.innerHTML = `<span>Replies</span>${Object.entries(REPLY_LAYOUTS)
-      .map(([n, name]) => `<button data-rl="${n}" class="${Number(n) === replyLayout ? 'is-on' : ''}" data-tip="${name}">${n}</button>`)
-      .join('')}<em>${REPLY_LAYOUTS[replyLayout]}</em>`;
-  };
-  draw();
-  box.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-rl]');
-    if (!b) return;
-    replyLayout = Number(b.dataset.rl);
-    const list = app.querySelector('.wev__replies');
-    if (list) {
-      list.className = `wev__replies wev__replies--v${replyLayout}`;
-      list.innerHTML = repliesHtml(replies);
-    }
-    draw();
-  });
-  document.body.append(box);
-  return box;
-}
+const repliesHtml = (replies) => replies.map((r, i) => replyButton(r, i)).join('');
 
 function skipNote(skillName, effectText, verb) {
   return `<span class="wev__skip">${icon('shield-check')} ${skillName ?? 'You'} ${verb} ${effectText}</span>`;

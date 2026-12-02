@@ -4,11 +4,11 @@
 .sc-top h1 { margin: 0; font-family: var(--font); font-size: 26px; }
 .sc-top .faint { font-size: 13px; }
 .sc-list { min-height: 0; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 16px; padding-top: 30px; }
-.sc-card { width: 460px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.sc-card { width: 560px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
 .sc-card header small { color: var(--text-muted); font-size: 12px; }
 .sc-card h2 { margin: 2px 0 0; font-family: var(--font); font-size: 20px; }
 .sc-card p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
 .sc-versions { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
-.sc-v { display: flex; align-items: center; gap: 10px; justify-content: flex-start; text-align: left; }
-.sc-v b { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 13px; }
-.sc-v .icon { margin-left: auto; }
+.sc-v { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); }
+.sc-v b { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 13px; }
+.sc-v span { flex: 1; font-weight: 600; }

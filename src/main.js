@@ -23,6 +23,7 @@ import './styles/avatar.css';
 import './styles/apps.css';
 import './styles/dictionary.css';
 import './styles/showcase.css';
+import './styles/side.css';
 
 import { registerScreen, showScreen } from './ui/router.js';
 import { initSound } from './ui/sound.js';

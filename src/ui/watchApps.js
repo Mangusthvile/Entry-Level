@@ -2,9 +2,11 @@
   The watch's apps (Version 1.2; design document, Idea 1). Clicking the watch
   opens them; pointing at it still shows your stats.
 
-    Skills      the skills you HAVE: icon, name, what it is, tags, and a few
+    Skills      the skills you HAVE. The list scrolls (there will be many skills);
+                the one you pick opens BESIDE the watch (Version 1.7,
+                src/ui/watchSide.js): icon, name, what it is, tags, and a few
                 plain points. No numbers and no "how to earn it": that is the
-                Dictionary's job. The list scrolls (there will be many skills).
+                Dictionary's job. The item you pick in the Inventory opens beside it too.
     Inventory   your Money on top, then an endless grid of round slots you can
                 drag around. Items near the middle are big; slots shrink
                 towards the edge (like the watch art's own inventory picture).
@@ -50,6 +52,7 @@ import { escapeHtml, moneyText } from './format.js';
 import { isMuted, setMuted } from './sound.js';
 import { SETTINGS, getSetting, setSetting } from './settings.js';
 import { setWatchClick, enterWatchApps, leaveWatchApps, refreshWatchBadge } from './watch.js';
+import { showSideCard, closeSide } from './watchSide.js';
 import { setNoteClick, dismissNotes } from './skillNotes.js';
 import { openDictionary } from './dictionaryView.js';
 import { tagsOf } from './dictionaryModel.js';
@@ -75,7 +78,8 @@ let layer = null; // the watch's round screen: the apps are drawn into it
 let drag = null; // an Inventory drag in progress
 
 // Only on the screens of a run in progress (not the creator, which shows the watch too).
-const canOpen = () => ['college', 'graduation', 'prep', 'fight'].includes(currentScreen());
+// (And the Showcase, Version 1.7, which shows the apps with the side panels.)
+const canOpen = () => ['college', 'graduation', 'prep', 'fight', 'showcase'].includes(currentScreen());
 
 export function initWatchApps() {
   setWatchClick(() => openApps());
@@ -115,6 +119,7 @@ function closeApps() {
   layer.removeEventListener('input', onInput);
   layer.removeEventListener('pointerdown', onDragStart);
   document.querySelector('.watch-backdrop').removeEventListener('click', closeApps);
+  closeSide();
   leaveWatchApps();
   refreshWatchBadge();
   releaseGame('apps');
@@ -280,7 +285,35 @@ function useHere(item) {
 }
 function aboutHtml(st) {
   const use = useHere(st.item);
-  return `<b>${h(st.item.name)}${st.count > 1 ? ` x${st.count}` : ''}.</b> ${h(st.item.text)}${use}`;
+  return `<b>${h(st.item.name)}${st.count > 1 ? ` x${st.count}` : ''}</b>${use}`;
+}
+
+// Beside the watch (Version 1.7, src/ui/watchSide.js): the skill or item you picked.
+const KIND = { consumable: 'Used up when you use it', equipment: 'Equipment: works while you own it', utility: 'Utility: a way out of a bad event' };
+function syncSide() {
+  if (ui.app === 'skills' && ui.skill) {
+    const k = skills().find((x) => x.id === ui.skill);
+    if (k) {
+      return showSideCard({
+        kind: 'skill', title: k.name, iconName: k.icon, sub: `${k.type === 'passive' ? 'Passive' : 'Conditional'} skill`,
+        body: `<p class="sd-card__about">${h(k.description)}</p>
+          <div class="sd-card__tags">${tagsOf(k).map((x) => `<span>${h(x)}</span>`).join('')}</div>
+          <ul class="sd-card__points">${k.general.map((g) => `<li>${h(g)}</li>`).join('')}</ul>`,
+      });
+    }
+  }
+  if (ui.app === 'inventory') {
+    const list = stacks();
+    const s = list[Math.min(ui.item, list.length - 1)];
+    if (s) {
+      return showSideCard({
+        kind: 'item', title: `${s.item.name}${s.count > 1 ? ` x${s.count}` : ''}`, art: `<span class="sd-card__art">${itemPicture(s.item)}</span>`,
+        sub: KIND[s.item.kind] ?? 'A finished project',
+        body: `<p class="sd-card__about">${h(s.item.text)}</p>${s.item.cost ? `<p class="sd-card__cost">Costs ${moneyText(s.item.cost)} in the shops</p>` : ''}`,
+      });
+    }
+  }
+  closeSide();
 }
 
 // ---------------------------------------------------------------- drawing
@@ -297,6 +330,7 @@ function draw(keepTyping = false) {
     box.setSelectionRange(box.value.length, box.value.length);
   }
   ui.justOpened = false;
+  syncSide();
 }
 
 /*
@@ -327,27 +361,13 @@ const VIEWS = {
   // The list (it scrolls, and the search box narrows it), or one skill.
   skills() {
     const all = skills();
-    const k = all.find((x) => x.id === ui.skill);
-    if (k) {
-      return `
-        <div class="wa">
-          ${header('', { back: 'data-skill=""' })}
-          <div class="wa__body sk">
-            <header class="sk__head"><span class="sk__ico">${icon(k.icon)}</span>
-              <div><b>${h(k.name)}</b><small>${k.type === 'passive' ? 'Passive' : 'Conditional'} skill</small></div></header>
-            <p class="sk__about">${h(k.description)}</p>
-            <div class="sk__tags">${tagsOf(k).map((t) => `<span>${h(t)}</span>`).join('')}</div>
-            <ul class="sk__points">${k.general.map((g) => `<li>${h(g)}</li>`).join('')}</ul>
-          </div>
-        </div>`;
-    }
     const shown = all.filter((s) => matches(s.name) || tagsOf(s).some((t) => matches(t)));
     return `
       <div class="wa">
         ${header(`<h3 class="wa__h">Skills <i>${all.length}</i></h3>`, { search: true, placeholder: 'Find a skill' })}
         <div class="wa__body">
           <div class="wa__list ${shown.length > 4 ? 'is-long' : ''}">
-            ${shown.map((s) => `<button data-skill="${s.id}" class="${state.unread.includes(s.id) ? 'is-unread' : ''}">${icon(s.icon)}<b>${h(s.name)}</b>${state.unread.includes(s.id) ? '<em>new</em>' : ''}${icon('chevron-right')}</button>`).join('')}
+            ${shown.map((s) => `<button data-skill="${s.id}" class="${state.unread.includes(s.id) ? 'is-unread' : ''} ${s.id === ui.skill ? 'is-on' : ''}">${icon(s.icon)}<b>${h(s.name)}</b>${state.unread.includes(s.id) ? '<em>new</em>' : ''}${icon('chevron-right')}</button>`).join('')}
             ${shown.length ? '' : '<p class="wa__none">No skill matches.</p>'}
           </div>
         </div>
@@ -416,6 +436,7 @@ function onPoint(e) {
   layer.querySelectorAll('.inv__slot.is-on').forEach((x) => x.classList.remove('is-on'));
   slot.classList.add('is-on');
   if (about && s) about.innerHTML = aboutHtml(s);
+  syncSide();
 }
 
 function onInput(e) {

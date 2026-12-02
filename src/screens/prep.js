@@ -134,8 +134,10 @@ export const prepScreen = {
     // A message on the watch. replies: [{ label, ok, why, effectText, act(i) -> result }]
     function message(ev, replies, choose, done, closeLabel = 'Back to it') {
       ui.busy = true;
+      // A keeper's message shows their face beside the watch (Version 1.7).
+      const keeper = data.places.find((pl) => ev.sender?.startsWith(pl.keeper.name))?.keeper;
       closeEvent = openWatchEvent({
-        event: ev,
+        event: keeper && !ev.portrait ? { ...ev, portrait: keeper.look } : ev,
         replies,
         closeLabel,
         choose(i) {
@@ -207,7 +209,7 @@ export const prepScreen = {
       const all = [...replies, { index: 'no', label: 'Not now', ok: true, why: '', effectText: 'Nothing happens. No Time used.' }];
       let did = null;
       message(
-        { name: act.name, sender: `${place.keeper.name}, ${place.name}`, lead: act.lead },
+        { name: act.name, sender: `${place.keeper.name}, ${place.name}`, lead: act.lead, kind: 'place' },
         all,
         (n) => {
           const r = all[n];

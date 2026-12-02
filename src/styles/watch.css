@@ -59,7 +59,8 @@
 /* An event: slide to the middle of the screen and grow. */
 .watch.is-event {
   --u: var(--ue);
-  transform: translate(calc(50vw - var(--sx) - 170 * var(--ue)), calc(168 * var(--ue) + var(--sb) - 50vh));
+  /* --ex: where the middle of the dial goes (Version 1.7: aside, when a panel opens next to it; src/styles/side.css). */
+  transform: translate(calc(var(--ex, 50vw) - var(--sx) - 170 * var(--ue)), calc(168 * var(--ue) + var(--sb) - 50vh));
 }
 .watch.is-buzzing { animation: watch-buzz 110ms linear 4; }
 @keyframes watch-buzz {
@@ -251,47 +252,16 @@ body:not(.has-event) #app { transition: filter var(--med); }
 .wev--many .wev__reply { padding-top: calc(3.5 * var(--u)); padding-bottom: calc(3.5 * var(--u)); }
 .wev--many .wev__reply b { font-size: calc(9.2 * var(--u)); }
 
-/* ---------- replies a skill unlocked, and replies a hidden condition closes (Version 1.7) ----------
-   Three versions to compare ("Replies 1 2 3" above the event). */
-.wev__txt { display: block; min-width: 0; }
+/* ---------- replies a skill unlocked, and replies a hidden condition closes (Version 1.7) ---------- */
 .wev__reply.is-unlocked { border-color: rgba(227, 179, 65, 0.7); background: rgba(227, 179, 65, 0.08); }
 .wev__reply.is-unlocked:hover:not(:disabled) { border-color: #e3b341; background: rgba(227, 179, 65, 0.16); }
 /* A closed reply says why in its own words (never the condition's name), in a warmer grey. */
 .wev__reply.is-blocked small { color: #d9a08b; font-style: italic; }
-
-/* 1 Note line: a small gold pill under the reply. */
-.wev__why {
-  display: inline-flex; align-items: center; gap: calc(3 * var(--u)); margin-top: calc(3 * var(--u));
-  padding: calc(1.5 * var(--u)) calc(7 * var(--u)); font-size: calc(7.6 * var(--u)); font-weight: 600; line-height: 1.3;
-  color: #f2cc60; background: rgba(227, 179, 65, 0.12); border: 1px solid rgba(227, 179, 65, 0.45); border-radius: 999px;
-}
-.wev__why .icon { width: calc(9 * var(--u)); height: calc(9 * var(--u)); }
-
-/* 2 Badge: the reply is a row, the skill's icon (or a lock) in a round badge on its left. */
-.wev__replies--v2 .wev__reply { display: flex; align-items: center; gap: calc(7 * var(--u)); text-align: left; padding-left: calc(8 * var(--u)); }
-.wev__replies--v2 .wev__reply:not(.wev__reply--badge), .wev__replies--v2 .wev__reply--badge:not(.is-unlocked):not(.is-blocked) { padding-left: calc(30 * var(--u)); }
-.wev__mark {
-  flex: none; width: calc(17 * var(--u)); height: calc(17 * var(--u)); display: grid; place-items: center; border-radius: 50%;
-  background: #e3b341; color: #1b1f24;
-}
-.wev__reply.is-blocked .wev__mark { background: rgba(217, 160, 139, 0.25); color: #d9a08b; }
+/* The skill that unlocked it: its small icon before the label (its name in the tooltip). */
+.wev__mark { display: inline-grid; place-items: center; vertical-align: -0.15em; margin-right: calc(4 * var(--u)); color: #e3b341; }
 .wev__mark .icon { width: calc(10 * var(--u)); height: calc(10 * var(--u)); }
 
-/* 3 Grouped: plain replies, then "Because of your skills", then closed ones as one short line each. */
-.wev__group {
-  display: flex; align-items: center; gap: calc(5 * var(--u)); margin-top: calc(1 * var(--u));
-  font-family: var(--font); font-size: calc(7.6 * var(--u)); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #f2cc60;
-}
-.wev__group::before, .wev__group::after { content: ''; flex: 1; height: 1px; background: rgba(227, 179, 65, 0.4); }
-.wev__reply--closed {
-  display: flex; align-items: baseline; justify-content: center; gap: calc(4 * var(--u)); flex-wrap: wrap;
-  padding: calc(3.5 * var(--u)) calc(10 * var(--u)); border-style: dashed; background: transparent;
-}
-.wev__reply--closed b { display: inline; font-size: calc(8.6 * var(--u)); }
-.wev__reply--closed small { display: inline; color: #d9a08b; font-style: italic; }
-.wev__reply--closed .icon { width: calc(9 * var(--u)); height: calc(9 * var(--u)); align-self: center; }
-
-/* The "Replies 1 2 3" switch, above the event while it is open (removed after the pick). */
+/* The "Messages 1 2 3" switch (src/ui/watchSide.js), above the event while it is open (removed after the pick). */
 .wev-pick {
   position: fixed; z-index: 61; top: 10px; left: 50%; transform: translateX(-50%);
   display: flex; align-items: center; gap: 6px; padding: 5px 10px; font-size: 12px; color: var(--text-muted);
