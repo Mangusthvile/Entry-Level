@@ -54,6 +54,8 @@ export function showScreen(name, params = {}) {
 
     // Put keyboard focus on the first button so Enter/Space work right away.
     el.querySelector('[data-autofocus]')?.focus();
+    // Version 1.11: anything floating beside the watch (a tutorial note) can follow it.
+    window.dispatchEvent(new CustomEvent('screenchange', { detail: name }));
   };
 
   // Short fade out, then swap. The first screen appears with no fade.

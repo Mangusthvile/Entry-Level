@@ -687,7 +687,7 @@ function printAll(o) {
   console.log(table(rows));
   console.log(`\n  "failed college" runs never reached a boss: GPA under ${data.grades.probationBelow.toFixed(1)} after Senior year (gpa), or a bill nobody could pay (money).`);
   console.log(`  Every percentage is out of all runs. "ended at 2" means the run lost to boss 2. "avg stars" is out of 15, for runs that beat all five.`);
-  console.log(`  Endings come from the final Score (best 700k+, neutral 400k+). "Score of wins": the final Score of runs that beat all five.`);
+  console.log(`  Endings come from the final Score (${data.finalEndings.filter((e) => e.minScore > 0).map((e) => `${e.name.toLowerCase()} ${e.minScore / 1000}k+`).join(', ')}). "Score of wins": the final Score of runs that beat all five.`);
   console.log(`  "fight length" is the average at 1x for bosses 1 to 5 (target ${data.fight.targetLengthSeconds.min} to ${data.fight.targetLengthSeconds.max}s). "stalled" is out of all fights.`);
   console.log(`  Each build uses its own finance tier (see scripts/sim-builds.js). Percentages wobble by about ±${wobble(o.runs)} points.\n`);
 }

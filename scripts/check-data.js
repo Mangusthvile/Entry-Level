@@ -750,7 +750,7 @@ check('Every id is unique within its list', [
   expect('Two Coffees: one new kind of item', JSON.stringify(s.unreadItems), '["coffee"]');
   s = grad({});
   s.skills.push('academicHonors');
-  expect('Job Hunt with Academic Honors', battle.createFight(s, 'jobHunt').foe.health, 990); // 1100 x 0.9 (Version 1.9 meter)
+  expect('Job Hunt with Academic Honors', battle.createFight(s, 'jobHunt').foe.health, 1040); // 1155 x 0.9 (Version 1.11 meter)
 
   // A weak portfolio never replaces a stronger Write Code.
   s = grad({ knowledge: 10, projects: 1 });
@@ -1111,7 +1111,7 @@ check('Every id is unique within its list', [
     if (f.type !== 'quote' && quoted) p.push(`${f.id}: quotation marks, but not typed as a direct quote (a summary must not read as a quote)`);
     if (f.source === 'ryan' && quoted) p.push(`${f.id}: the report has summaries of Ryan's answers, not his words: no quotes`);
     if (f.source === 'gray' && !/surveyed students who experienced barriers to internships/.test(f.text)) p.push(`${f.id}: an internship statistic must say it is about surveyed students who experienced barriers`);
-    if (f.source === 'bls' && /$d/.test(f.text) && !/May 2025/.test(f.text)) p.push(`${f.id}: a salary must keep its date (May 2025)`);
+    if (f.source === 'bls' && /\$\d/.test(f.text) && !/May 2025/.test(f.text)) p.push(`${f.id}: a salary must keep its date (May 2025)`);
     if (f.source === 'bls' && /growth/.test(f.text) && !/2025 to 2035/.test(f.text)) p.push(`${f.id}: a projection must keep its period (2025 to 2035)`);
     if (/full dive/i.test(f.text) && !/hypothetical/.test(f.text)) p.push(`${f.id}: full dive VR must be called hypothetical`);
     if (f.text.length > 260) p.push(`${f.id}: ${f.text.length} characters; 260 at most, so it fits the watch`);
@@ -1545,12 +1545,12 @@ check('Every id is unique within its list', [
       expect(`${tier.name}: the log has the bill`, s.college.log.filter((e) => e.kind === 'bill').length, 1);
     }
 
-    // Middle Class, short on money: family covers it (the $200 missing plus $200 more), twice.
+    // Middle Class, short on money: family covers it (the $300 missing plus $200 more), twice. (Version 1.11: the bill is $300.)
     let s = start();
     s.stats.money = 0;
-    expect('Middle Class and broke: family can still help', `${college.billStatus(s).short},${college.billStatus(s).endsRun}`, '2,false');
+    expect('Middle Class and broke: family can still help', `${college.billStatus(s).short},${college.billStatus(s).endsRun}`, '3,false');
     let out = college.payBills(s);
-    expect('Family help, first time', `${out.paid},${out.helped},${s.stats.money}`, 'true,4,2');
+    expect('Family help, first time', `${out.paid},${out.helped},${s.stats.money}`, 'true,5,2');
     expect('...college goes on', `${s.phase},${s.college.failed}`, 'college,null');
     nextYear(s);
     s.stats.money = 0;
@@ -1566,21 +1566,21 @@ check('Every id is unique within its list', [
 
     // Poor: no family help at all.
     s = start({ finance: 'poor' });
-    s.stats.money = 4; // the bill is 5
+    s.stats.money = 6; // the bill is 7 (Version 1.11)
     expect('Poor and $100 short: this would end the run', college.billStatus(s).endsRun, true);
     college.payBills(s);
     expect('Poor, short on money: failed college', `${s.college.failed},${s.phase}`, 'money,ending');
     s = start({ finance: 'poor' });
-    s.stats.money = 5;
+    s.stats.money = 7;
     college.payBills(s);
     expect('Poor with exactly enough: paid', `${s.college.failed},${s.phase},${s.stats.money}`, 'null,college,0');
     // Resourcefulness (Version 1.9): once a year, a bill you can't pay in full costs $100 less.
     s = start({ finance: 'poor' });
     s.skills.push('resourcefulness');
-    s.stats.money = 4;
-    expect('Resourcefulness: the bill is $100 less when short', college.billStatus(s).bill, 4);
+    s.stats.money = 6;
+    expect('Resourcefulness: the bill is $100 less when short', college.billStatus(s).bill, 6);
     college.payBills(s);
-    expect('...so $400 pays it', `${s.college.failed},${s.stats.money}`, 'null,0');
+    expect('...so $600 pays it', `${s.college.failed},${s.stats.money}`, 'null,0');
     // The 1% never run out.
     s = start({ finance: 'onePercent' });
     for (let year = 1; year <= 4; year++) {
@@ -1932,9 +1932,7 @@ check('Every id is unique within its list', [
     workYear(s, false);
     expect('Two: Overworking', has(s, 'overworking'), true);
     workYear(s, true);
-    expect('One year with rest: still there', has(s, 'overworking'), true);
-    workYear(s, true);
-    expect('Two years with rest: it clears', `${has(s, 'overworking')},${s.hiddenCleared.includes('overworking')}`, 'false,true');
+    expect('One year with rest: it clears (Version 1.11; it took two)', `${has(s, 'overworking')},${s.hiddenCleared.includes('overworking')}`, 'false,true');
     expect('...and the score ledger notes it', s.score.some((l) => l.id === 'conditionCleared'), true);
     // A personality condition can come back from behaviour (Version 1.7: it used to clear for good).
     s = start(type('ENTJ'));
@@ -2051,7 +2049,7 @@ check('Every id is unique within its list', [
     const burnout = byId(data.careerEvents, 'burnoutWarning');
     const w0 = eventsEngine.eventWeight(s, burnout);
     skills.setHidden(s, 'overworking', 1);
-    expect('Overworking makes a burnout event 3 times as likely', eventsEngine.eventWeight(s, burnout) / w0, 3);
+    expect('Overworking makes a burnout event twice as likely (3 times before 1.11)', eventsEngine.eventWeight(s, burnout) / w0, 2);
     const fund = byId(data.careerEvents, 'communityFund');
     expect('The 1% never get need-based aid (weight 0)', eventsEngine.eventWeight(start({ finance: 'onePercent' }), fund), 0);
     const critique = byId(data.careerEvents, 'openCritique');
@@ -2296,14 +2294,14 @@ check('Every id is unique within its list', [
 
   // Boss health: Referral -25%, a Poor Academic Record (graduated with a GPA under 2.5) +30%,
   // both add up to +5%. Academic Honors (3.5 or more) -10%.
-  expect('Job Hunt base health', battle.createFight(hero(), 'jobHunt').foe.health, 1100); // Version 1.9 (880 before)
-  expect('Job Hunt with Referral', battle.createFight(hero({ charisma: 6 }), 'jobHunt').foe.health, 825); // 1100 x 0.75
-  expect('Job Hunt with a Poor Academic Record (GPA 2.2)', battle.createFight(hero({ gpa: 2.2 }), 'jobHunt').foe.health, 1430); // x1.3
-  expect('Job Hunt with both', battle.createFight(hero({ charisma: 6, gpa: 2.2 }), 'jobHunt').foe.health, 1155); // x1.05
-  expect('Job Hunt with an ordinary record (GPA 3.0)', battle.createFight(hero({ gpa: 3 }), 'jobHunt').foe.health, 1100);
-  expect('Job Hunt with Academic Honors (GPA 3.6)', battle.createFight(hero({ gpa: 3.6 }), 'jobHunt').foe.health, 990);
+  expect('Job Hunt base health', battle.createFight(hero(), 'jobHunt').foe.health, 1155); // Version 1.11 (1100 in 1.9, 880 before)
+  expect('Job Hunt with Referral', battle.createFight(hero({ charisma: 6 }), 'jobHunt').foe.health, 866); // 1155 x 0.75
+  expect('Job Hunt with a Poor Academic Record (GPA 2.2)', battle.createFight(hero({ gpa: 2.2 }), 'jobHunt').foe.health, 1502); // x1.3
+  expect('Job Hunt with both', battle.createFight(hero({ charisma: 6, gpa: 2.2 }), 'jobHunt').foe.health, 1213); // x1.05
+  expect('Job Hunt with an ordinary record (GPA 3.0)', battle.createFight(hero({ gpa: 3 }), 'jobHunt').foe.health, 1155);
+  expect('Job Hunt with Academic Honors (GPA 3.6)', battle.createFight(hero({ gpa: 3.6 }), 'jobHunt').foe.health, 1040);
   expect('A Poor Academic Record does not touch boss 2', battle.createFight(hero({ gpa: 2.2 }), 'techInterview').foe.health, battle.createFight(hero(), 'techInterview').foe.health);
-  expect('Referral does not touch boss 3', battle.createFight(hero({ charisma: 6 }), 'legacyCodebase').foe.health, 1250);
+  expect('Referral does not touch boss 3', battle.createFight(hero({ charisma: 6 }), 'legacyCodebase').foe.health, 1310);
 
   // Version 1.6: every attribute powers a battle action (data/actions.js).
   // Show Portfolio adds 0.5 x Creativity: (4 + 1.6 x 4 + 0.5 x 4) x 1.5 = 18.6 -> 19.
@@ -2420,13 +2418,13 @@ check('Every id is unique within its list', [
   expect('Teammate first hit time', mate?.t, 3.2);
   expect('Teammate damage at Charisma 0', mate?.amount, 2);
   f = battle.createFight(hero({ clubs: 2, charisma: 5 }, 'INFJ'), 'legacyCodebase');
-  expect('Teammate with Active Listening at Charisma 5', battle.previewAction(f, 'teammate').damage, 8);
+  expect('Teammate with Active Listening at Charisma 5', battle.previewAction(f, 'teammate').damage, 9); // (2 + 1.1 x 5) x 1.25, Version 1.11
   f = battle.createFight(hero({ clubs: 2, charisma: 5 }, 'INTJ'), 'pitchMeeting'); // not Legacy: INTJ's Strategic Thinking adds 8% there
-  expect('Teammate with Social Isolation at Charisma 5', battle.previewAction(f, 'teammate').damage, 5);
+  expect('Teammate with Social Isolation at Charisma 5', battle.previewAction(f, 'teammate').damage, 7);
   battle.advance(f, 3.2);
   expect('The log names Social Isolation (hidden)', f.log.some((l) => l.kind === 'hidden' && l.source === 'socialIsolation'), true);
   f = battle.createFight(hero({ clubs: 2, charisma: 5, friends: 2 }, 'INTJ'), 'pitchMeeting');
-  expect('...gone after two friends', battle.previewAction(f, 'teammate').damage, 6);
+  expect('...gone after two friends', battle.previewAction(f, 'teammate').damage, 8);
 
   // Strategic Thinking (INTJ): +8% in the Technical Interview, not at the Job Hunt.
   // Write Code at Knowledge 5: 3 + 6 = 9, x1.25 weak spot x1.08 = 12.15 -> 12.
@@ -2487,7 +2485,7 @@ check('Every id is unique within its list', [
   expect('After a win: next boss', career.currentBoss(s), 'techInterview');
 
   // Endings by the final Score (Version 1.8): 700,000+ best, 400,000+ neutral.
-  for (const [points, finance, want] of [[700000, 'middleClass', 'best'], [699999, 'middleClass', 'neutral'], [400000, 'middleClass', 'neutral'], [399999, 'middleClass', 'bad'], [0, 'middleClass', 'bad'], [500000, 'poor', 'best'], [900000, 'onePercent', 'neutral']]) {
+  for (const [points, finance, want] of [[600000, 'middleClass', 'best'], [599999, 'middleClass', 'neutral'], [400000, 'middleClass', 'neutral'], [399999, 'middleClass', 'bad'], [0, 'middleClass', 'bad'], [500000, 'poor', 'best'], [700000, 'onePercent', 'neutral'], [710000, 'onePercent', 'best']]) {
     const e = hero();
     e.character.finance = finance;
     e.career.bossIndex = 5;
@@ -2603,7 +2601,7 @@ check('Every id is unique within its list', [
   expect('Out of Energy twice in a year', pts(s, 'energyEmpty'), def('energyEmpty').points);
 
   // The final Score: the multiplier at the end, then 0 to 999,999.
-  for (const [finance, raw, want] of [['poor', 100000, 150000], ['workingClass', 100000, 125000], ['middleClass', 100000, 100000], ['upperClass', 100000, 90000], ['onePercent', 100000, 75000], ['poor', 800000, 999999], ['middleClass', -5000, 0]]) {
+  for (const [finance, raw, want] of [['poor', 100000, 150000], ['workingClass', 100000, 125000], ['middleClass', 100000, 100000], ['upperClass', 100000, 90000], ['onePercent', 100000, 85000], ['poor', 800000, 999999], ['middleClass', -5000, 0]]) {
     s = run(finance);
     s.score = [{ id: 'gameCompleted', points: raw }];
     expect(`Final Score ${finance} ${raw}`, score.finalScore(s), want);
@@ -2863,6 +2861,26 @@ check('Every id is unique within its list', [
     expect('Perseverance: Adaptability +1 after the win', battle.rewardFor(s, f)?.effect.adaptability, 1);
   });
   check('Skills (Version 1.9): the new effects, with exact numbers', p);
+}
+
+// ---------------------------------------------------------------- tutorial notes (Version 1.11)
+{
+  const p = [];
+  const pages = new Set(data.dictionary.rulebook.map((r) => r.id));
+  if (data.tutorial.length !== 16) p.push(`${data.tutorial.length} notes; the design has 16 moments`);
+  p.push(...duplicates(data.tutorial, 'tutorial'));
+  for (const n of data.tutorial) {
+    if (!n.title || !n.text) p.push(`${n.id}: needs a title and a text`);
+    if (n.text.length > 200) p.push(`${n.id}: ${n.text.length} characters; keep a note under 200`);
+    if (n.page && !pages.has(n.page)) p.push(`${n.id}: Rulebook page "${n.page}" doesn't exist`);
+  }
+  // Every note is called somewhere, and every call names a real note.
+  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith('.js') ? [`${dir}/${e.name}`] : []));
+  const src = fileURLToPath(new URL('../src', import.meta.url));
+  const called = new Set(walk(src).flatMap((file) => [...readFileSync(file, 'utf8').matchAll(/\btip\('(\w+)'/g)].map((m) => m[1])));
+  for (const n of data.tutorial) if (!called.has(n.id)) p.push(`${n.id}: no screen calls tip('${n.id}')`);
+  for (const id of called) if (!data.tutorial.some((n) => n.id === id)) p.push(`tip('${id}') is called but there is no such note`);
+  check(`Tutorial notes: ${data.tutorial.length}, each short, each with a Rulebook page, each shown somewhere`, p);
 }
 
 // ---------------------------------------------------------------- facts in a run (Version 1.10)

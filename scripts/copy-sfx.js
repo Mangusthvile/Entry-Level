@@ -33,6 +33,7 @@ const PICKS = {
   lose: ['Error', 2],           // fight lost or stalled: the lowest Error
   tick: ['Cursor', 7],          // the Score counting up on the ending (Version 1.8)
   highScore: ['Popup Open', 5], // a new high score (Version 1.8), played with win just after
+  notify: ['Popup Open', 4],    // a tutorial note on the watch (Version 1.11): the one Popup Open not used yet
 };
 
 const PACK = 'JDSherbert - Ultimate UI SFX Pack (FULL)';

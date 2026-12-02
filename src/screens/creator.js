@@ -29,6 +29,7 @@ import {
   NAME_MAX, newDraft, cleanName, interestOf, financeOf, typeOf, missing, startRun,
   previewStats, statRows, yearRows, jobNote, ladderSlots, typeRows, typeSkills,
 } from '../ui/creatorModel.js';
+import { tip } from '../ui/tutorial.js';
 
 const SCREENS = ['name', 'avatar', 'interest', 'finance', 'type', 'ready'];
 
@@ -53,6 +54,7 @@ export const creatorScreen = {
   watch: true,
 
   render(root) {
+    tip('creator'); // Version 1.11: the first-time note beside the watch
     const d = newDraft();
     let step = 0;
     let hover = null; // personality type the mouse is pointing at

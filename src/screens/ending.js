@@ -30,6 +30,7 @@ import { run, restartSameCharacter, restartFresh } from '../ui/careerController.
 import { saveRun } from '../ui/highScores.js';
 import { scoreView, scoreHtml, countUp } from '../ui/scoreReport.js';
 import { pickFact, factView } from '../engine/facts.js';
+import { tip } from '../ui/tutorial.js';
 
 const h = escapeHtml;
 const money = (n) => `$${n.toLocaleString('en-US')}`;
@@ -182,10 +183,13 @@ export const endingScreen = {
       stop();
       root.querySelector('.sr2')?.remove();
       root.querySelector('.end').insertAdjacentHTML('beforeend', scoreHtml(sv));
-      root.querySelector('[data-score-done]')?.focus();
+      // After the router has focused the review's first button (it does that right after
+      // render): otherwise Enter on the report would press "Restart" hidden under it.
+      requestAnimationFrame(() => root.querySelector('[data-score-done]')?.focus());
       stop = countUp(root, sv, { instant });
     };
     if (!counted) showReport(false);
+    else if (!sample) tip('ending'); // Version 1.11 (with the report up, it waits for it to close)
     if (!sample) countedRuns.add(s.runId);
 
     const onClick = (e) => {
@@ -193,6 +197,7 @@ export const endingScreen = {
         stop();
         root.querySelector('.sr2')?.remove();
         root.querySelector('[data-end]')?.focus();
+        if (!sample) tip('ending');
         return;
       }
       const act = e.target.closest('[data-end]')?.dataset.end;

@@ -34,6 +34,7 @@ import { escapeHtml, formatEffect, moneyText, skillNewsText } from '../ui/format
 import { eventSession, recurringText, recurringEvent, familyText } from '../ui/eventView.js';
 import { familyHelpLeft } from '../engine/resources.js';
 import { run, ladderOf, goFight } from '../ui/careerController.js';
+import { tip } from '../ui/tutorial.js';
 import { borrowOffer } from '../ui/borrowOffer.js';
 import { roundView, cityPlaces, placeView, activityReplies, hqInfo } from '../ui/prepInfo.js';
 import { ladderList, bagHtml, hqPanel } from '../ui/prepParts.js';
@@ -196,7 +197,7 @@ export const prepScreen = {
       const queue = career.drawCareerEvents(s);
       const next = () => {
         const ev = queue.shift();
-        if (!ev) return;
+        if (!ev) return tip('event');
         const go = eventSession(s, ev, (e, i) => career.chooseCareerEvent(s, e, i));
         message(ev, go.replies, (n) => go.choose(n), next, queue.length ? 'Next' : 'Back to it', go.conversation);
       };
@@ -225,6 +226,7 @@ export const prepScreen = {
             ui.say = sayAfter(did);
             draw();
             maybeEvent();
+            tip('rent'); // after the first thing done in the city, before leaving for the first challenge
           }
         },
       );
@@ -283,6 +285,7 @@ export const prepScreen = {
         ui.say = '';
         play('open');
         draw();
+        if (career.placeById(ui.view).sells?.length) tip('shop');
         return showStats();
       }
     }
@@ -342,6 +345,10 @@ export const prepScreen = {
     draw();
     showStats();
     timer = setTimeout(() => roundNews(), 700);
+    // Version 1.11: first-time notes (they wait while the round's messages are on the watch).
+    tip('prep');
+    if (career.roundNumber(s) >= 2) tip('victory');
+    if ((s.career.round.news ?? []).some((n) => n.kind === 'paycheck')) tip('paycheck');
 
     return () => {
       clearTimeout(timer);

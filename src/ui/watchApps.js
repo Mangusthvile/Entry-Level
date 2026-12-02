@@ -57,6 +57,7 @@ import { SETTINGS, getSetting, setSetting } from './settings.js';
 import { setWatchClick, enterWatchApps, leaveWatchApps, refreshWatchBadge } from './watch.js';
 import { showSideCard, showBookPage, closeSide } from './watchSide.js';
 import { setNoteClick, dismissNotes } from './skillNotes.js';
+import { setTipRulebook } from './tutorial.js';
 import { tagsOf, sections, entries } from './dictionaryModel.js';
 import { showScreen, currentScreen } from './router.js';
 import { holdGame, releaseGame } from './pause.js';
@@ -88,6 +89,8 @@ const canOpen = () => ['college', 'graduation', 'prep', 'fight', 'showcase'].inc
 export function initWatchApps() {
   setWatchClick(() => openApps());
   setNoteClick((skillId) => openApps({ app: 'skills', skill: skillId }));
+  // Version 1.11: a tutorial note's "Rulebook" button opens its page in the Dictionary app.
+  setTipRulebook({ can: canOpen, open: (page) => openApps({ app: 'dictionary', entry: page }) });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !ui) return;
     // Escape closes the search box first, then the apps.
@@ -99,12 +102,13 @@ export function initWatchApps() {
   });
 }
 
-export function openApps({ app = 'home', skill = null } = {}) {
+export function openApps({ app = 'home', skill = null, entry = null } = {}) {
   if (!canOpen()) return;
   if (ui) closeApps();
   dismissNotes(); // you are looking at the watch now: the "new skill" note has done its job
   holdGame('apps'); // a challenge that is running waits while the apps are open
-  ui = { app, skill, item: 0, find: null, scroll: 0, pan: { x: 0, y: 0 }, sec: 'rulebook', entry: null, dpage: 0 };
+  ui = { app, skill, item: 0, find: null, scroll: 0, pan: { x: 0, y: 0 }, sec: 'rulebook', entry, dpage: 0 };
+  if (entry) ui.dpage = Math.max(0, Math.floor(entries('rulebook').findIndex((e) => e.id === entry) / BOOK_PER_PAGE));
   if (skill) markRead(state, skill);
   layer = enterWatchApps();
   layer.addEventListener('click', onClick);

@@ -81,7 +81,7 @@ export const FINAL_ENDINGS = [
     id: 'best',
     name: 'Best',
     title: 'The Dream Job', // DRAFT
-    minScore: 700000,
+    minScore: 600000, // 700,000 until Version 1.11: no Middle Class run reached it
     text: {
       // DRAFT. Target: a nod to the full-dive VR dream from the narrative.
       games:

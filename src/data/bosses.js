@@ -36,6 +36,9 @@
 // Bosses 1 to 4 are shared. Boss 5 is the interest's finalBoss (creator.js).
 export const SHARED_LADDER = ['jobHunt', 'techInterview', 'legacyCodebase', 'deadline'];
 
+// Version 1.11: every meter 5% longer (Job Hunt 1100 -> 1155, Technical Interview 1120 -> 1175,
+// Legacy Codebase 1250 -> 1310, Deadline 1045 -> 1100, Pitch Meeting 1455 -> 1530, Production
+// Outage 1570 -> 1650): the stronger Charisma actions made every build a few points stronger.
 export const BOSSES = [
   {
     id: 'jobHunt',
@@ -43,7 +46,7 @@ export const BOSSES = [
     number: 1,
     name: 'The Job Hunt',
     bg: 'boss1',
-    health: 1100,
+    health: 1155,
     attacks: [
       {
         id: 'ghosted',
@@ -67,7 +70,7 @@ export const BOSSES = [
     number: 2,
     name: 'The Technical Interview',
     bg: 'boss2',
-    health: 1120,
+    health: 1175,
     attacks: [
       { id: 'whiteboard', name: 'Whiteboard Problem', damage: 9, technical: true },
       {
@@ -87,7 +90,7 @@ export const BOSSES = [
     number: 3,
     name: 'The Legacy Codebase',
     bg: 'boss3',
-    health: 1250,
+    health: 1310,
     attacks: [
       { id: 'undocumented', name: 'Undocumented Function', damage: 9, technical: true },
       { id: 'mergeConflict', name: 'Merge Conflict', damage: 8, halvedIf: { skill: 'teamwork' } },
@@ -101,7 +104,7 @@ export const BOSSES = [
     number: 4,
     name: 'The Deadline',
     bg: 'boss4',
-    health: 1045,
+    health: 1100,
     attacks: [
       {
         id: 'crunch',
@@ -122,7 +125,7 @@ export const BOSSES = [
     name: 'The Pitch Meeting',
     interest: 'games',
     bg: 'boss5a',
-    health: 1455,
+    health: 1530,
     attacks: [
       { id: 'isItFun', name: '"Is It Fun?"', damage: 12, halvedIf: { skill: 'userFeedback' } },
       { id: 'willItSell', name: '"Will It Sell?"', damage: 12, halvedIf: { min: { charisma: 6 } } },
@@ -136,7 +139,7 @@ export const BOSSES = [
     name: 'The Production Outage',
     interest: 'software',
     bg: 'boss5b',
-    health: 1570,
+    health: 1650,
     attacks: [
       {
         id: 'threeAmPage',

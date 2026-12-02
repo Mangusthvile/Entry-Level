@@ -16,7 +16,7 @@
     // later (leaving the screen): stop()
 */
 
-import { onGameHold } from './pause.js';
+import { onGameHold, gameHeld } from './pause.js';
 import { getSetting } from './settings.js';
 import { advance, runToEnd, charges, useItem, previewBossHit, previewAction, nextAttack } from '../engine/battle.js';
 import { data } from '../data/index.js';
@@ -201,9 +201,15 @@ export function runFight(root, f, s, { onContinue, onUpdate } = {}) {
   function start() {
     if (f.over || running) return;
     started = true;
-    running = true;
     root.classList.add('is-running');
     root.classList.remove('is-waiting');
+    // Something is covering the game (a tutorial note, Version 1.11): start when it lets go.
+    if (gameHeld()) {
+      heldByApps = true;
+      root.classList.add('is-held');
+      return;
+    }
+    running = true;
     last = performance.now();
     frame = requestAnimationFrame(tick);
   }

@@ -110,8 +110,8 @@ export const ACTIONS = [
     kind: 'attack',
     type: 'presentation',
     power: { base: 3, per: { charisma: 1.2 } },
-    every: 3,
-    text: 'Stand up and explain it to the room. Every 3rd turn. 3 + 1.2 x Charisma.',
+    every: 2, // Version 1.11: every 3rd turn -> every 2nd (Charisma did a third of what Knowledge does)
+    text: 'Stand up and explain it to the room. Every 2nd turn. 3 + 1.2 x Charisma.',
   },
   {
     // Version 1.9: the one new action, from the Research skill. Discipline now
@@ -133,8 +133,8 @@ export const ACTIONS = [
     skill: 'teamwork',
     kind: 'ally',
     type: 'team',
-    power: { base: 2, per: { charisma: 0.8 } },
-    text: 'A teammate works beside you on their own timer. 2 + 0.8 x Charisma.',
+    power: { base: 2, per: { charisma: 1.1 } }, // Version 1.11: 0.8 -> 1.1 per Charisma
+    text: 'A teammate works beside you on their own timer. 2 + 1.1 x Charisma.',
   },
 ];
 

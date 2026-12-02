@@ -18,6 +18,7 @@ import { takeNotes, skillById } from '../engine/skills.js';
 import { watchBox, watchShowing, buzzWatch } from './watch.js';
 import { icon } from './icons.js';
 import { play } from './sound.js';
+import { tip } from './tutorial.js';
 
 const SHOW_MS = 3200;
 const TITLES = { gained: 'New skill', regained: 'Skill regained', lost: 'Skill lost' };
@@ -42,7 +43,9 @@ export function dismissNotes() {
 }
 
 export function showSkillNotes(s) {
-  queue.push(...takeNotes(s));
+  // Earned by doing something (not the skills a run starts with): the tutorial's skill note follows it.
+  const earned = s.college.log.length > 0 || s.phase !== 'college';
+  queue.push(...takeNotes(s).map((n) => ({ ...n, earned })));
   if (showing || !queue.length) return;
   showing = true;
   // Wait a moment: on a new screen the watch is still sliding into its slot.
@@ -76,6 +79,7 @@ function next() {
 
   buzzWatch();
   play('open');
+  if (note.kind === 'gained' && note.earned) tip('skill'); // Version 1.11: the first skill earned
   requestAnimationFrame(() => el.classList.add('is-in'));
 
   const mine = { el, timer: null };

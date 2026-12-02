@@ -16,6 +16,7 @@ import { standing } from '../engine/college.js';
 import { state } from '../state.js';
 import { showSkillNotes } from '../ui/skillNotes.js';
 import { data } from '../data/index.js';
+import { tip } from '../ui/tutorial.js';
 
 export const graduationScreen = {
   bg: 'college',
@@ -26,6 +27,7 @@ export const graduationScreen = {
     s.phase = 'graduation';
     // Quiet: this screen lists the final stats itself, so the watch doesn't pop open.
     renderWatch(s.stats, { name: s.character.name, avatar: s.character.avatar }, { quiet: true });
+    tip('graduation'); // Version 1.11
 
     const skills = skillList(s).reverse(); // in the order they were earned
     const st = standing(s); // Academic Excellence ... Poor Standing (data/college.js)

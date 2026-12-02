@@ -147,3 +147,17 @@
 .wa__pager button .icon { width: calc(10 * var(--u)); height: calc(10 * var(--u)); }
 .wa__pager { display: flex; align-items: center; justify-content: center; gap: calc(8 * var(--u)); margin-top: calc(5 * var(--u)); font-family: var(--font-mono); font-size: calc(8 * var(--u)); color: var(--text-muted); }
 .wa__pager button:disabled { opacity: 0.3; cursor: default; }
+
+/* Version 1.11: a tutorial note beside the watch (src/ui/tutorial.js). */
+.wtip { position: fixed; z-index: 260; width: 330px; display: flex; gap: 12px; padding: 12px 14px; background: var(--panel-solid); border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border-strong)); border-radius: 14px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55); opacity: 0; transform: translateY(6px); transition: opacity 0.2s ease, transform 0.2s ease; }
+.wtip.is-in { opacity: 1; transform: none; }
+.wtip__ico { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.wtip__body { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.wtip__body small { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.wtip__body b { font-size: 15px; line-height: 1.2; }
+.wtip__body p { margin: 0; font-size: 13px; line-height: 1.42; color: var(--text); }
+.wtip__btns { display: flex; gap: 8px; margin-top: 6px; }
+.wtip__btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px; font: inherit; font-size: 12.5px; color: var(--text); background: transparent; border: 1px solid var(--border-strong); border-radius: 999px; cursor: pointer; }
+.wtip__btn .icon { width: 13px; height: 13px; }
+.wtip__btn--go { color: var(--on-accent); background: var(--accent); border-color: var(--accent); font-weight: 600; }
+.wtip.is-away { opacity: 0; pointer-events: none; }

@@ -29,6 +29,7 @@ import { EVENT_TYPES, EVENT_TAGS, COLLEGE_EVENTS, ACTIVITY_EVENTS, CAREER_EVENTS
 import { DEFEAT_ENDINGS, COLLEGE_ENDINGS, CAREER_ENDINGS, FINAL_ENDINGS, ENDING_FACTS, WIN_FACTS, SALARY_JOKE, SALARY } from './endings.js';
 import { SOURCES, FACTS, FACT_TYPES, TOPICS, PAPERS } from './facts.js';
 import { CREDITS } from './credits.js';
+import { TUTORIAL } from './tutorial.js';
 
 export const data = {
   stats: STATS, // the six attributes, then money and energy
@@ -110,7 +111,8 @@ export const data = {
   factTopics: TOPICS,
   papers: PAPERS,
 
-  credits: CREDITS, // the Credits screen (Stage 8)
+  credits: CREDITS,
+  tutorial: TUTORIAL, // the Credits screen (Stage 8)
 };
 
 // Find one entry in a list by its id. Throws if it isn't there, so typos show up fast.

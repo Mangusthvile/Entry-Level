@@ -62,9 +62,9 @@ export const FINANCE_TIERS = [
     description: 'Every dollar is already spoken for.',
     startMoney: 2,
     moneyPerYear: 0,
-    bill: 5,
+    bill: 7, // Version 1.11: 5 -> 7, and aid events x2 -> x1.5 (DEVLOG 1.11, the finance targets)
     familyHelp: { times: 0, amount: 0 },
-    eventOdds: { aid: 2 },
+    eventOdds: { aid: 1.5 },
   },
   {
     id: 'workingClass',
@@ -74,7 +74,7 @@ export const FINANCE_TIERS = [
     description: 'You work to cover what aid does not.',
     startMoney: 2,
     moneyPerYear: 0,
-    bill: 3,
+    bill: 5, // Version 1.11: 3 -> 5
     familyHelp: { times: 1, amount: 1 },
     eventOdds: { aid: 1.5 },
   },
@@ -86,7 +86,7 @@ export const FINANCE_TIERS = [
     description: 'Family helps a little. Loans do the rest.',
     startMoney: 3,
     moneyPerYear: 1,
-    bill: 2,
+    bill: 3, // Version 1.11: 2 -> 3
     familyHelp: { times: 2, amount: 2 },
     eventOdds: {},
   },

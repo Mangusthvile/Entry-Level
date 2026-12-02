@@ -39,6 +39,7 @@ const SOUNDS = {
   lose: 0.7,
   tick: 0.2, // the Score counting up (Version 1.8): quiet, it repeats
   highScore: 0.9,
+  notify: 0.6, // a tutorial note on the watch (Version 1.11)
 };
 // "Keep the volume low by default": Normal is 30%. The Settings app can change it.
 const VOLUMES = { quiet: 0.14, normal: 0.3, loud: 0.55 };

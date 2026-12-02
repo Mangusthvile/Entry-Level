@@ -31,6 +31,7 @@ import { moneyText } from './format.js';
 import { familyHelpLeft } from '../engine/resources.js';
 import { showSkillNotes } from './skillNotes.js';
 import { play } from './sound.js';
+import { tip } from './tutorial.js';
 
 export function mountCollege(root, { render, onGraduate, onFailed }) {
   const s = state;
@@ -83,6 +84,7 @@ export function mountCollege(root, { render, onGraduate, onFailed }) {
       onClose() {
         closeEvent = null;
         busy = false;
+        tip('event'); // Version 1.11: after the first event
         done(go.last);
       },
     });
@@ -95,6 +97,12 @@ export function mountCollege(root, { render, onGraduate, onFailed }) {
     ui.confirmEnd = false;
     ui.news = [];
     draw();
+    // Version 1.11: first-time notes once the dice have landed.
+    const last = ui.last;
+    setTimeout(() => {
+      if (last.dice.length) tip('dice');
+      if (last.act.cat === 'classes') tip('class');
+    }, 1300);
   }
 
   function onClick(e) {
@@ -202,10 +210,14 @@ export function mountCollege(root, { render, onGraduate, onFailed }) {
     ui.cat = 'classes';
     ui.news = [...billNews, ...res.news];
     draw();
+    if (s.college.year >= 3) tip('junior');
   }
 
   root.addEventListener('click', onClick);
   draw();
+  tip('college');
+  tip('activity');
+  if (s.college.year >= 3) tip('junior');
 
   return () => {
     stopDice?.();

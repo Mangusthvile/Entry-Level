@@ -79,7 +79,7 @@ export const RULEBOOK = [
     id: 'bills',
     name: 'Bills and jobs',
     text: [
-      'College costs money at the end of every year: $500 for Poor, $300 for Working Class, $200 for everyone else.',
+      'College costs money at the end of every year: $700 for Poor, $500 for Working Class, $300 for Middle Class, $200 for Upper Class and the 1%.',
       'Family sends money at the start of years 2 to 4: nothing for Poor and Working Class, $100 Middle Class, $300 Upper Class, $600 the 1%.',
       'Nobody is made to work. Jobs are in the Employment list: they pay Money and cost Time and Energy.',
       'A bill you cannot pay is covered by family if they still can (see Money). If not, the run ends.',
@@ -145,6 +145,7 @@ export const RULEBOOK = [
       'Point at the watch to see your statistics. Click it to open its apps.',
       'It opens by itself when a number changes, and buzzes when you earn or lose a skill.',
       'Events arrive on it as messages. Your reply is your choice.',
+      'The first time something new comes up, a short note appears beside it, with a link to the Rulebook page. The Settings app can turn these notes off, or on again to see them all again.',
     ],
   },
 ];
@@ -190,7 +191,7 @@ export const TERMS = [
   { name: 'Academic Probation', text: 'A GPA under 2.0. Paid internships will not take you while it lasts, and you have until the end of Senior year to bring it up.' },
   { name: 'The "why" card', text: 'Shown after every challenge: what carried you, what hurt you, and what would have helped.' },
   { name: 'Stars', text: '1 to 3 per challenge won (Satisfactory, Great, Exceptional), from the round\'s Score.' },
-  { name: 'Score', text: 'Points for nearly everything you do well (and minus points for some things that go wrong), from 000,000 to 999,999. It stays hidden until the end. Your finances multiply it at the end: Poor x1.5, Working Class x1.25, Middle Class x1, Upper Class x0.9, the 1% x0.75. After beating all five, it decides the ending: 700,000 or more is the best, 400,000 or more the middle one. Doing the same thing over and over stops counting after a while.' },
+  { name: 'Score', text: 'Points for nearly everything you do well (and minus points for some things that go wrong), from 000,000 to 999,999. It stays hidden until the end. Your finances multiply it at the end: Poor x1.5, Working Class x1.25, Middle Class x1, Upper Class x0.9, the 1% x0.85. After beating all five, it decides the ending: 600,000 or more is the best, 400,000 or more the middle one. Doing the same thing over and over stops counting after a while.' },
   { name: 'High Scores', text: 'The ten best runs, on the title screen and the ending, won or lost. They are kept in the saves folder inside the game\'s own folder, so they stay after an update or a restart. The run itself is not saved.' },
   { name: 'Personality', text: 'One of 16 types you pick at the start. It adds 3 points to your attributes, gives you two starting skills, and comes with a habit you can grow out of.' },
   { name: 'Finances', text: 'Your family background. It sets your starting Money, your bills, what family sends, and how often they can cover a bill.' },

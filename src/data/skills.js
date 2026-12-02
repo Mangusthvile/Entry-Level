@@ -563,14 +563,19 @@ const LIST = [
     icon: 'heart-handshake',
     description: "You notice how people feel, and what to say next.",
     type: 'passive',
-    tags: { classification: ["Behavioral", "Social"], function: ["Opportunity"], association: ["Charisma"], scaling: 'static' },
+    tags: { classification: ["Behavioral", "Social"], function: ["Opportunity", "Offensive"], association: ["Charisma"], scaling: 'static' },
     general: ["Time with people goes better, and so does working beside them."],
-    exact: ["In college: roll two dice in every Socialize activity that is rolled, every Club and every Internship, and keep the better."],
+    // Version 1.11: the battle part. The general line always promised "working beside them";
+    // it also narrows the gap between the personality types (DEVLOG 1.11).
+    exact: ["In college: roll two dice in every Socialize activity that is rolled, every Club and every Internship, and keep the better.", "In a challenge, your Teammate and Present add 15% more."],
     scaling: 'Static.',
     acquisition: { personality: true, text: 'Some personalities start with it.', hint: 'your personality' },
     loss: null,
-    limits: "Socialize, Clubs and Internships only.",
-    battle: null,
+    limits: "Socialize, Clubs and Internships; Teammate and Present.",
+    battle: {
+      effect: { kind: 'passive', actionBonusPct: 15, actions: ['teammate', 'present'] },
+      text: 'Your Teammate and Present add 15% more.',
+    },
     effect: { activities: { twice: ['cat:socialize', 'cat:clubs', 'cat:internships'] } },
   },
   {
@@ -633,14 +638,18 @@ const LIST = [
     icon: 'scale',
     description: "You ask for more. Sometimes you get it.",
     type: 'passive',
-    tags: { classification: ["Behavioral", "Financial"], function: ["Economy"], association: ["Charisma"], scaling: 'static' },
-    general: ["Your jobs pay a little more."],
-    exact: ["Every job pays $100 more: Employment in college, paid work in the city (a job that paid nothing still pays nothing)."],
+    tags: { classification: ["Behavioral", "Financial"], function: ["Economy", "Offensive"], association: ["Charisma"], scaling: 'static' },
+    general: ["Your jobs pay a little more.", "You make your case when it counts."],
+    // Version 1.11: the battle part (asking for the job, selling the pitch), for the personality spread.
+    exact: ["Every job pays $100 more: Employment in college, paid work in the city (a job that paid nothing still pays nothing).", "In The Job Hunt and The Pitch Meeting, everything your side adds counts 10% more."],
     scaling: 'Static.',
     acquisition: { personality: true, or: [{ requires: { charisma: 7 }, did: { work: 2 } }], text: 'Some personalities start with it. Anyone can learn it: work a job in two college years and reach Charisma 7.', hint: 'your personality, or years of asking for more at work' },
     loss: null,
-    limits: "Jobs only.",
-    battle: null,
+    limits: "Jobs; two challenges.",
+    battle: {
+      effect: { kind: 'passive', damageBonusPct: 10, bosses: ['jobHunt', 'pitchMeeting'] },
+      text: 'In The Job Hunt and The Pitch Meeting, everything your side adds counts 10% more.',
+    },
     effect: { activities: { jobPay: 1 } },
   },
   {

@@ -25,6 +25,14 @@ export const SETTINGS = [
     options: [{ value: 1, label: '1x' }, { value: 2, label: '2x' }],
     fallback: 1,
   },
+  {
+    // Version 1.11: the first-time notes on the watch (src/ui/tutorial.js).
+    key: 'tips',
+    label: 'Tutorial notes',
+    about: 'Short notes the first time something new comes up. Turning them on again shows every one again.',
+    options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }],
+    fallback: 'on',
+  },
 ];
 
 const listeners = new Set();

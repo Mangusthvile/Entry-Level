@@ -68,7 +68,7 @@ export const SCORE_MULTIPLIER = {
   workingClass: 1.25,
   middleClass: 1,
   upperClass: 0.9,
-  onePercent: 0.75,
+  onePercent: 0.85, // 0.75 until Version 1.11: the 1% could not reach the best ending at all
 };
 
 export const SCORE_MAX = 999999;

@@ -148,12 +148,14 @@ export const HIDDEN_CONDITIONS = [
     name: 'Overworking',
     description: 'You treat rest as something you will get around to.',
     cause: 'Some personalities start with it. Anyone gets it after two years or rounds of work with no rest at all.',
-    consequence: 'After a win you get back 5% less of your max Energy (35% instead of 40%). Burnout comes three times as often.',
-    clears: 'Resting in two different years or rounds.',
+    consequence: 'After a win you get back 5% less of your max Energy (35% instead of 40%). Burnout comes twice as often.',
+    clears: 'Resting in a year or a round.',
     personality: true,
     build: { overworked: 2 },
-    clear: { rested: 2 },
-    odds: { burnout: 3 },
+    // Version 1.11: rested 2 -> 1 and burnout x3 -> x2. The four types that start with it were
+    // four of the six weakest (DEVLOG 1.11, the personality spread).
+    clear: { rested: 1 },
+    odds: { burnout: 2 },
     blockedText: "You can't remember how to stop.",
     effect: { afterWinRestorePct: -5 },
   },
